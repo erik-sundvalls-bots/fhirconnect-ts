@@ -31,7 +31,7 @@
   "nodeModulesDir": "auto",
   "tasks": {
     "fmt": "deno fmt",
-    "ci": "deno fmt --check && deno lint && deno task check && deno task test && deno task size",
+    "ci": "deno fmt --check && deno lint && deno task check && deno task test && deno task golden:check && deno task size",
     "check": "deno check packages/*/mod.ts packages/bench/*.ts tools/*.ts",
     "test": "deno test -A --no-check packages",
     "size": "deno run -A tools/size.ts",
