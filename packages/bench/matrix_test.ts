@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertThrows } from "@std/assert";
-import { classifyLeaf, tagDivergences } from "./dids.ts";
+import { classifyLeaf, normalizeGeneratedNow, tagDivergences } from "./dids.ts";
 import {
   buildMatrixDocument,
   pairwiseCell,
@@ -178,6 +178,26 @@ Deno.test("matrix markdown has the F1 grid, vs-oracle table, timing, and D-ids",
   assert(doc.perf[0].coldMs >= 0);
   assert(doc.perf[0].memoryHighWaterBytes > 0);
   assertEquals(doc.vsSpec[0].tags[0].id, "D10");
+});
+
+Deno.test("generated-now start_time is tagged D10 and does not lower matrix F1", async () => {
+  const expected = {
+    context: { start_time: { value: "2026-12-05T10:17:05.350465136+01:00" } },
+    valueInteger: 1,
+  };
+  const actual = {
+    context: { start_time: { value: "2026-12-05T10:58:56.778449459+01:00" } },
+    valueInteger: 1,
+  };
+  const tags = tagDivergences(expected, actual);
+  assertEquals(tags.map((t) => t.id), ["D10"]);
+  const jobs = [job({ id: "now", expected })];
+  const run = await runAdapterOnJobs(stub("O", { now: actual }), jobs);
+  const v = vsSpec(run, jobs);
+  assertEquals(v.meanF1, 1);
+  assertEquals(v.tags[0].id, "D10");
+  const n = normalizeGeneratedNow(actual) as { context: { start_time: { value: string } } };
+  assertEquals(n.context.start_time.value, "<generated-now>");
 });
 
 Deno.test("openFHIR and dotnet probes fail closed when the toolchain is absent", async () => {

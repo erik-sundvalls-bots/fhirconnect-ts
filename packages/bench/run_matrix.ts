@@ -73,7 +73,7 @@ export async function main(args = Deno.args): Promise<number> {
     const t0 = performance.now();
     let run: AdapterRun;
     if (p.name === "fhirconnect-ts") {
-      const adapter: EngineAdapter = createFhirconnectAdapter({ profile: "spec" });
+      const adapter: EngineAdapter = createFhirconnectAdapter({ profile: "spec", root });
       run = await runAdapterOnJobs(adapter, jobs);
     } else if (p.name === "openfhir") {
       const env: Record<string, string> = {};

@@ -28,6 +28,76 @@ const DETECT_IGNORE = new Set<string>(); // keep id, territory, _type, fullUrl, 
 const DATE_LIKE = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 const UUID_HASH = /^#[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const PROPORTION_EXT = /structuredefinition-proportion-(denominator|kind)/i;
+/** Composition/event context times that engines fill with "now" when the mapping omits them (D10). */
+const DEFAULT_TIME_PATH = /(^|\/)(start_time|end_time|origin)(\/|$)/i;
+/** Instant.now() / currentTimeMillis style values, not typical clinical precision. */
+const HIGH_PREC_FRACTION = /\.\d{3,}/;
+const NOW_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+export const GENERATED_NOW = "<generated-now>";
+
+export function isDefaultTimePath(path: string): boolean {
+  return DEFAULT_TIME_PATH.test(path);
+}
+
+/** A timestamp that looks like a clock reading rather than a recorded clinical time. */
+export function isClockNowValue(value: Scalar | undefined, now: number = Date.now()): boolean {
+  if (typeof value !== "string" || !DATE_LIKE.test(value)) return false;
+  const t = Date.parse(value);
+  if (!Number.isFinite(t)) return false;
+  if (HIGH_PREC_FRACTION.test(value)) return true;
+  return Math.abs(t - now) <= NOW_WINDOW_MS;
+}
+
+function sameInstant(a: string, b: string): boolean {
+  const ta = Date.parse(a);
+  const tb = Date.parse(b);
+  return Number.isFinite(ta) && Number.isFinite(tb) && ta === tb;
+}
+
+/**
+ * Different instants on a default-time path, at least one of which looks like
+ * "now". Same-instant lexical variants are D08, not defaults.
+ */
+export function isGeneratedNowDifference(
+  path: string,
+  expected?: Scalar,
+  actual?: Scalar,
+  now: number = Date.now(),
+): boolean {
+  if (!isDefaultTimePath(path)) return false;
+  if (!isClockNowValue(expected, now) && !isClockNowValue(actual, now)) return false;
+  if (
+    typeof expected === "string" && typeof actual === "string" &&
+    sameInstant(expected, actual)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/** Replace clock-"now" values on default-time paths so matrix F1 is not punished. */
+export function normalizeGeneratedNow(doc: unknown, now: number = Date.now()): unknown {
+  const walk = (node: unknown, path: string): unknown => {
+    if (Array.isArray(node)) {
+      return node.map((x) => walk(x, `${path}[]`));
+    }
+    if (node && typeof node === "object") {
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+        out[k] = walk(v, `${path}/${k}`);
+      }
+      return out;
+    }
+    if (
+      isGeneratedNowDifference(path, node as Scalar, node as Scalar, now) ||
+      (isDefaultTimePath(path) && isClockNowValue(node as Scalar, now))
+    ) {
+      return GENERATED_NOW;
+    }
+    return node;
+  };
+  return walk(doc, "");
+}
 
 export function classifyLeaf(
   path: string,
@@ -58,6 +128,7 @@ export function classifyLeaf(
   if (PROPORTION_EXT.test(p) || PROPORTION_EXT.test(ev) || PROPORTION_EXT.test(av)) {
     return "D09";
   }
+  if (isGeneratedNowDifference(path, expected, actual)) return "D10";
   if (
     typeof expected === "string" && typeof actual === "string" &&
     DATE_LIKE.test(expected) && DATE_LIKE.test(actual) && expected !== actual

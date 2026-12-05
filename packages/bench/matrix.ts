@@ -9,7 +9,13 @@
  */
 import { join } from "@std/path";
 import { mean, round3 } from "./aggregate.ts";
-import { type DivergenceId, mergeTags, tagDivergences, type TaggedDivergence } from "./dids.ts";
+import {
+  type DivergenceId,
+  mergeTags,
+  normalizeGeneratedNow,
+  tagDivergences,
+  type TaggedDivergence,
+} from "./dids.ts";
 import { RssTracker } from "./measure.ts";
 import { diff } from "./semdiff.ts";
 import type { AdapterResult, BenchJob, EngineAdapter } from "./types.ts";
@@ -146,11 +152,15 @@ export function pairwiseCell(a: AdapterRun, b: AdapterRun, jobs: BenchJob[]): Pa
     if (!ra || !rb) throw new Error(`pairwiseCell: missing result for ${job.id}`);
     if (ra.output !== undefined && rb.output !== undefined && !ra.error && !rb.error) {
       nBothOk++;
-      const d = diff(ra.output, rb.output, { profile: "spec" });
+      tagLists.push(tagDivergences(ra.output, rb.output));
+      const d = diff(
+        normalizeGeneratedNow(ra.output),
+        normalizeGeneratedNow(rb.output),
+        { profile: "spec" },
+      );
       f1.push(d.f1);
       rec.push(d.recall);
       prec.push(d.precision);
-      tagLists.push(tagDivergences(ra.output, rb.output));
     }
   }
   return {
@@ -175,11 +185,15 @@ export function vsSpec(run: AdapterRun, jobs: BenchJob[]): ImplVsSpec {
     if (!r) throw new Error(`vsSpec: missing result for ${job.id}`);
     const expected = job.expected ?? {};
     if (r.output !== undefined && !r.error) {
-      const d = diff(expected, r.output, { profile: "spec" });
+      tagLists.push(tagDivergences(expected, r.output));
+      const d = diff(
+        normalizeGeneratedNow(expected),
+        normalizeGeneratedNow(r.output),
+        { profile: "spec" },
+      );
       f1.push(d.f1);
       rec.push(d.recall);
       prec.push(d.precision);
-      tagLists.push(tagDivergences(expected, r.output));
     } else {
       f1.push(0);
       rec.push(0);

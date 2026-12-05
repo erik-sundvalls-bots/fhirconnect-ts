@@ -30,21 +30,24 @@ Deno.test("toRepoPath rewrites upstream paths to fixtures/stage/…", () => {
   assertEquals(toRepoPath("fixtures/stage/core/kds/core"), "fixtures/stage/core/kds/core");
 });
 
-Deno.test("golden replay of stubs reports 0% F1 and does not crash", async () => {
-  const adapter = createFhirconnectAdapter({ profile: "spec" });
+Deno.test("golden replay: KDS Vitalstatus to-FHIR is non-zero, the rest stay unimplemented", async () => {
+  const adapter = createFhirconnectAdapter({ profile: "spec", root });
   const report = await runGoldenReplay(root, adapter, "openfhir-compat");
   assertEquals(report.crashed, 0);
   assertEquals(report.n, 561);
-  assert(report.failed === 561);
-  assertEquals(report.meanF1, 0);
-  assertEquals(report.meanRecall, 0);
-  assert(report.byContext.length > 10);
-  assert(report.cases.every((c) => c.error?.includes("fc-not-implemented")));
-  assert(report.cases.every((c) => c.f1 === 0));
+  const vs = report.cases.filter((c) =>
+    c.direction === "tofhir" && /vitalstatus/i.test(c.contextLabel)
+  );
+  assert(vs.length >= 11, `expected core+lib Vitalstatus tofhir pairs, got ${vs.length}`);
+  assert(vs.every((c) => !c.error), vs.find((c) => c.error)?.error);
+  assert(vs.every((c) => c.f1 > 0), "Vitalstatus to-FHIR F1 should be non-zero");
+  const other = report.cases.filter((c) => !vs.includes(c));
+  assert(other.every((c) => c.error?.includes("fc-not-implemented")));
+  assert(report.meanF1 > 0);
 });
 
 Deno.test("round-trip of stubs reports 0% F1 and does not crash", async () => {
-  const adapter = createFhirconnectAdapter({ profile: "spec" });
+  const adapter = createFhirconnectAdapter({ profile: "spec", root });
   const report = await runRoundTrip(root, adapter, "roundtrip");
   assertEquals(report.crashed, 0);
   assertEquals(report.n, 561);
@@ -53,7 +56,7 @@ Deno.test("round-trip of stubs reports 0% F1 and does not crash", async () => {
 });
 
 Deno.test("report markdown and JSON include per-context rows", async () => {
-  const adapter = createFhirconnectAdapter();
+  const adapter = createFhirconnectAdapter({ root });
   const golden = await runGoldenReplay(root, adapter, "openfhir-compat");
   const md = renderMarkdown({
     generatedAt: "2026-12-05T00:00:00Z",

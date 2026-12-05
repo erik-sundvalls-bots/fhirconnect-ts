@@ -35,9 +35,9 @@ The openFHIR self-round-trip bar from NOTES §3.3 is stored in
 `packages/bench/thresholds.ts` and is only ever raised: **mean recall 90.3 %,
 median 96.3 %, mean precision 99.1 %** on 165/172 canonical compositions.
 
-Until WP7/WP8 land, `toFhir` / `toOpenEhr` are stubs that throw
-`fc-not-implemented`. The harness records that as a failed conversion and
-reports **0 % F1**, and it must not crash.
+WP7 runs KDS Vitalstatus openEHR→FHIR in the fhirconnect-ts adapter (non-zero F1
+on those contexts). Other to-FHIR contexts and all to-openEHR jobs still throw
+`fc-not-implemented`, which the harness records as a failed conversion (not a crash).
 
 ## Semantic diff and ignore profiles
 
@@ -45,6 +45,12 @@ Port of `bench/semdiff.py`. Metrics are leaf-multiset recall, precision and F1
 (JSON-pointer-like paths; arrays are order-insensitive unless `ordered: true`).
 UUIDs in string values, including oracle `#<uuid>` ids (D13), are normalised to
 `<uuid>`. Integer-valued floats match ints (`1.0` = `1`).
+
+Clock-generated "now" values on default-time paths (`start_time`, `end_time`,
+`origin`) — high-precision instants that change from run to run, as when openFHIR
+fills a missing `COMPOSITION.context.start_time` — are tagged **D10** (composition
+defaults), not D08, and are normalised to `<generated-now>` before matrix F1 is
+computed. Same-instant lexical variants (`Z` vs `+01:00`) stay D08.
 
 | profile | besides `id`, `fullUrl`, `uid`, `_type`, `meta`, `text` |
 | --- | --- |
