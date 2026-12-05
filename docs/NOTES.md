@@ -124,9 +124,11 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D29 | Cyclic references, Bundle splitting | cycle handling not formalised (upstream #94); splitting a Bundle into compositions by `meta.profile` is engine design ([claimed: external research, unverified]) | ? | (omitted: BUSL-licensed source; see local notes) | ? | n/a | cycle detection with diagnostic `fc-ref-cycle`; split by matching context `profile.url` against `meta.profile`; `bundleSplit` option |
 | D30 | REST: unknown context parameters | newer REST chapter requires rejecting unknown context parameters ([claimed: external research, unverified]; check against `golden/spec-rest-api/` and the chapter in our spec clone) | extra params tolerated? ? | (omitted: BUSL-licensed source; see local notes) | ? | n/a | reject in `strictness: 'fail'`, ignore with warning in `'warn'` |
 | D31 | YAML `"value"#comment` (no space before `#`) | YAML 1.2 rejects it | accepted by openFHIR's parser [obs] | (omitted: BUSL-licensed source; see local notes) | ? | n/a | insert the space, warn, keep the source text; `tolerantComments` (default true; error when disabled) |
-| D32 | Rules whose openEHR path is not in the template | (silent in the prose) | warn and skip the mapping and its children (`HelpersCreator`, [observed]) | (omitted: BUSL) | ? | n/a | `missingTemplateNode: 'keep'` (default, warning + still emit) or `'skip'` (openFHIR) |
-| D33 | `/` vs `//` against the template | openEHR paths: `/` child, `//` descendant | every segment is a shallowest-descendant match; `//` is a no-op (`AqlToFlatPathConverter`, [observed]) | (omitted: BUSL) | ? | n/a | `pathAxis: 'child'` (default) or `'descendant'` (openFHIR) |
+| D32 | `Coding.display` invented from `DV_CODED_TEXT.value` | no obligation to invent `display` | openFHIR sets `Coding.display = DV_CODED_TEXT.value` when `preferred_term` is absent [observed] | (omitted: BUSL-licensed source; see local notes) | ? | n/a | invent only in the `openfhir-compat` profile (WP7) |
+| D33 | Period vs other types on a choice element | silent | `x.as(Period)` parts are deferred; the Period is dropped when another type already filled the same choice element [observed] | (omitted: BUSL-licensed source; see local notes) | ? | n/a | same as openFHIR (observed, WP7); no dedicated option yet |
 | D34 | `CODE_PHRASE.preferred_term` on toOpenEhr | optional; no obligation to copy `Coding.display` | openFHIR does not write `preferred_term` [obs] | (omitted: BUSL-licensed source; see local notes) | ? | n/a | our `DV_CODED_TEXT` codec copies `Coding.display` into `preferred_term`; ignored only in the `openfhir-compat` bench profile |
+| D35 | Rules whose openEHR path is not in the template | (silent in the prose) | warn and skip the mapping and its children (`HelpersCreator`, [observed]) | (omitted: BUSL) | ? | n/a | `missingTemplateNode: 'keep'` (default, warning + still emit) or `'skip'` (openFHIR) |
+| D36 | `/` vs `//` against the template | openEHR paths: `/` child, `//` descendant | every segment is a shallowest-descendant match; `//` is a no-op (`AqlToFlatPathConverter`, [observed]) | (omitted: BUSL) | ? | n/a | `pathAxis: 'child'` (default) or `'descendant'` (openFHIR) |
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
@@ -200,9 +202,8 @@ From external research C; each row needs confirmation against the spec data-type
   Oracle keeps date/time *lexical* on to-FHIR. The earlier note that UTC/`Z` is observed on to-openEHR does
   not hold on the KDS Vitalstatus toopenehr goldens (e.g. `2024-02-21T16:46:17+01:00`, not `Z`). Both `spec`
   and `openfhir-compat` therefore default both sides to `lexical`. Slice tests no longer override the profile.
-- **Coding.display invented (compat only, labelled D32 in #15):** openFHIR invents `Coding.display = DV_CODED_TEXT.value`.
-  (The §6 table D32/D33 are the WP2 path knobs from #17; these two WP7 observations still need new ids.)
-- **Period deferred (observed, compat, labelled D33 in #15):** `onset.as(Period).start|end` rules are deferred; the Period is dropped when another
+- **D32 (compat only):** openFHIR invents `Coding.display = DV_CODED_TEXT.value`.
+- **D33 (observed, compat):** `onset.as(Period).start|end` rules are deferred; the Period is dropped when another
   type (e.g. `dateTime`) already filled the same choice element. Candidate for spec behaviour: emit Period only.
 - **Manual selection by openEHR value:** manual items carrying `openehr` conditions are selected on
   `terminology_id` + `code_string` only; the `value` (display text) condition is ignored (oracle input carries

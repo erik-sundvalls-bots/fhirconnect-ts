@@ -155,7 +155,7 @@ function splitSegmentsKeepEmpty(path: string): string[] {
 /**
  * Does `nodePath` denote the same node as `pattern`?
  * `axis`: `child` (default, openEHR path semantics: `/` is a child, `//` a descendant);
- * `descendant` (openFHIR: every segment is a shallowest-descendant match, D33).
+ * `descendant` (openFHIR: every segment is a shallowest-descendant match, D36).
  */
 export function pathMatches(
   pattern: string,

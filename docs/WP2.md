@@ -42,14 +42,14 @@ and recorded as `openehrResolution`:
 against a template node that does not constrain the name is a runtime filter and still
 resolves.
 
-### D32 `missingTemplateNode` (default `keep`)
+### D35 `missingTemplateNode` (default `keep`)
 
 openFHIR (`HelpersCreator`, Apache-2.0) **warns and skips** a mapping whose path is not in the
 template, including its children: *"openEHR path '…' does not exist in the template ('…' not
 found); the mapping is skipped."* The FHIRconnect spec does not say this. `keep` emits the rule
 with `kind: "none"` and a warning; `skip` matches openFHIR.
 
-### D33 `pathAxis` (default `child`)
+### D36 `pathAxis` (default `child`)
 
 The spec points at ordinary openEHR paths: `/` is a child, `//` a descendant. openFHIR's
 `AqlToFlatPathConverter` treats **every** segment as a shallowest-descendant match (empty `//`

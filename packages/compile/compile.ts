@@ -618,7 +618,7 @@ class Compiler {
         (res.reason ? ` (${res.reason})` : "");
     this.diag("warning", code, msg, file, yamlPath, {
       mapping,
-      divergence: skip ? "D32" : undefined,
+      divergence: skip ? "D35" : undefined,
     });
   }
 
@@ -665,7 +665,7 @@ class Compiler {
             this.pathDiag(res, openAbs, file, `${path}/with/openehr`, rule.name, "path");
           }
           if (res.kind === "none" && (this.opts.missingTemplateNode ?? "keep") === "skip") {
-            continue; // D32 openFHIR: omit this rule and its children
+            continue; // D35 openFHIR: omit this rule and its children
           }
         }
       }
