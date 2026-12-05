@@ -1,4 +1,5 @@
 {
+  "schema": 20000,
   "model": 80000,
   "compile": 80000,
   "engine": 250000

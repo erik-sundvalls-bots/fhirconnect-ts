@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/SevKohler/FHIRconnect-spec",
+  "commit": "5046a6dd9ee34f5a1de152301778f302c55e3b7b",
+  "path": "modules/ROOT/attachments",
+  "license": "Apache-2.0",
+  "sha256": {
+    "model-mapping.schema.json": "8b803433bfbc90d515a227b3d695712a2ba21612dca56663a6ed2c6849b71008",
+    "contextual-mapping.schema.json": "aa55cb7df7105de929b584ab682037e53ae33582fb4c9d533ce04eb24999ae35"
+  }
+}
