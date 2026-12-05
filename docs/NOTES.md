@@ -100,7 +100,7 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D05 | `unidirectional` location | under `spec` | also accepted at document root (2.2.5) [claimed] | (omitted: BUSL-licensed source; see local notes) | ? | `spec.unidirectional` and root | `spec` only; `acceptRootUnidirectional: false` |
 | D06 | Extension application order | silent | DB result order, nondeterministic [claimed] | (omitted: BUSL-licensed source; see local notes) | ? | n/a | declaration order, collision = error; `extensionOrder` |
 | D07 | `^` / `../` path operators | one sentence | `^` unimplemented [claimed] | (omitted: BUSL-licensed source; see local notes) | ? | uses `^`? (check) | implement; `caretSemantics: 'compile-time'` default until spec clarifies |
-| D08 | Date/time | lexical primitives both RMs | ≤3.0.1 re-rendered `dateTime`/`instant` in server zone, truncated seconds [claimed]; `DV_DATE→dateTime` silently dropped until Unreleased fix [changelog] | (omitted: BUSL-licensed source; see local notes) | ? | n/a | preserve lexical form (`dateTimeNormalisation: 'lexical'|'utc'`) |
+| D08 | Date/time | lexical primitives both RMs | ≤3.0.1 re-rendered `dateTime`/`instant` in server zone, truncated seconds [claimed]; `DV_DATE→dateTime` silently dropped until Unreleased fix [changelog]. **Current oracle keeps input offsets in both directions** (tofhir: openEHR date-times stay lexical; toopenehr: e.g. `2024-02-21T16:46:17+01:00`, not UTC) [obs] | (omitted: BUSL-licensed source; see local notes) | ? | n/a | preserve lexical form; per-direction (`dateTimeNormalisation: 'lexical'\|'normalised' \| { toFhir, toOpenEhr }`). Both `spec` and `openfhir-compat` default both sides to `lexical` |
 | D09 | Non-percent `DV_PROPORTION` | `Ratio` or two DV_QUANTITY; `type` "manual mapping should cover" | invents 2 extension URLs `proportion-denominator`/`proportion-kind` [claimed] | (omitted: BUSL-licensed source; see local notes) | ? | n/a | refuse (typed diagnostic); `proportionExtensions: false` |
 | D10 | Composition defaults | `defaults-for-fields.adoc`: recommended composer/start_time/setting/language/territory/category | **territory=`DE` hard-coded: 369/369 toopenehr outputs [obs]** | (omitted: BUSL-licensed source; see local notes) | ? | n/a | caller-supplied `compositionDefaults` (required if mapping lacks), recorded in feeder_audit; `legacyDefaults: 'none'|'openfhir'` |
 | D11 | Partial results | `Fail.adoc`: strict recommended; all or fail | warn-and-continue via issue collector (`failFast` default in unit tests) [obs/claimed] | (omitted: BUSL-licensed source; see local notes) | ? | n/a | `strictness: 'fail'` (spec) \| `'warn'` |
@@ -123,8 +123,10 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D28 | `DV_INTERVAL<DV_DATE_TIME>` -> `Period`, `DV_PARSABLE` | incompletely specified (upstream #93, [claimed: external research, unverified]) | ? | (omitted: BUSL-licensed source; see local notes) | ? | n/a | refuse with typed diagnostic unless the mapping names the pairing (same posture as D09) |
 | D29 | Cyclic references, Bundle splitting | cycle handling not formalised (upstream #94); splitting a Bundle into compositions by `meta.profile` is engine design ([claimed: external research, unverified]) | ? | (omitted: BUSL-licensed source; see local notes) | ? | n/a | cycle detection with diagnostic `fc-ref-cycle`; split by matching context `profile.url` against `meta.profile`; `bundleSplit` option |
 | D30 | REST: unknown context parameters | newer REST chapter requires rejecting unknown context parameters ([claimed: external research, unverified]; check against `golden/spec-rest-api/` and the chapter in our spec clone) | extra params tolerated? ? | (omitted: BUSL-licensed source; see local notes) | ? | n/a | reject in `strictness: 'fail'`, ignore with warning in `'warn'` |
+| D31 | YAML `"value"#comment` (no space before `#`) | YAML 1.2 rejects it | accepted by openFHIR's parser [obs] | (omitted: BUSL-licensed source; see local notes) | ? | n/a | insert the space, warn, keep the source text; `tolerantComments` (default true; error when disabled) |
 | D32 | Rules whose openEHR path is not in the template | (silent in the prose) | warn and skip the mapping and its children (`HelpersCreator`, [observed]) | (omitted: BUSL) | ? | n/a | `missingTemplateNode: 'keep'` (default, warning + still emit) or `'skip'` (openFHIR) |
 | D33 | `/` vs `//` against the template | openEHR paths: `/` child, `//` descendant | every segment is a shallowest-descendant match; `//` is a no-op (`AqlToFlatPathConverter`, [observed]) | (omitted: BUSL) | ? | n/a | `pathAxis: 'child'` (default) or `'descendant'` (openFHIR) |
+| D34 | `CODE_PHRASE.preferred_term` on toOpenEhr | optional; no obligation to copy `Coding.display` | openFHIR does not write `preferred_term` [obs] | (omitted: BUSL-licensed source; see local notes) | ? | n/a | our `DV_CODED_TEXT` codec copies `Coding.display` into `preferred_term`; ignored only in the `openfhir-compat` bench profile |
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
@@ -194,12 +196,13 @@ From external research C; each row needs confirmation against the spec data-type
 
 ## WP7 engine notes (openEHR -> FHIR slice)
 
-- **D08 is direction-dependent.** Oracle (openFHIR) keeps date/time *lexical* on to-FHIR even though the
-  `openfhir-compat` profile says `dateTimeNormalisation: "normalised"`; normalisation (UTC/`Z`) is only observed
-  on to-openEHR. The golden slice tests therefore override the compat profile to `"lexical"` for to-FHIR.
-  TODO: split the profile field per direction.
-- **D32 (compat only):** openFHIR invents `Coding.display = DV_CODED_TEXT.value`.
-- **D33 (observed, compat):** `onset.as(Period).start|end` rules are deferred; the Period is dropped when another
+- **D08 is direction-dependent** (`dateTimeNormalisation: { toFhir, toOpenEhr }`, a string still applies to both).
+  Oracle keeps date/time *lexical* on to-FHIR. The earlier note that UTC/`Z` is observed on to-openEHR does
+  not hold on the KDS Vitalstatus toopenehr goldens (e.g. `2024-02-21T16:46:17+01:00`, not `Z`). Both `spec`
+  and `openfhir-compat` therefore default both sides to `lexical`. Slice tests no longer override the profile.
+- **Coding.display invented (compat only, labelled D32 in #15):** openFHIR invents `Coding.display = DV_CODED_TEXT.value`.
+  (The §6 table D32/D33 are the WP2 path knobs from #17; these two WP7 observations still need new ids.)
+- **Period deferred (observed, compat, labelled D33 in #15):** `onset.as(Period).start|end` rules are deferred; the Period is dropped when another
   type (e.g. `dateTime`) already filled the same choice element. Candidate for spec behaviour: emit Period only.
 - **Manual selection by openEHR value:** manual items carrying `openehr` conditions are selected on
   `terminology_id` + `code_string` only; the `value` (display text) condition is ignored (oracle input carries

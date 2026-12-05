@@ -51,7 +51,12 @@ function isList(rmType: string, attr: string): boolean {
  */
 const DEFAULT_CONCRETE: Readonly<Record<string, string>> = { EVENT: "POINT_EVENT" };
 
-function createNode(node: TemplateNode, templateId: string, rmType?: string): Any {
+function createNode(
+  node: TemplateNode,
+  templateId: string,
+  rmType?: string,
+  nestedTemplateId = false,
+): Any {
   let type = rmType ?? node.rmType;
   if (rmType === undefined && meta.isAbstractType(type)) {
     const concrete = DEFAULT_CONCRETE[type];
@@ -71,8 +76,11 @@ function createNode(node: TemplateNode, templateId: string, rmType?: string): An
       o.archetype_details = {
         _type: "ARCHETYPED",
         archetype_id: { _type: "ARCHETYPE_ID", value: node.nodeId },
-        template_id: { _type: "TEMPLATE_ID", value: templateId },
         rm_version: RM_VERSION,
+        // RM: normally only on the top-level structure; optional at lower levels.
+        ...((type === "COMPOSITION" || nestedTemplateId)
+          ? { template_id: { _type: "TEMPLATE_ID", value: templateId } }
+          : {}),
       };
     }
   }
@@ -89,7 +97,7 @@ export class CompositionBuilder implements OpenEhrBuilder {
   ) {
     const rootNode = template.nodes.get("/");
     if (!rootNode) throw new Error("Template index has no root node");
-    this.root = createNode(rootNode, template.templateId);
+    this.root = createNode(rootNode, template.templateId, undefined, defaults.nestedTemplateId);
     if (this.root._type !== "COMPOSITION") throw new Error("Template root is not a COMPOSITION");
   }
 
@@ -131,12 +139,22 @@ export class CompositionBuilder implements OpenEhrBuilder {
           );
         }
         if (idx === sibs.length) {
-          const created = createNode(node, this.template.templateId, as);
+          const created = createNode(
+            node,
+            this.template.templateId,
+            as,
+            this.defaults.nestedTemplateId,
+          );
           arr.push(created);
           cur = created;
         } else cur = sibs[idx];
       } else {
-        cur = cur[attr] ??= createNode(node, this.template.templateId, as);
+        cur = cur[attr] ??= createNode(
+          node,
+          this.template.templateId,
+          as,
+          this.defaults.nestedTemplateId,
+        );
       }
     }
     if (occ !== occurrence.length && occurrence.length > 0) {

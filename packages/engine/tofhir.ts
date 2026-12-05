@@ -18,7 +18,12 @@ import {
   type OpenEhrTemplateIndex,
   type OpenEhrValue,
 } from "@fhirconnect/openehr";
-import { defaultsFor, type EngineOptions, type ToFhirResult } from "./types.ts";
+import {
+  dateTimeNormalisationFor,
+  defaultsFor,
+  type EngineOptions,
+  type ToFhirResult,
+} from "./types.ts";
 
 type Obj = Record<string, unknown>;
 type Rule = CompiledRule & {
@@ -69,7 +74,10 @@ export function runToFhir(
   });
   const res = b.create(resourceType);
   const cctx = (dataPath: string): CodecCtx => ({
-    dateTimeNormalisation: options.dateTimeNormalisation ?? defaults.dateTimeNormalisation,
+    dateTimeNormalisation: dateTimeNormalisationFor(
+      options.dateTimeNormalisation ?? defaults.dateTimeNormalisation,
+      "toFhir",
+    ),
     proportionExtensions: options.proportionExtensions ?? defaults.proportionExtensions,
     userSelected: options.codedText?.userSelected ?? defaults.codedText.userSelected,
     termMappingMatch: options.codedText?.termMappingMatch ?? defaults.codedText.termMappingMatch,

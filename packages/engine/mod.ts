@@ -1,6 +1,7 @@
 export type * from "./types.ts";
-export { defaultsFor, OPENFHIR_COMPAT, SPEC_DEFAULTS } from "./types.ts";
+export { dateTimeNormalisationFor, defaultsFor, OPENFHIR_COMPAT, SPEC_DEFAULTS } from "./types.ts";
 import type { ToFhir, ToOpenEhr } from "./types.ts";
+import { toOpenEhrSlice } from "./toopenehr/mod.ts";
 import { type FhirModelEx, loadFhirModel, type LoadFhirModelOptions } from "@fhirconnect/fhir";
 import type { CanonicalJson } from "@fhirconnect/openehr";
 import { runToFhir } from "./tofhir.ts";
@@ -26,7 +27,17 @@ export const toFhir: ToFhir = (composition, program, options) => {
   return runToFhir(fhirModel, composition as CanonicalJson, program, options);
 };
 
-/** WP8 replaces this stub. */
-export const toOpenEhr: ToOpenEhr = (_input, _program, _template, _options) => {
-  throw new Error("fc-not-implemented: toOpenEhr (WP8)");
+/** WP8 vertical slice: plain fhir->openehr ELEMENT rules (see packages/engine/toopenehr). */
+export const toOpenEhr: ToOpenEhr = (input, program, template, options) => {
+  if (!Array.isArray(program?.rules)) {
+    throw new Error(
+      "fc-not-implemented: toOpenEhr needs a compiled program (CompiledProgram.rules)",
+    );
+  }
+  const r = toOpenEhrSlice(input, program, template, options);
+  if (!r.canonicalJson || r.composition === undefined) {
+    const e = r.diagnostics.find((d) => d.severity === "error");
+    throw new Error(`${e?.code ?? "fc-error"}: ${e?.message ?? "no composition"}`);
+  }
+  return { composition: r.composition, canonicalJson: r.canonicalJson, diagnostics: r.diagnostics };
 };

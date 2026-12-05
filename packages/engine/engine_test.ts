@@ -19,7 +19,12 @@ const D_OPTIONS: {
   { id: "D05", key: "acceptRootUnidirectional", spec: false, compat: true },
   { id: "D06", key: "extensionOrder", spec: "declaration", compat: "declaration" },
   { id: "D07", key: "caretSemantics", spec: "compile-time", compat: "compile-time" },
-  { id: "D08", key: "dateTimeNormalisation", spec: "lexical", compat: "normalised" },
+  {
+    id: "D08",
+    key: "dateTimeNormalisation",
+    spec: { toFhir: "lexical", toOpenEhr: "lexical" },
+    compat: { toFhir: "lexical", toOpenEhr: "lexical" },
+  },
   { id: "D09", key: "proportionExtensions", spec: false, compat: true },
   { id: "D10", key: "legacyDefaults", spec: "none", compat: "openfhir" },
   { id: "D11", key: "strictness", spec: "fail", compat: "warn" },
@@ -52,7 +57,7 @@ Deno.test("spec profile defaults are the spec's (strict, deterministic ids, lexi
   assertEquals(SPEC_DEFAULTS.profile, "spec");
   assertEquals(SPEC_DEFAULTS.strictness, "fail");
   assertEquals(SPEC_DEFAULTS.idStrategy, "deterministic");
-  assertEquals(SPEC_DEFAULTS.dateTimeNormalisation, "lexical");
+  assertEquals(SPEC_DEFAULTS.dateTimeNormalisation, { toFhir: "lexical", toOpenEhr: "lexical" });
   assertEquals(SPEC_DEFAULTS.proportionExtensions, false);
 });
 
@@ -83,7 +88,7 @@ Deno.test("every D01–D30 option exists on SPEC_DEFAULTS with its spec default"
   assertEquals(defaultsFor(), SPEC_DEFAULTS);
 });
 
-Deno.test("stubs fail loudly until WP7/WP8 land", () => {
+Deno.test("toFhir / toOpenEhr fail loudly without a compiled program", () => {
   assertThrows(() => toFhir({}, {} as never), Error, "fc-not-implemented");
   assertThrows(
     () => toOpenEhr({ resourceType: "X" }, {} as never, {} as never),

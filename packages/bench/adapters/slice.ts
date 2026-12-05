@@ -102,10 +102,6 @@ export function createSliceAdapter(options: SliceAdapterOptions): EngineAdapter 
         const compat = profile === "openfhir-compat";
         const r = toOpenEhrSlice(job.input, program, tpl, {
           profile,
-          // Finding: the `openfhir-compat` profile says "normalised" (UTC), but the oracle keeps the
-          // input offset (`2024-02-21T16:46:17+01:00`), i.e. lexical. Overridden here until WP0's
-          // profile table is corrected.
-          dateTimeNormalisation: "lexical",
           terminologies: compat
             ? { status: "ValueSet/$expand?url=http://hl7.org/fhir/ValueSet/observation-status" }
             : undefined,
