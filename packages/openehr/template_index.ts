@@ -39,7 +39,7 @@ function interval(i: Any): { min: number; max: number | null } {
   };
 }
 
-function splitSegments(path: string): string[] {
+export function splitSegments(path: string): string[] {
   const out: string[] = [];
   let depth = 0;
   let quote = "";
@@ -61,13 +61,13 @@ function splitSegments(path: string): string[] {
   return out;
 }
 
-interface Seg {
+export interface Seg {
   attr: string;
   /** Text between the brackets, if any. */
   pred?: string;
 }
 
-function parseSegment(s: string): Seg {
+export function parseSegment(s: string): Seg {
   const i = s.indexOf("[");
   if (i < 0) return { attr: s };
   if (!s.endsWith("]")) throw new Error(`Malformed archetype path segment: ${s}`);
@@ -75,7 +75,7 @@ function parseSegment(s: string): Seg {
 }
 
 /** Node id (or archetype id) part of a predicate: `at0001 and name/value='X'` -> `at0001`. */
-function predicateId(pred: string): string {
+export function predicateId(pred: string): string {
   const m = /^\s*([^\s,\]]+)/.exec(pred);
   return m ? m[1] : pred;
 }
