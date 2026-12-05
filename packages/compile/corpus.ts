@@ -94,7 +94,7 @@ export interface Coverage {
   rules: number;
   errors: string[];
   diagnostics: Record<string, number>;
-  paths: { node: number; attribute: number; none: number };
+  paths: { node: number; attribute: number; "name-mismatch": number; none: number };
 }
 
 /** Compile one oracle combination (first-wins resolution: the corpora contain duplicate names) and summarise. */
@@ -117,7 +117,7 @@ export async function coverage(
     const k = `${d.severity} ${d.code}`;
     diagnostics[k] = (diagnostics[k] ?? 0) + 1;
   }
-  const paths = { node: 0, attribute: 0, none: 0 };
+  const paths = { node: 0, attribute: 0, "name-mismatch": 0, none: 0 };
   for (const rule of r.program?.rules ?? []) {
     const rs = [
       rule.openehrResolution,
@@ -125,7 +125,11 @@ export async function coverage(
         x.resolution
       ),
     ];
-    for (const x of rs) if (x) paths[(x as { kind: "node" | "attribute" | "none" }).kind]++;
+    for (const x of rs) {
+      if (!x) continue;
+      const k = (x as { kind: keyof typeof paths }).kind;
+      if (k in paths) paths[k]++;
+    }
   }
   return {
     context: l.contextName,

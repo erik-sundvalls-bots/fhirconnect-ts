@@ -27,7 +27,7 @@ export interface OpenEhrTemplateIndex {
   readonly templateId: string;
   readonly nodes: ReadonlyMap<ArchetypePath, TemplateNode>;
   /** All nodes that a (possibly wildcard / relative) path can denote. */
-  resolve(path: ArchetypePath): TemplateNode[];
+  resolve(path: ArchetypePath, axis?: "child" | "descendant"): TemplateNode[];
 }
 
 /** Address of a node instance: path plus an occurrence index per repeated segment. */

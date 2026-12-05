@@ -11,7 +11,9 @@
  */
 import { serialization } from "ehrtslib";
 import { deserializeCanonical } from "./canonical.ts";
-import { parseSegment, splitSegments } from "./template_index.ts";
+import { parsePredicate, splitAxes } from "./template_index.ts";
+export { parsePredicate };
+type Predicate = ReturnType<typeof parsePredicate>;
 import type {
   ArchetypePath,
   CanonicalJson,
@@ -26,18 +28,6 @@ type Any = any;
 interface Located extends OpenEhrValue {
   /** Ancestors, outermost first (for `..`). */
   readonly parents: readonly Any[];
-}
-
-interface Predicate {
-  id?: string;
-  name?: string;
-}
-
-export function parsePredicate(pred: string): Predicate {
-  const m = /^\s*([^\s,]+)\s*(?:(?:\band\s+name\/value\s*=\s*|,\s*)(?:'([^']*)'|"([^"]*)"))?\s*$/
-    .exec(pred);
-  if (!m) throw new Error(`Unsupported path predicate [${pred}]`);
-  return { id: m[1], name: m[2] ?? m[3] };
 }
 
 function matches(node: Any, p: Predicate | undefined): boolean {
@@ -73,26 +63,28 @@ export class CompositionSource implements OpenEhrSource {
   }
 
   select(path: ArchetypePath, from?: OpenEhrValue): Iterable<OpenEhrValue> {
-    let segs = splitSegments(path);
-    let state: Located[];
-    const head = segs[0];
+    const axes = splitAxes(path);
+    const head = axes[0]?.seg.attr;
     if (head === "$reference") {
       throw new Error("$reference is not a path: it initialises a resource, it selects nothing");
     }
     const rootLocated: Located = { ...this.rootValue(), parents: [] };
+    let state: Located[];
+    let steps = axes;
     if (head === "$archetype") {
       if (!from) throw new Error("$archetype needs a `from` node");
       state = [asLocated(from)];
-      segs = segs.slice(1);
+      steps = axes.slice(1);
     } else if (head === "$composition" || head === "$openehrRoot") {
       state = [rootLocated];
-      segs = segs.slice(1);
+      steps = axes.slice(1);
     } else if (path.startsWith("/") || !from) {
       state = [rootLocated];
     } else {
       state = [asLocated(from)];
     }
-    for (const seg of segs) {
+    for (const step of steps) {
+      const seg = step.seg.attr === ".." && step.seg.pred === undefined ? ".." : null;
       if (seg === "..") {
         state = state.map((s) => {
           if (s.parents.length === 0) throw new Error(`'..' above the root in ${path}`);
@@ -109,28 +101,80 @@ export class CompositionSource implements OpenEhrSource {
         });
         continue;
       }
-      const { attr, pred } = parseSegment(seg);
+      const { attr, pred } = step.seg;
       const p = pred === undefined ? undefined : parsePredicate(pred);
       const next: Located[] = [];
-      for (const s of state) {
-        const v = (s.value as Any)?.[attr];
-        if (v === undefined || v === null) continue;
-        const base = s.path.path === "/" ? "" : s.path.path;
-        const parents = [...s.parents, s.value as Any];
-        if (Array.isArray(v)) {
-          let i = 0;
-          for (const item of v) {
-            if (!matches(item, p)) continue;
-            next.push(child(base, attr, p, pred, item, [...s.path.occurrence, i++], parents));
+      if (step.descendant) {
+        for (const s of state) {
+          next.push(...descendants(s, step.seg, p));
+        }
+      } else {
+        for (const s of state) {
+          const v = (s.value as Any)?.[attr];
+          if (v === undefined || v === null) continue;
+          const base = s.path.path === "/" ? "" : s.path.path;
+          const parents = [...s.parents, s.value as Any];
+          if (Array.isArray(v)) {
+            let i = 0;
+            for (const item of v) {
+              if (!matches(item, p)) continue;
+              next.push(child(base, attr, p, pred, item, [...s.path.occurrence, i++], parents));
+            }
+          } else if (matches(v, p)) {
+            next.push(child(base, attr, p, pred, v, s.path.occurrence, parents));
           }
-        } else if (matches(v, p)) {
-          next.push(child(base, attr, p, pred, v, s.path.occurrence, parents));
         }
       }
       state = next;
     }
     return state;
   }
+}
+
+function descendants(
+  from: Located,
+  want: { attr: string; pred?: string },
+  p: { id?: string; name?: string } | undefined,
+): Located[] {
+  const out: Located[] = [];
+  const walk = (node: Any, path: string, occurrence: number[], parents: Any[]) => {
+    if (node === null || node === undefined || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      let i = 0;
+      for (const item of node) walk(item, path, [...occurrence, i++], parents);
+      return;
+    }
+    for (const [k, v] of Object.entries(node)) {
+      if (v === null || v === undefined || k.startsWith("_")) continue;
+      const base = path === "/" ? "" : path;
+      const pars = [...parents, node];
+      if (Array.isArray(v)) {
+        let i = 0;
+        for (const item of v) {
+          const occ = [...occurrence, i++];
+          if (k === want.attr && matches(item, p)) {
+            out.push(child(base, k, p, want.pred, item, occ, pars));
+          }
+          walk(
+            item,
+            `${base}/${k}${
+              item && item.archetype_node_id ? "[" + item.archetype_node_id + "]" : ""
+            }`,
+            occ,
+            pars,
+          );
+        }
+      } else if (typeof v === "object") {
+        if (k === want.attr && matches(v, p)) {
+          out.push(child(base, k, p, want.pred, v, occurrence, pars));
+        }
+        const id = (v as Any).archetype_node_id;
+        walk(v, `${base}/${k}${id ? "[" + id + "]" : ""}`, occurrence, pars);
+      }
+    }
+  };
+  walk(from.value, from.path.path, from.path.occurrence, [...from.parents]);
+  return out;
 }
 
 function asLocated(v: OpenEhrValue): Located {

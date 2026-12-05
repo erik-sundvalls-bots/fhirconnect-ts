@@ -11,10 +11,14 @@ import type {
 
 /** How an openEHR path met the template index. */
 export interface PathResolution {
-  /** `node`: found as written; `attribute`: found up to a trailing RM attribute (`remainder`); `none`: not found. */
-  kind: "node" | "attribute" | "none";
+  /** `node`: found as written; `attribute`: found up to a trailing RM attribute (`remainder`); `name-mismatch`: id hits but the `name/value` does not; `none`: not found. */
+  kind: "node" | "attribute" | "name-mismatch" | "none";
   nodes: { path: string; rmType: string }[];
   remainder?: string;
+  /** Present on `name-mismatch`: the name the mapping asked for. */
+  wantedName?: string;
+  /** Classification of a `none` (pruned child, descendant miss, RM/FLAT attribute, ...). */
+  reason?: string;
   /** Set when the index could not parse the path. */
   error?: string;
 }
@@ -507,9 +511,13 @@ class Compiler {
     return base ? `${base}.${raw}` : raw;
   }
 
+  #axis(): "child" | "descendant" {
+    return this.opts.pathAxis ?? "child";
+  }
+
   #resolve(abs: string): TemplateNode[] | undefined {
     try {
-      return this.idx.resolve(abs);
+      return this.idx.resolve(abs, this.#axis());
     } catch (e) {
       // The index rejects paths it cannot parse; report it as a typed diagnostic (see resolvePath).
       this.#lastError = e instanceof Error ? e.message : String(e);
@@ -520,12 +528,15 @@ class Compiler {
 
   resolvePath(abs: string): PathResolution {
     const hits = this.#resolve(abs);
-    if (hits === undefined) return { kind: "none", nodes: [], error: this.#lastError };
+    if (hits === undefined) {
+      return { kind: "none", nodes: [], error: this.#lastError, reason: "malformed" };
+    }
 
     if (hits.length > 0) {
       return { kind: "node", nodes: hits.map((n) => ({ path: n.path, rmType: n.rmType })) };
     }
-    // Trailing predicate-free segments are RM attributes the template does not constrain.
+    // Trailing predicate-free segments are RM attributes the template does not constrain
+    // (`value/magnitude`, `other_participations`, `time`, `links`, ...).
     const segs = abs.split("/").filter(Boolean);
     const tail: string[] = [];
     while (segs.length > 0 && !segs[segs.length - 1].includes("[")) tail.unshift(segs.pop()!);
@@ -533,14 +544,82 @@ class Compiler {
       const prefix = segs.length ? "/" + segs.join("/") : "/";
       const p = this.#resolve(prefix) ?? [];
       if (p.length > 0) {
+        const reason = tail.some((t) => t.startsWith("_")) ? "flat-underscore" : "rm-attribute";
         return {
           kind: "attribute",
           nodes: p.map((n) => ({ path: n.path, rmType: n.rmType })),
           remainder: tail.join("/"),
+          reason,
         };
       }
     }
-    return { kind: "none", nodes: [] };
+    // Name mismatch: the same path with name/value (and the `, 'Name'` shorthand) stripped hits.
+    if (/name\/value/.test(abs) || /\[[^,\]]+,\s*['"]/.test(abs)) {
+      const stripped = abs
+        .replace(/ and name\/value='[^']*'/g, "")
+        .replace(/ and name\/value="[^"]*"/g, "")
+        .replace(/,\s*'[^']*'/g, "")
+        .replace(/,\s*"[^"]*"/g, "");
+      const byId = this.#resolve(stripped) ?? [];
+      if (byId.length > 0) {
+        const names = [
+          ...new Set(abs.match(/name\/value='([^']*)'/g)?.map((m) => m.slice(12, -1)) ?? []),
+        ];
+        return {
+          kind: "name-mismatch",
+          nodes: byId.map((n) => ({ path: n.path, rmType: n.rmType })),
+          wantedName: names[0],
+          reason: "name-mismatch",
+        };
+      }
+    }
+    const reason = abs.includes("//") ? "descendant-miss" : "pruned";
+    return { kind: "none", nodes: [], reason };
+  }
+
+  pathDiag(
+    res: PathResolution,
+    abs: string,
+    file: MappingFile,
+    yamlPath: string,
+    mapping: string,
+    kind: "path" | "condition",
+  ) {
+    const what = kind === "condition" ? `openEHR condition root ${abs}` : `openEHR path ${abs}`;
+    if (res.kind === "name-mismatch") {
+      this.diag(
+        "warning",
+        "fc-compile-openehr-name-mismatch",
+        `${what}: name/value ${
+          JSON.stringify(res.wantedName)
+        } is not the name the template uses (id matches ${
+          res.nodes.map((n) => n.path).join(", ")
+        })`,
+        file,
+        yamlPath,
+        { mapping },
+      );
+      return;
+    }
+    if (res.kind !== "none") return;
+    const skip = (this.opts.missingTemplateNode ?? "keep") === "skip";
+    const code = res.error
+      ? "fc-compile-openehr-path-malformed"
+      : skip
+      ? "fc-compile-openehr-path-skipped"
+      : "fc-compile-openehr-path-unresolved";
+    const msg = res.error
+      ? `index cannot parse ${what}: ${res.error}`
+      : skip
+      ? `${what} is not in template ${this.idx.templateId} ('${
+        res.reason ?? "pruned"
+      }'); the mapping is skipped`
+      : `${what} is not in template ${this.idx.templateId}` +
+        (res.reason ? ` (${res.reason})` : "");
+    this.diag("warning", code, msg, file, yamlPath, {
+      mapping,
+      divergence: skip ? "D32" : undefined,
+    });
   }
 
   walk(
@@ -582,19 +661,11 @@ class Compiler {
           res = { kind: "none", nodes: [] };
         } else {
           res = this.resolvePath(openAbs);
-          if (res.kind === "none") {
-            this.diag(
-              "warning",
-              res.error
-                ? "fc-compile-openehr-path-malformed"
-                : "fc-compile-openehr-path-unresolved",
-              res.error
-                ? `index cannot parse openEHR path ${openAbs}: ${res.error}`
-                : `openEHR path ${openAbs} is not in template ${this.idx.templateId}`,
-              file,
-              `${path}/with/openehr`,
-              { mapping: rule.name },
-            );
+          if (res.kind === "none" || res.kind === "name-mismatch") {
+            this.pathDiag(res, openAbs, file, `${path}/with/openehr`, rule.name, "path");
+          }
+          if (res.kind === "none" && (this.opts.missingTemplateNode ?? "keep") === "skip") {
+            continue; // D32 openFHIR: omit this rule and its children
           }
         }
       }
@@ -614,17 +685,8 @@ class Compiler {
         if (abs === undefined) continue;
         const r = this.resolvePath(abs);
         condResolutions.push({ path: abs, resolution: r });
-        if (r.kind === "none") {
-          this.diag(
-            "warning",
-            r.error ? "fc-compile-openehr-path-malformed" : "fc-compile-openehr-path-unresolved",
-            r.error
-              ? `index cannot parse openEHR condition root ${abs}: ${r.error}`
-              : `openEHR condition root ${abs} is not in template ${this.idx.templateId}`,
-            file,
-            `${at}/targetRoot`,
-            { mapping: rule.name },
-          );
+        if (r.kind === "none" || r.kind === "name-mismatch") {
+          this.pathDiag(r, abs, file, `${at}/targetRoot`, rule.name, "condition");
         }
       }
       const out: CompiledRule = {

@@ -12,6 +12,7 @@
   "paths": {
    "node": 14,
    "attribute": 0,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -26,6 +27,7 @@
   "paths": {
    "node": 16,
    "attribute": 4,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -40,6 +42,7 @@
   "paths": {
    "node": 7,
    "attribute": 0,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -54,11 +57,13 @@
   ],
   "diagnostics": {
    "error fc-compile-unresolved-name": 1,
-   "warning fc-compile-openehr-path-unresolved": 55
+   "warning fc-compile-openehr-path-unresolved": 23,
+   "warning fc-compile-openehr-name-mismatch": 1
   },
   "paths": {
    "node": 0,
    "attribute": 0,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -75,6 +80,7 @@
   "paths": {
    "node": 23,
    "attribute": 5,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -89,6 +95,7 @@
   "paths": {
    "node": 24,
    "attribute": 0,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -97,16 +104,18 @@
   "corpus": "core",
   "template": "International Patient Summary",
   "compiled": true,
-  "rules": 657,
+  "rules": 656,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 150,
+   "warning fc-compile-openehr-name-mismatch": 137,
+   "warning fc-compile-openehr-path-unresolved": 8,
    "warning fc-compile-archetype-not-in-template": 122
   },
   "paths": {
-   "node": 497,
+   "node": 501,
    "attribute": 29,
-   "none": 150
+   "name-mismatch": 137,
+   "none": 8
   }
  },
  {
@@ -123,6 +132,7 @@
   "paths": {
    "node": 41,
    "attribute": 13,
+   "name-mismatch": 0,
    "none": 5
   }
  },
@@ -140,6 +150,7 @@
   "paths": {
    "node": 68,
    "attribute": 16,
+   "name-mismatch": 0,
    "none": 4
   }
  },
@@ -158,6 +169,7 @@
   "paths": {
    "node": 24,
    "attribute": 2,
+   "name-mismatch": 0,
    "none": 18
   }
  },
@@ -174,6 +186,7 @@
   "paths": {
    "node": 61,
    "attribute": 24,
+   "name-mismatch": 0,
    "none": 3
   }
  },
@@ -185,13 +198,14 @@
   "rules": 1671,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 665,
+   "warning fc-compile-openehr-path-unresolved": 647,
    "warning fc-compile-slot-cycle": 96
   },
   "paths": {
-   "node": 746,
+   "node": 764,
    "attribute": 11,
-   "none": 665
+   "name-mismatch": 0,
+   "none": 647
   }
  },
  {
@@ -207,6 +221,7 @@
   "paths": {
    "node": 46,
    "attribute": 8,
+   "name-mismatch": 0,
    "none": 17
   }
  },
@@ -230,6 +245,7 @@
   "paths": {
    "node": 0,
    "attribute": 0,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -251,6 +267,7 @@
   "paths": {
    "node": 0,
    "attribute": 0,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -268,6 +285,7 @@
   "paths": {
    "node": 28,
    "attribute": 22,
+   "name-mismatch": 0,
    "none": 1
   }
  },
@@ -282,6 +300,7 @@
   "paths": {
    "node": 6,
    "attribute": 2,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -298,6 +317,7 @@
   "paths": {
    "node": 16,
    "attribute": 13,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -314,6 +334,7 @@
   "paths": {
    "node": 14,
    "attribute": 22,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -328,6 +349,7 @@
   "paths": {
    "node": 16,
    "attribute": 4,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -342,6 +364,7 @@
   "paths": {
    "node": 8,
    "attribute": 3,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -358,6 +381,7 @@
   "paths": {
    "node": 56,
    "attribute": 1,
+   "name-mismatch": 0,
    "none": 1
   }
  },
@@ -372,6 +396,7 @@
   "paths": {
    "node": 24,
    "attribute": 10,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -386,6 +411,7 @@
   "paths": {
    "node": 5,
    "attribute": 0,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -402,6 +428,7 @@
   "paths": {
    "node": 9,
    "attribute": 0,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -419,6 +446,7 @@
   "paths": {
    "node": 45,
    "attribute": 16,
+   "name-mismatch": 0,
    "none": 5
   }
  },
@@ -436,6 +464,7 @@
   "paths": {
    "node": 65,
    "attribute": 18,
+   "name-mismatch": 0,
    "none": 3
   }
  },
@@ -454,6 +483,7 @@
   "paths": {
    "node": 19,
    "attribute": 4,
+   "name-mismatch": 0,
    "none": 18
   }
  },
@@ -470,6 +500,7 @@
   "paths": {
    "node": 60,
    "attribute": 26,
+   "name-mismatch": 0,
    "none": 3
   }
  },
@@ -481,13 +512,14 @@
   "rules": 1669,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 665,
+   "warning fc-compile-openehr-path-unresolved": 647,
    "warning fc-compile-slot-cycle": 96
   },
   "paths": {
-   "node": 744,
+   "node": 762,
    "attribute": 11,
-   "none": 665
+   "name-mismatch": 0,
+   "none": 647
   }
  },
  {
@@ -498,13 +530,14 @@
   "rules": 152,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 58,
+   "warning fc-compile-openehr-path-unresolved": 57,
    "warning fc-compile-slot-cycle": 6
   },
   "paths": {
-   "node": 76,
+   "node": 77,
    "attribute": 10,
-   "none": 58
+   "name-mismatch": 0,
+   "none": 57
   }
  },
  {
@@ -521,6 +554,7 @@
   "paths": {
    "node": 27,
    "attribute": 24,
+   "name-mismatch": 0,
    "none": 1
   }
  },
@@ -535,6 +569,7 @@
   "paths": {
    "node": 6,
    "attribute": 2,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -551,6 +586,7 @@
   "paths": {
    "node": 16,
    "attribute": 16,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -567,6 +603,7 @@
   "paths": {
    "node": 14,
    "attribute": 25,
+   "name-mismatch": 0,
    "none": 0
   }
  },
@@ -587,6 +624,7 @@
   "paths": {
    "node": 0,
    "attribute": 0,
+   "name-mismatch": 0,
    "none": 0
   }
  }

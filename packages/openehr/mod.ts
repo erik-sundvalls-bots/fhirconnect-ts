@@ -4,3 +4,4 @@ export { deserializeCanonical } from "./canonical.ts";
 export { CompositionSource } from "./source.ts";
 export { CompositionBuilder } from "./builder.ts";
 export { openEhrModel } from "./model.ts";
+export { parsePredicate, pathMatches, segmentMatches, splitAxes } from "./template_index.ts";
