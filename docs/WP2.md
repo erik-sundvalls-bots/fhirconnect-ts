@@ -1,0 +1,26 @@
+# WP2: compiler
+
+`compile(set, contextName, templateIndex, opts)` turns an in-memory `MappingSet` plus an
+`OpenEhrTemplateIndex` into an immutable, JSON-serialisable `CompiledProgram` (flat list of
+`CompiledRule`s) or diagnostics. No file system access.
+
+What it does:
+- Registry by `metadata.name` (D03): `resolution: "strict"` (default) makes a duplicate name that is
+  actually looked up an error; `"first-wins"` picks the definition in the nearest folder, then declaration
+  order, with a warning. Grammar v0.0.1 files that name models by archetype id are resolved through
+  `openEhrConfig.archetype` (info diagnostic).
+- Extensions listed in a context are applied to the models they `extends`: `add` (appended, replaces a rule
+  of the same name), `append` (`appendTo: parent.child` or a plain name, adds to `followedBy`), `overwrite`
+  (nested rules and dotted names allowed; replaces the whole rule). `extensionOrder` (D06): declaration or name.
+  Every compiled rule keeps the file and `yamlPath` it came from.
+- Starts at `context.start`, follows `slotArchetype` (entered once per matching archetype instance below
+  the slot) and `slotContext` (sub-contexts; context cycles are errors).
+- Resolves `$archetype`, `$composition`, `$openehrRoot` (openEHR) and `$resource`, `$fhirRoot` (FHIR) into absolute
+  paths. Each openEHR path (rule `with.openehr` and `openehrCondition.targetRoot`) is looked up in the index:
+  `node`, `attribute` (found up to trailing RM attributes, e.g. `value/magnitude`, kept as `remainder`) or
+  `none` with a typed warning `fc-compile-openehr-path-unresolved` (`-malformed` if the index cannot parse the path).
+- Direction: `unidirectional` of the rule, else of the model, else `both`; filtering is the engine's job.
+
+Assumption to confirm in WP7: the `$resource` of a slot model is the FHIR path of the slotting rule.
+
+Pinned results over the oracle combinations are in `fixtures/compile-coverage.json`.
