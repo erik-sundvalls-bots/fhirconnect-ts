@@ -108,7 +108,7 @@ Done means: PLAN.md DoD for that WP, deno task ci green, a short PR body that na
 any new divergence ids (D31–D37 are already taken; see docs/NOTES.md and docs/HANDOFF.md).
 ```
 
-For a **WP7 next slice**, add: implement `fhirCondition`/`openehrCondition`, then `reference`/`link` and Bundle `urn:uuid` ids, then hierarchy split (one Observation per event); keep exact F1 assertions against `fixtures/golden`. For **WP8**, add: the same rule coverage in the other direction; outputs should pass ehrtslib `TemplateValidator`. For **WP2 leftovers**, add: drive unresolved paths below 1438 and get the remaining 4/36 contexts compiling, or pin each failure to a typed diagnostic and a NOTES row. For **WP6 remainders**, add: docs/DATATYPES.md and the spec data-type tables; emit `fc-datatype-lossy` for R-class losses.
+For a **WP7 next slice**, add: implement `fhirCondition`/`openehrCondition`, then `reference`/`link` and Bundle `urn:uuid` ids, then hierarchy split (start model done: docs/WP2.md; nested/`reference` models and `unique` splits left); keep exact F1 assertions against `fixtures/golden`. For **WP8**, add: the same rule coverage in the other direction; outputs should pass ehrtslib `TemplateValidator`. For **WP2 leftovers**, add: drive unresolved paths below 1438 and get the remaining 4/36 contexts compiling, or pin each failure to a typed diagnostic and a NOTES row. For **WP6 remainders**, add: docs/DATATYPES.md and the spec data-type tables; emit `fc-datatype-lossy` for R-class losses.
 
 ## How to run what is already here
 

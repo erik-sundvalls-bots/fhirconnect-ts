@@ -49,7 +49,25 @@ export interface CompiledProgram {
   readonly contextName: string;
   readonly fhirVersion: FhirVersion;
   readonly rules: ReadonlyArray<CompiledRule>;
+  /** `preprocessor.hierarchy` blocks of the start model (spec: HierarchyMappings `split`). */
+  readonly splits?: ReadonlyArray<CompiledSplit>;
   toJSON(): unknown;
+}
+
+/**
+ * One `preprocessor.hierarchy` block. `supported` is true for the plain `split: fhir: create:
+ * resource` form (one resource per occurrence of `openehrPath`); `unique` / `openehr.create` forms
+ * are kept verbatim with `supported: false` so the engine can report them.
+ */
+export interface CompiledSplit {
+  readonly id: string;
+  readonly model: string;
+  readonly origin: { file: string; yamlPath: string };
+  /** Absolute openEHR path whose occurrences each get their own resource. */
+  readonly openehrPath: string;
+  readonly resourceType: string;
+  readonly supported: boolean;
+  readonly reason?: string;
 }
 
 export interface CompiledRule {
