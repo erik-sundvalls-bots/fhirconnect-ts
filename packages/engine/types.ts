@@ -125,7 +125,7 @@ export type ToOpenEhr = (
   options?: EngineOptions,
 ) => ToOpenEhrResult;
 
-/** Keys of every D01–D31 and D37 option (plus the inherited parse/compile knobs they use). */
+/** Keys of every D01–D31, D35 and D37 option (plus the inherited parse/compile knobs they use). */
 export type EngineProfileKeys =
   | "profile"
   | "schema"
@@ -158,7 +158,8 @@ export type EngineProfileKeys =
   | "bundleSplit"
   | "unknownContextParams"
   | "tolerantComments"
-  | "unresolvedName";
+  | "unresolvedName"
+  | "missingTemplateNode";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -229,6 +230,8 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   tolerantComments: true,
   // D37 (WP2)
   unresolvedName: "error",
+  // D35 (WP2): emit rules whose path is not in the template
+  missingTemplateNode: "keep",
 };
 
 /**
@@ -269,6 +272,8 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   unknownContextParams: "ignore",
   tolerantComments: true,
   unresolvedName: "skip",
+  // D35: openFHIR skips mappings whose path is not in the template; measured +F1 on one Laborauftrag job, no regressions
+  missingTemplateNode: "skip",
 };
 
 /** Profile constants for `options.profile`. */
