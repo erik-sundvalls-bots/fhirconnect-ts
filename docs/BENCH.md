@@ -195,3 +195,5 @@ Remaining differences on Vitalstatus, none a slice bug:
 - `context.start_time` is wall-clock in the oracle and is ignored in the compat profile.
 - No `toopenehr` golden pairs exist for the v0.0.1 blood-pressure contexts (their goldens are
   `tofhir` only), so Vitalstatus is the only measurable slice in this direction today.
+
+**D37 in the bench.** The `openfhir-compat` engine profile sets `unresolvedName: 'skip'` (`spec` keeps `error`), so the four contexts with dangling mapping names compile in the adapter. Golden replay, `openfhir-compat`: failed 407 → 401 of 561, mean F1 0.312 → 0.314.
