@@ -1,6 +1,10 @@
 // deno-lint-ignore-file no-explicit-any -- test assertions navigate untyped JSON
 import { assert, assertEquals } from "@std/assert";
-import { defaultRegistry as reg, PROPORTION_KIND_EXTENSION } from "./mod.ts";
+import {
+  defaultRegistry as reg,
+  PROPORTION_KIND_EXTENSION,
+  TERM_MAPPING_MATCH_EXTENSION,
+} from "./mod.ts";
 import type { CodecCtx, Result } from "./types.ts";
 
 const ctx = (over: Partial<CodecCtx> = {}): CodecCtx => ({
@@ -87,7 +91,7 @@ Deno.test("DV_CODED_TEXT <-> CodeableConcept: defining_code prefers the required
   const r = good(
     codec("DV_CODED_TEXT", "CodeableConcept").toOpenEhr(
       fhir,
-      ctx({ hints: { terminology: "http://snomed.info/sct" } }),
+      ctx({ terminology: "http://snomed.info/sct" }),
     ),
   ).value as any;
   assertEquals(r.defining_code.code_string, "B");
@@ -135,7 +139,7 @@ Deno.test("DV_CODED_TEXT <-> Coding and code", () => {
   const r = good(
     cc.toOpenEhr(
       "final",
-      ctx({ hints: { terminology: "http://hl7.org/fhir/observation-status" } }),
+      ctx({ terminology: "http://hl7.org/fhir/observation-status" }),
     ),
   ).value as any;
   assertEquals(r.defining_code.code_string, "final");
@@ -329,7 +333,7 @@ Deno.test("DV_PROPORTION <-> Ratio (D09: refuse non-percent unless carrier)", ()
     good(
       c.toOpenEhr(
         { numerator: { value: 40 }, denominator: { value: 100 } },
-        ctx({ hints: { proportionType: "percent" } }),
+        ctx({ proportionType: "percent" }),
       ),
     ).value,
     pct,
@@ -355,7 +359,7 @@ Deno.test("DV_PROPORTION <-> Ratio (D09: refuse non-percent unless carrier)", ()
     good(
       c.toOpenEhr(
         { numerator: { value: 1 }, denominator: { value: 2 } },
-        ctx({ hints: { proportionType: "3" } }),
+        ctx({ proportionType: 3 }),
       ),
     ).value,
     { _type: "DV_PROPORTION", numerator: 1, denominator: 2, type: 3 },
@@ -585,7 +589,7 @@ Deno.test("DV_INTERVAL <-> Period is refused unless the pairing is named (D28)",
   assert(!refused.ok);
   assertEquals(refused.diagnostics[0].divergence, "D28");
   assertEquals(bad(c.toOpenEhr({ start: "2020" }, ctx())), ["fc-datatype-refused"]);
-  const h = ctx({ hints: { intervalOf: "DV_DATE_TIME" } });
+  const h = ctx({ intervalOf: "DV_DATE_TIME" });
   assertEquals(good(c.toFhir(iv, h)).value, {
     start: "2020-05-17T10:00:00Z",
     end: "2020-05-18T10:00:00Z",
@@ -594,7 +598,7 @@ Deno.test("DV_INTERVAL <-> Period is refused unless the pairing is named (D28)",
     .value as any;
   assertEquals(back.lower, { _type: "DV_DATE_TIME", value: "2020-05-17T10:00:00Z" });
   assertEquals(
-    good(c.toOpenEhr({ start: "2020-05-17" }, ctx({ hints: { intervalOf: "DV_DATE" } }))).value,
+    good(c.toOpenEhr({ start: "2020-05-17" }, ctx({ intervalOf: "DV_DATE" }))).value,
     {
       _type: "DV_INTERVAL",
       lower_unbounded: false,
@@ -625,16 +629,16 @@ Deno.test("DV_ORDINAL / DV_SCALE <-> CodeableConcept (spec example; value comes 
   });
   assertEquals(f.codes, ["fc-datatype-lossy"]);
   assertEquals(bad(c.toOpenEhr(f.value, ctx())), ["fc-datatype-missing-hint"]);
-  assertEquals(good(c.toOpenEhr(f.value, ctx({ hints: { ordinalValue: "4" } }))).value, ord);
+  assertEquals(good(c.toOpenEhr(f.value, ctx({ ordinalValue: 4 }))).value, ord);
   assert(
-    bad(c.toOpenEhr(f.value, ctx({ hints: { ordinalValue: "4.5" } }))).includes(
+    bad(c.toOpenEhr(f.value, ctx({ ordinalValue: 4.5 }))).includes(
       "fc-datatype-missing-hint",
     ),
   );
   const s = good(
     codec("DV_SCALE", "CodeableConcept").toOpenEhr(
       f.value,
-      ctx({ hints: { ordinalValue: "4.5" } }),
+      ctx({ ordinalValue: 4.5 }),
     ),
   );
   assertEquals((s.value as any).value, 4.5);
@@ -698,7 +702,7 @@ Deno.test("DV_PARSABLE <-> Attachment", () => {
     bad(c.toFhir({ value: "x", formalism: "GDL" }, ctx())).includes("fc-datatype-missing-hint"),
   );
   assertEquals(
-    good(c.toFhir({ value: "x", formalism: "GDL" }, ctx({ hints: { contentType: "text/plain" } })))
+    good(c.toFhir({ value: "x", formalism: "GDL" }, ctx({ contentType: "text/plain" })))
       .value.contentType,
     "text/plain",
   );
@@ -770,4 +774,59 @@ Deno.test("codecs never throw on junk input", () => {
       assertEquals(typeof c.toOpenEhr(junk, ctx()).ok, "boolean");
     }
   }
+});
+
+Deno.test("D27: userSelected and termMappingMatch carriers when opted in", () => {
+  const on = ctx({ userSelected: true, termMappingMatch: true });
+  const cp = codec("CODE_PHRASE", "Coding");
+  const coding = { system: "http://loinc.org", code: "X", userSelected: true };
+  const o = good(cp.toOpenEhr(coding, on));
+  assertEquals((o.value as any).userSelected, true);
+  assertEquals(o.codes, []);
+  assertEquals(good(cp.toFhir(o.value, on)).value, coding);
+  // default: report loss, do not copy
+  const off = good(cp.toOpenEhr(coding, ctx()));
+  assertEquals((off.value as any).userSelected, undefined);
+  assertEquals(off.codes, ["fc-datatype-lossy"]);
+
+  const tm = codec("TERM_MAPPING", "Coding");
+  const src = {
+    _type: "TERM_MAPPING",
+    match: ">",
+    target: {
+      _type: "CODE_PHRASE",
+      terminology_id: { _type: "TERMINOLOGY_ID", value: "s" },
+      code_string: "c",
+    },
+  };
+  const f = good(tm.toFhir(src, on));
+  assertEquals((f.value as any).extension, [{ url: TERM_MAPPING_MATCH_EXTENSION, valueCode: ">" }]);
+  assertEquals(f.codes, []);
+  assertEquals(good(tm.toOpenEhr(f.value, on)).value, src);
+  assertEquals(good(tm.toFhir(src, ctx())).codes, ["fc-datatype-lossy"]);
+});
+
+Deno.test("hints remain an escape hatch for untyped rule leftovers", () => {
+  const c = codec("DV_INTERVAL", "Period");
+  const iv = { _type: "DV_INTERVAL", lower: { _type: "DV_DATE", value: "2020-05-17" } };
+  const viaField = good(c.toFhir(iv, ctx({ intervalOf: "DV_DATE" })));
+  const viaHints = good(c.toFhir(iv, ctx({ hints: { intervalOf: "DV_DATE" } })));
+  assertEquals(viaField.value, viaHints.value);
+  const p = codec("DV_PROPORTION", "Ratio");
+  const r = { numerator: { value: 1 }, denominator: { value: 2 } };
+  assertEquals(
+    good(p.toOpenEhr(r, ctx({ hints: { proportionType: "fraction" } }))).value,
+    { _type: "DV_PROPORTION", numerator: 1, denominator: 2, type: 3 },
+  );
+  const cc = codec("DV_CODED_TEXT", "code");
+  assertEquals(
+    (good(
+      cc.toOpenEhr(
+        "final",
+        ctx({ hints: { terminology: "http://hl7.org/fhir/observation-status" } }),
+      ),
+    ).value as any)
+      .defining_code.terminology_id.value,
+    "http://hl7.org/fhir/observation-status",
+  );
 });

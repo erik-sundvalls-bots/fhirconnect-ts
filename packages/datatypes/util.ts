@@ -1,5 +1,5 @@
 import type { Diagnostic } from "@fhirconnect/model";
-import type { CodecCtx, Result } from "./types.ts";
+import type { CodecCtx, ProportionKind, Result } from "./types.ts";
 
 /** Loose JSON object: codecs read canonical openEHR JSON and FHIR JSON, tolerating a missing `_type`. */
 export type Rec = Record<string, unknown>;
@@ -86,4 +86,30 @@ export function terminologyOf(cp: Rec): { name?: string; version?: string } {
   if (tid === undefined) return {};
   const m = /^(.*?)\((.*)\)$/.exec(tid);
   return m ? { name: m[1], version: m[2] } : { name: tid };
+}
+
+/** Prefer a proper CodecCtx field; `hints` is only an escape hatch. */
+export function ctxStr(
+  ctx: CodecCtx,
+  key: "intervalOf" | "contentType" | "formalism" | "terminology",
+): string | undefined {
+  const direct = ctx[key];
+  if (typeof direct === "string" && direct !== "") return direct;
+  const h = ctx.hints?.[key];
+  return h !== undefined && h !== "" ? h : undefined;
+}
+
+export function ctxOrdinal(ctx: CodecCtx): number | undefined {
+  if (typeof ctx.ordinalValue === "number" && Number.isFinite(ctx.ordinalValue)) {
+    return ctx.ordinalValue;
+  }
+  const raw = ctx.hints?.ordinalValue;
+  if (raw === undefined) return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+export function ctxProportionType(ctx: CodecCtx): ProportionKind | undefined {
+  if (ctx.proportionType !== undefined) return ctx.proportionType;
+  return ctx.hints?.proportionType as ProportionKind | undefined;
 }

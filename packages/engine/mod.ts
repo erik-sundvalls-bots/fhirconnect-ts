@@ -1,5 +1,5 @@
 export type * from "./types.ts";
-export { SPEC_DEFAULTS } from "./types.ts";
+export { defaultsFor, OPENFHIR_COMPAT, SPEC_DEFAULTS } from "./types.ts";
 import type { ToFhir, ToOpenEhr } from "./types.ts";
 
 /** WP7 replaces this stub. */

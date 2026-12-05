@@ -2,6 +2,7 @@
 import type { Codec, CodecCtx } from "./types.ts";
 import {
   clean,
+  ctxProportionType,
   diag,
   failWith,
   isRec,
@@ -292,7 +293,7 @@ export const proportionRatio: Codec<Rec, Rec> = {
         diags.push(lossy(ctx, "R03", `${side} units`));
       }
     }
-    let kind = kindOf(ctx.hints?.proportionType);
+    let kind = kindOf(ctxProportionType(ctx));
     if (kind === undefined && ctx.proportionExtensions && Array.isArray(f.extension)) {
       const e = f.extension.find((x) => isRec(x) && x.url === PROPORTION_KIND_EXTENSION);
       if (isRec(e)) kind = kindOf(e.valueCode);
@@ -300,7 +301,7 @@ export const proportionRatio: Codec<Rec, Rec> = {
     if (kind === undefined) {
       return failWith(
         "fc-datatype-refused",
-        "Ratio -> DV_PROPORTION needs the proportion kind: set `hints.proportionType` (spec: manual mapping covers `type`)",
+        "Ratio -> DV_PROPORTION needs the proportion kind: set `proportionType` (spec: manual mapping covers `type`)",
         ctx,
         "D09",
       );

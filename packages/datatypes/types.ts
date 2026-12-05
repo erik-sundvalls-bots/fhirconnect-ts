@@ -1,6 +1,10 @@
 /**
  * FROZEN INTERFACE (WP0). One codec per openEHR data type <-> FHIR type pair, table-driven from
  * the spec's data-type pages. Codecs never throw for data problems; they return a Result.
+ *
+ * CodecCtx fields beyond `dateTimeNormalisation` / `proportionExtensions` / `hints` / `dataPath`
+ * were added so mapping-supplied pairings (D09, D27, D28, R04) are named fields, not `hints` keys.
+ * `hints` remains only as an escape hatch for rule leftovers the engine has not yet typed.
  */
 import type { Diagnostic } from "@fhirconnect/model";
 
@@ -9,12 +13,47 @@ export type Result<T> = { ok: true; value: T; diagnostics: Diagnostic[] } | {
   diagnostics: Diagnostic[];
 };
 
+/** openEHR `DV_PROPORTION.type` (PROPORTION_KIND 0..4) or the equivalent name. */
+export type ProportionKind =
+  | 0
+  | 1
+  | 2
+  | 3
+  | 4
+  | "ratio"
+  | "unitary"
+  | "percent"
+  | "fraction"
+  | "integer_fraction";
+
 export interface CodecCtx {
   /** D08 */
   dateTimeNormalisation: "lexical" | "normalised";
   /** D09 */
   proportionExtensions: boolean;
-  /** Mapping `with.type`/`value` hints from the rule, if any. */
+  /**
+   * D27: copy `Coding.userSelected` onto CODE_PHRASE as an opt-in JSON member `userSelected`
+   * (not an RM attribute). Off (default): report loss, do not copy.
+   */
+  userSelected?: boolean;
+  /**
+   * D27: preserve `TERM_MAPPING.match` other than `=` on a Coding extension. Off (default):
+   * hard-code `=` and report loss.
+   */
+  termMappingMatch?: boolean;
+  /** R04: `DV_ORDINAL` / `DV_SCALE.value` is not in FHIR; the mapping supplies it. */
+  ordinalValue?: number;
+  /** D09: `DV_PROPORTION.type` when a FHIR Ratio has no kind (manual mapping covers `type`). */
+  proportionType?: ProportionKind;
+  /** D28: element type of `DV_INTERVAL` when pairing with Period. */
+  intervalOf?: "DV_DATE_TIME" | "DV_DATE";
+  /** `DV_PARSABLE`: FHIR `contentType` when `formalism` is not a media type. */
+  contentType?: string;
+  /** `DV_PARSABLE`: openEHR `formalism` when converting from Attachment. */
+  formalism?: string;
+  /** Terminology id used to pick `defining_code` / to bind a FHIR `code`. */
+  terminology?: string;
+  /** Mapping `with.type`/`value` and any other rule-level leftovers. Escape hatch only. */
   hints?: Record<string, string>;
   /** Path used in diagnostics. */
   dataPath?: string;

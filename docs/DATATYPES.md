@@ -9,27 +9,38 @@ One `Codec` per (openEHR RM type, FHIR R4 type) pair, both directions, looked up
 | openEHR | FHIR | Notes |
 |---|---|---|
 | `DV_TEXT` | `string`, `Coding`, `CodeableConcept` | codings <-> `mappings` |
-| `DV_CODED_TEXT` | `CodeableConcept`, `Coding`, `code` | `defining_code` = coding with `hints.terminology`, else first; rest -> `mappings`; `code` needs `hints.terminology` |
+| `DV_CODED_TEXT` | `CodeableConcept`, `Coding`, `code` | `defining_code` = coding with `terminology`, else first; rest -> `mappings`; `code` needs `terminology` |
 | `CODE_PHRASE` | `Coding`, `string` (`system::code`) | |
 | `TERM_MAPPING` | `Coding` | `match` is `=` |
 | `STRING` | `Coding` | `system::code` |
 | `DV_QUANTITY` | `Quantity`, `integer`, `decimal` | primitives: units `"1"`; comparator <-> `magnitude_status` |
 | `DV_COUNT` | `integer`, `Quantity`, `Count` | |
 | `DV_BOOLEAN` | `boolean` | |
-| `DV_PROPORTION` | `Ratio` | percent only by default (D09); other kinds need `proportionExtensions`; FHIR -> openEHR needs `hints.proportionType` |
+| `DV_PROPORTION` | `Ratio` | percent only by default (D09); other kinds need `proportionExtensions`; FHIR -> openEHR needs `proportionType` |
 | `DV_DATE`, `DV_TIME`, `DV_DATE_TIME` | `date`, `time`, `dateTime`/`instant` | lexical by default, `normalised` = UTC (D08) |
 | `DV_DURATION` | `Duration` | UCUM `a mo wk d h min s` (+ `ms` from FHIR); composites normalised (R06) |
 | `DV_IDENTIFIER` | `Identifier` | `type` <-> first coding `system::code`; `assigner` <-> `assigner` |
 | `DV_URI`, `DV_EHR_URI` | `url`/`uri`, `Reference` | `DV_EHR_URI` is string-level only; link resolution is the engine's |
 | `PARTY_IDENTIFIED` | `Reference` | `name` <-> `display`, first identifier <-> `identifier`; demographics resolution is the engine's |
-| `DV_INTERVAL` | `Range` (quantity), `Period` | `Period` refused unless `hints.intervalOf` names `DV_DATE_TIME`/`DV_DATE` (D28) |
-| `DV_ORDINAL`, `DV_SCALE` | `CodeableConcept` | `value` is not in FHIR: `hints.ordinalValue` restores it (R04); `DV_SCALE` has no spec mapping (info diagnostic) |
-| `DV_MULTIMEDIA`, `DV_PARSABLE` | `Attachment` | `hash` only for SHA-1; `DV_PARSABLE` needs a media type formalism or `hints.contentType` |
+| `DV_INTERVAL` | `Range` (quantity), `Period` | `Period` refused unless `intervalOf` names `DV_DATE_TIME`/`DV_DATE` (D28) |
+| `DV_ORDINAL`, `DV_SCALE` | `CodeableConcept` | `value` is not in FHIR: `ordinalValue` restores it (R04); `DV_SCALE` has no spec mapping (info diagnostic) |
+| `DV_MULTIMEDIA`, `DV_PARSABLE` | `Attachment` | `hash` only for SHA-1; `DV_PARSABLE` needs a media type formalism or `contentType` |
 | `NULL_FLAVOUR` (`{null_flavour, null_reason}`) | `code` (data-absent-reason) | spec table; matching `null_reason` wins |
 
 Diagnostic codes: `fc-datatype-lossy` (round-trip loss class in `message`, R01-R11), `-refused`
 (D09, D28), `-invalid`, `-unpairable`, `-missing-hint`, `-defaulted`, `-inconsistent`,
 `-timezone-missing`, `-unspecified`.
+
+
+`CodecCtx` names the mapping-supplied pairings (`terminology`, `proportionType`, `intervalOf`,
+`ordinalValue`, `contentType`, `formalism`) and the D27 toggles (`userSelected`,
+`termMappingMatch`). `hints` is only an escape hatch for untyped rule leftovers. When
+`userSelected` is on, `Coding.userSelected` is copied onto CODE_PHRASE as an opt-in JSON
+member (not an RM attribute). When `termMappingMatch` is on, a non-`=` `match` is carried on
+the Coding extension `TERM_MAPPING_MATCH_EXTENSION`.
+
+Engine-level D01–D30 knobs, including `codedText: { userSelected, termMappingMatch }` (off by
+default), live on `SPEC_DEFAULTS` / `OPENFHIR_COMPAT` in `@fhirconnect/engine`.
 
 ## Spec findings
 

@@ -27,8 +27,16 @@ export interface HookCtx {
   dataPath?: string;
 }
 
+/**
+ * Public engine options. Every divergence D01–D30 in docs/NOTES.md §6 is a named field.
+ * Defaults follow the spec (see `SPEC_DEFAULTS`); `openfhir-compat` flips documented
+ * deviations so the engine can be compared to the openFHIR oracle (`OPENFHIR_COMPAT`).
+ *
+ * Parse/compile knobs already declared on `ParseOptions` / `CompileOptions` are inherited
+ * and not re-declared here. This file was extended past the WP0 D01–D20 set to cover D21–D30.
+ */
 export interface EngineOptions extends CompileOptions, ParseOptions {
-  /** `spec` = defaults below; `openfhir-compat` flips documented options to match openFHIR. */
+  /** `spec` = `SPEC_DEFAULTS`; `openfhir-compat` = `OPENFHIR_COMPAT`. */
   profile?: Profile;
   /** D11, spec Fail.adoc: `fail` (default) refuses on any data-dropping diagnostic. */
   strictness?: "fail" | "warn";
@@ -42,10 +50,39 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
   proportionExtensions?: boolean;
   /** D10 */
   compositionDefaults?: CompositionDefaults;
+  /** D10: apply openFHIR's hard-coded composition defaults (e.g. territory `DE`). */
+  legacyDefaults?: "none" | "openfhir";
   /** D14 */
   occurrences?: "each" | "first";
+  /** D15: infer an omitted canonical-JSON `_type` where the RM attribute type is concrete. */
+  inferImpliedType?: boolean;
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
+  /** D17: `1.0.0` only, or also load pre-1.0 grammars. */
+  grammar?: "1.0.0" | "legacy";
+  /** D18: which mapping corpus a run is compared against (harness / reporting). */
+  mappingCorpus?: "lib" | "openfhir-vendored";
+  /** D20: merge several paths inside one `manual` block (spec) rather than last-wins. */
+  manualMerge?: boolean;
+  /** D21: include the pinned schema commit in diagnostics. */
+  reportSchemaPin?: boolean;
+  /** D22: `../` and other path-syntax defects; `strict` rejects, `lenient` warns. */
+  pathSyntax?: "strict" | "lenient";
+  /** D23: an `append` extension keeps every attribute of the base rule. */
+  appendPreservesAttributes?: boolean;
+  /** D24: failure of a slotted child's preprocessor: drop the sub-tree, or abort the parent. */
+  slotFailure?: "subtree" | "abort";
+  /** D25 */
+  followedByIteration?: "per-parent" | "cross-product";
+  /** D27: carry `Coding.userSelected` / `TERM_MAPPING.match` only when enabled (off by default). */
+  codedText?: { userSelected?: boolean; termMappingMatch?: boolean };
+  /** D29: split a Bundle into compositions by matching `meta.profile` to the context profile URL. */
+  bundleSplit?: "profile" | "none";
+  /**
+   * D30: unknown REST context parameters. The spec-profile default is `reject`;
+   * `ignore` warns. Independently configurable, but `warn` strictness usually pairs with `ignore`.
+   */
+  unknownContextParams?: "reject" | "ignore";
   hooks?: Hooks;
 }
 
@@ -74,24 +111,148 @@ export type ToOpenEhr = (
   options?: EngineOptions,
 ) => ToOpenEhrResult;
 
+/** Keys of every D01–D30 option (plus the inherited parse/compile knobs they use). */
+export type EngineProfileKeys =
+  | "profile"
+  | "schema"
+  | "keywordCase"
+  | "resolution"
+  | "acceptSingularConditionKeys"
+  | "acceptRootUnidirectional"
+  | "extensionOrder"
+  | "caretSemantics"
+  | "dateTimeNormalisation"
+  | "proportionExtensions"
+  | "legacyDefaults"
+  | "strictness"
+  | "emitProvenance"
+  | "idStrategy"
+  | "occurrences"
+  | "inferImpliedType"
+  | "flatDialect"
+  | "grammar"
+  | "mappingCorpus"
+  | "fhirVersion"
+  | "manualMerge"
+  | "reportSchemaPin"
+  | "pathSyntax"
+  | "appendPreservesAttributes"
+  | "slotFailure"
+  | "followedByIteration"
+  | "rejectLegacySyntax"
+  | "codedText"
+  | "bundleSplit"
+  | "unknownContextParams"
+  | "tolerantComments";
+
+export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
+
+const CODED_TEXT_OFF = { userSelected: false, termMappingMatch: false } as const;
+
 /** Defaults of the `spec` profile (single source of truth; WP10 maintains the table). */
-export const SPEC_DEFAULTS: Required<
-  Pick<
-    EngineOptions,
-    | "profile"
-    | "strictness"
-    | "emitProvenance"
-    | "idStrategy"
-    | "dateTimeNormalisation"
-    | "proportionExtensions"
-    | "occurrences"
-  >
-> = {
+export const SPEC_DEFAULTS: EngineProfileDefaults = {
   profile: "spec",
-  strictness: "fail",
-  emitProvenance: false,
-  idStrategy: "deterministic",
+  // D01: accept the published schema plus the known omissions (link, mappingCode, …).
+  schema: "source-patched",
+  // D02: spec prose is inconsistent; case-insensitive values + a warning is the safe default.
+  keywordCase: "insensitive",
+  // D03
+  resolution: "strict",
+  // D04
+  acceptSingularConditionKeys: true,
+  // D05: `unidirectional` only under `spec`.
+  acceptRootUnidirectional: false,
+  // D06
+  extensionOrder: "declaration",
+  // D07
+  caretSemantics: "compile-time",
+  // D08
   dateTimeNormalisation: "lexical",
+  // D09
   proportionExtensions: false,
+  // D10
+  legacyDefaults: "none",
+  // D11
+  strictness: "fail",
+  // D12: the REST adapter opts in; the library call does not invent Provenance by default.
+  emitProvenance: false,
+  // D13
+  idStrategy: "deterministic",
+  // D14
   occurrences: "each",
+  // D15
+  inferImpliedType: true,
+  // D16
+  flatDialect: "ehrtslib",
+  // D17
+  grammar: "1.0.0",
+  // D18
+  mappingCorpus: "lib",
+  // D19
+  fhirVersion: "R4",
+  // D20
+  manualMerge: true,
+  // D21
+  reportSchemaPin: true,
+  // D22
+  pathSyntax: "strict",
+  // D23
+  appendPreservesAttributes: true,
+  // D24 (pairs with strictness `fail`)
+  slotFailure: "abort",
+  // D25
+  followedByIteration: "per-parent",
+  // D26 (ParseOptions; reject pre-1.0 keys such as `alwaysBundled`)
+  rejectLegacySyntax: true,
+  // D27
+  codedText: { ...CODED_TEXT_OFF },
+  // D29
+  bundleSplit: "profile",
+  // D30
+  unknownContextParams: "reject",
+  // D31 (WP1): inherited ParseOptions knob; default matches the loader.
+  tolerantComments: true,
 };
+
+/**
+ * openFHIR-compatible profile: documented deviations from the spec, so fhirconnect-ts can be
+ * compared to the openFHIR oracle (target ≥ 99 % F1 on the golden set).
+ */
+export const OPENFHIR_COMPAT: EngineProfileDefaults = {
+  profile: "openfhir-compat",
+  schema: "source-patched",
+  keywordCase: "insensitive",
+  resolution: "first-wins",
+  acceptSingularConditionKeys: true,
+  acceptRootUnidirectional: true,
+  extensionOrder: "declaration",
+  caretSemantics: "compile-time",
+  dateTimeNormalisation: "normalised",
+  proportionExtensions: true,
+  legacyDefaults: "openfhir",
+  strictness: "warn",
+  emitProvenance: true,
+  idStrategy: "uuid",
+  occurrences: "each",
+  inferImpliedType: true,
+  flatDialect: "ehrbase",
+  grammar: "legacy",
+  mappingCorpus: "openfhir-vendored",
+  fhirVersion: "R4",
+  manualMerge: true,
+  reportSchemaPin: true,
+  pathSyntax: "lenient",
+  appendPreservesAttributes: true,
+  slotFailure: "subtree",
+  followedByIteration: "per-parent",
+  rejectLegacySyntax: false,
+  codedText: { ...CODED_TEXT_OFF },
+  bundleSplit: "profile",
+  unknownContextParams: "ignore",
+  tolerantComments: true,
+};
+
+/** Profile constants for `options.profile`. */
+export function defaultsFor(profile: Profile = "spec"): EngineProfileDefaults {
+  return profile === "openfhir-compat" ? OPENFHIR_COMPAT : SPEC_DEFAULTS;
+}
