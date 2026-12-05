@@ -1,0 +1,119 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "MedicationAdministration",
+      "meta": {
+        "profile": [ "https://www.medizininformatik-initiative.de/fhir/core/modul-medikation/StructureDefinition/MedicationAdministration" ]
+      },
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/MedicationAdministrations",
+        "value": "MA_0000019"
+      } ],
+      "status": "completed",
+      "category": {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/medication-admin-category",
+          "code": "inpatient",
+          "display": "Inpatient"
+        } ]
+      },
+      "medicationReference": {
+        "reference": "urn:uuid:a581c7ba-ed68-44b3-a3b6-62fe0930471f"
+      },
+      "context": {
+        "reference": "urn:uuid:0a21a726-40e6-4b01-b09d-2053463ce9bc"
+      },
+      "effectiveDateTime": "2024-02-21T08:00:00+01:00",
+      "request": {
+        "reference": "urn:uuid:ab3559d0-9c81-4456-b783-c888723415d0"
+      },
+      "dosage": {
+        "text": "Verhütungspille 1 Tablette",
+        "route": {
+          "coding": [ {
+            "system": "http://standardterms.edqm.eu",
+            "code": "20053000",
+            "display": "Oral use"
+          } ],
+          "text": "Oral use"
+        },
+        "dose": {
+          "value": 1.0,
+          "unit": "1",
+          "system": "http://unitsofmeasure.org",
+          "code": "1"
+        }
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:a581c7ba-ed68-44b3-a3b6-62fe0930471f",
+    "resource": {
+      "resourceType": "Medication",
+      "code": {
+        "coding": [ {
+          "system": "http://fhir.de/CodeSystem/bfarm/atc",
+          "version": "2024",
+          "code": "G03AA07",
+          "display": "Levonorgestrel und Ethinylestradiol"
+        } ],
+        "text": "Levonorgestrel und Ethinylestradiol"
+      },
+      "form": {
+        "coding": [ {
+          "system": "http://standardterms.edqm.eu",
+          "code": "10221000",
+          "display": "Film-coated tablet"
+        } ],
+        "text": "Film-coated tablet"
+      },
+      "ingredient": [ {
+        "itemCodeableConcept": {
+          "coding": [ {
+            "system": "http://fhir.de/CodeSystem/ask",
+            "code": "02200",
+            "display": "02200"
+          } ]
+        },
+        "strength": {
+          "numerator": {
+            "value": 0.03,
+            "unit": "mg",
+            "system": "http://unitsofmeasure.org",
+            "code": "mg"
+          },
+          "denominator": {
+            "value": 1.0,
+            "unit": "1",
+            "system": "http://unitsofmeasure.org",
+            "code": "1"
+          }
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:0a21a726-40e6-4b01-b09d-2053463ce9bc",
+    "resource": {
+      "resourceType": "Encounter",
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "code": "VN"
+          } ]
+        },
+        "system": "https://www.charite.de/fhir/NamingSystem/Aufnahmenummern",
+        "value": "MII_0000010"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:ab3559d0-9c81-4456-b783-c888723415d0",
+    "resource": {
+      "resourceType": "MedicationRequest",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/MedicationOrders",
+        "value": "MO_0000023"
+      } ]
+    }
+  } ]
+}

@@ -1,0 +1,165 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "DiagnosticReport",
+      "meta": {
+        "profile": [ "https://www.medizininformatik-initiative.de/fhir/core/modul-labor/StructureDefinition/DiagnosticReportLab" ]
+      },
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+            "code": "FILL"
+          } ]
+        },
+        "value": "FILL-12345"
+      } ],
+      "status": "registered",
+      "category": [ {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "26436-6"
+        }, {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+          "code": "LAB"
+        } ],
+        "text": "laboratory"
+      } ],
+      "code": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "11502-2",
+          "display": "Complete Blood Count"
+        } ],
+        "text": "Complete Blood Count"
+      },
+      "encounter": {
+        "reference": "urn:uuid:9ea6a55f-4de7-4b38-a04e-0d53b247c5f0"
+      },
+      "effectiveDateTime": "2024-08-22T08:30:00Z",
+      "issued": "2024-08-22T08:30:00Z",
+      "specimen": [ {
+        "reference": "urn:uuid:8da90945-4683-4d7d-a6a2-dae79c8a7c7c"
+      } ],
+      "result": [ {
+        "reference": "urn:uuid:4acbf019-37f7-46f5-89b7-db24bc101dc3"
+      } ],
+      "conclusion": "Normal blood count"
+    }
+  }, {
+    "fullUrl": "urn:uuid:9ea6a55f-4de7-4b38-a04e-0d53b247c5f0",
+    "resource": {
+      "resourceType": "Encounter",
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "code": "VN"
+          } ]
+        },
+        "system": "http://hospital.smarthealthit.org",
+        "value": "encounter-id-1245"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:8da90945-4683-4d7d-a6a2-dae79c8a7c7c",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "system": "http://hospital.org/specimens",
+        "value": "SP-987654"
+      } ],
+      "status": "available",
+      "type": {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "code": "122555007",
+          "display": "Venous blood specimen"
+        } ],
+        "text": "Venous blood specimen"
+      },
+      "receivedTime": "2022-02-03T05:05:06",
+      "collection": {
+        "collector": {
+          "identifier": {
+            "system": "http://hospital.org/practitioners",
+            "value": "1234567"
+          }
+        },
+        "collectedDateTime": "2024-08-24T09:00:00Z",
+        "method": {
+          "coding": [ {
+            "system": "http://snomed.info/sct",
+            "code": "129316008",
+            "display": "Aspiration"
+          } ],
+          "text": "Aspiration"
+        },
+        "bodySite": {
+          "coding": [ {
+            "system": "http://snomed.info/sct",
+            "code": "49852007",
+            "display": "Right arm"
+          } ],
+          "text": "Right arm"
+        }
+      },
+      "note": [ {
+        "text": "Sample collected in the morning."
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:4acbf019-37f7-46f5-89b7-db24bc101dc3",
+    "resource": {
+      "resourceType": "Observation",
+      "status": "final",
+      "code": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "718-7",
+          "display": "Hemoglobin [Mass/volume] in Blood"
+        } ],
+        "text": "Hemoglobin [Mass/volume] in Blood"
+      },
+      "issued": "2022-02-03T05:05:06",
+      "valueQuantity": {
+        "value": 7.4,
+        "unit": "g/dL",
+        "system": "http://unitsofmeasure.org",
+        "code": "g/dL"
+      },
+      "interpretation": [ {
+        "coding": [ {
+          "system": "http://hl7.org/fhir/ValueSet/observation-interpretation",
+          "code": "H",
+          "display": "Interpretation description"
+        } ],
+        "text": "Interpretation description"
+      } ],
+      "note": [ {
+        "text": "The observation result is within normal range, but further review may be needed."
+      } ],
+      "method": {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "code": "10828004",
+          "display": "Blood test using standard laboratory methods"
+        } ],
+        "text": "Blood test using standard laboratory methods"
+      },
+      "specimen": {
+        "reference": "urn:uuid:f4f1bb60-bb8a-4eb1-8007-efd10b9b8af5"
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:f4f1bb60-bb8a-4eb1-8007-efd10b9b8af5",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "system": "http://hospital.org/specimens",
+        "value": "SP-987654"
+      } ]
+    }
+  } ]
+}

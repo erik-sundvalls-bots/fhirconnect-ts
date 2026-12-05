@@ -1,0 +1,119 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "MedicationAdministration",
+      "meta": {
+        "profile": [ "https://www.medizininformatik-initiative.de/fhir/core/modul-medikation/StructureDefinition/MedicationAdministration" ]
+      },
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/MedicationAdministrations",
+        "value": "MA_0000013"
+      } ],
+      "status": "completed",
+      "category": {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/medication-admin-category",
+          "code": "inpatient",
+          "display": "Inpatient"
+        } ]
+      },
+      "medicationReference": {
+        "reference": "urn:uuid:dcb8a2d0-f655-4899-9815-b18c8a0182f4"
+      },
+      "context": {
+        "reference": "urn:uuid:4280699b-a8b6-48c5-968a-a9c93aabe0c6"
+      },
+      "effectiveDateTime": "2022-03-13T08:00:00+01:00",
+      "request": {
+        "reference": "urn:uuid:06e90f1b-76a6-408a-bde2-e041115ee590"
+      },
+      "dosage": {
+        "text": "Pantoprazol 40mg oral morgens",
+        "route": {
+          "coding": [ {
+            "system": "http://standardterms.edqm.eu",
+            "code": "20053000",
+            "display": "Oral use"
+          } ],
+          "text": "Oral use"
+        },
+        "dose": {
+          "value": 40.0,
+          "unit": "mg",
+          "system": "http://unitsofmeasure.org",
+          "code": "mg"
+        }
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:dcb8a2d0-f655-4899-9815-b18c8a0182f4",
+    "resource": {
+      "resourceType": "Medication",
+      "code": {
+        "coding": [ {
+          "system": "http://fhir.de/CodeSystem/bfarm/atc",
+          "version": "2024",
+          "code": "A02BC02",
+          "display": "Pantoprazol"
+        } ],
+        "text": "Pantoprazol"
+      },
+      "form": {
+        "coding": [ {
+          "system": "http://standardterms.edqm.eu",
+          "code": "10221000",
+          "display": "Film-coated tablet"
+        } ],
+        "text": "Film-coated tablet"
+      },
+      "ingredient": [ {
+        "itemCodeableConcept": {
+          "coding": [ {
+            "system": "http://fhir.de/CodeSystem/ask",
+            "code": "24848",
+            "display": "24848"
+          } ]
+        },
+        "strength": {
+          "numerator": {
+            "value": 40.0,
+            "unit": "mg",
+            "system": "http://unitsofmeasure.org",
+            "code": "mg"
+          },
+          "denominator": {
+            "value": 1.0,
+            "unit": "1",
+            "system": "http://unitsofmeasure.org",
+            "code": "1"
+          }
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:4280699b-a8b6-48c5-968a-a9c93aabe0c6",
+    "resource": {
+      "resourceType": "Encounter",
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "code": "VN"
+          } ]
+        },
+        "system": "https://www.charite.de/fhir/NamingSystem/Aufnahmenummern",
+        "value": "MII_0000007"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:06e90f1b-76a6-408a-bde2-e041115ee590",
+    "resource": {
+      "resourceType": "MedicationRequest",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/MedicationOrders",
+        "value": "MO_0000015"
+      } ]
+    }
+  } ]
+}

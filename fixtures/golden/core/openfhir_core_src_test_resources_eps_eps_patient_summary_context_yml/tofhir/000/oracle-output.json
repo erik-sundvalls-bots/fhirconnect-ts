@@ -1,0 +1,366 @@
+{
+  "resourceType": "Bundle",
+  "meta": {
+    "profile": [ "http://hl7.org/fhir/uv/ips/StructureDefinition/Bundle-uv-ips" ]
+  },
+  "identifier": {
+    "system": "urn:oid:2.16.840.1.113883.3.72",
+    "value": "8a7b5111-7bd4-462d-a23b-bd3578d0f8e1"
+  },
+  "type": "document",
+  "timestamp": "2026-12-05T10:17:15.529+01:00",
+  "entry": [ {
+    "resource": {
+      "resourceType": "Composition",
+      "meta": {
+        "profile": [ "http://hl7.org/fhir/uv/ips/StructureDefinition/Composition-uv-ips" ]
+      },
+      "status": "final",
+      "type": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "60591-5",
+          "display": "Patient summary Document"
+        } ]
+      },
+      "date": "2026-12-05T10:17:15+01:00",
+      "author": [ {
+        "display": "openFHIR"
+      } ],
+      "title": "Patient Summary",
+      "section": [ {
+        "title": "Allergies and Intolerances",
+        "code": {
+          "coding": [ {
+            "system": "http://loinc.org",
+            "code": "48765-2",
+            "display": "Allergies and adverse reactions Document"
+          } ]
+        },
+        "text": {
+          "status": "generated",
+          "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><h5>Allergies and Intolerances</h5><table class=\"hapiPropertyTable\"><thead><tr><th>Substance</th><th>Clinical Status</th><th>Verification Status</th><th>Type</th><th>Category</th><th>Criticality</th><th>Reactions</th><th>Notes</th></tr></thead><tbody><tr>  <!-- Substance (code): prefer text, fall back to first coding display --><td><span>Caries prophylactic agents</span></td>  <!-- Clinical status --><td><span>active</span><br/></td>  <!-- Verification status --><td><span>unconfirmed</span><br/></td>  <!-- Type (allergy | intolerance) --><td/>  <!-- Category (food | medication | environment | biologic) --><td><span>food</span><br/></td>  <!-- Criticality --><td/>  <!-- Reactions: substance + manifestations + severity --><td><span>Penicillin V</span>: <span>Bronchospasm</span><br/></td>  <!-- Notes --><td><span>a comment</span><br/></td></tr></tbody></table></div>"
+        },
+        "entry": [ {
+          "reference": "urn:uuid:2f6f3678-370e-47a8-adce-64a3325cfb51"
+        } ],
+        "emptyReason": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/list-empty-reason",
+            "code": "nilknown",
+            "display": "No known allergies"
+          } ],
+          "text": "No known allergies"
+        }
+      }, {
+        "title": "Problems",
+        "code": {
+          "coding": [ {
+            "system": "http://loinc.org",
+            "code": "11450-4",
+            "display": "Problem list Reported"
+          } ]
+        },
+        "text": {
+          "status": "generated",
+          "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><h5>Problem List</h5><table class=\"hapiPropertyTable\"><thead><tr><th>Condition</th><th>Clinical Status</th><th>Verification Status</th><th>Severity</th><th>Onset</th><th>Abatement</th><th>Notes</th></tr></thead><tbody><tr>  <!-- Condition code: prefer text, fall back to first coding display --><td><span>Clinical finding (finding)</span></td>  <!-- Clinical status: first coding code --><td><span>active</span><br/><span>resolved</span><br/><span>remission</span><br/><span>recurrence</span><br/></td>  <!-- Verification status: first coding code --><td><span>unconfirmed</span><br/></td>  <!-- Severity: first coding display --><td><span>Mild</span><br/></td>  <!-- Onset --><td><span>2022-02-03T04:05:06</span></td>  <!-- Abatement --><td><span>2022-02-03T04:05:06</span></td>  <!-- Notes --><td><span>Lorem ipsum</span><br/></td></tr></tbody></table></div>"
+        },
+        "entry": [ {
+          "reference": "urn:uuid:efcbc755-68fd-4270-bc18-c229afc863d2"
+        } ],
+        "emptyReason": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/list-empty-reason",
+            "code": "nilknown",
+            "display": "No known problems"
+          } ],
+          "text": "No known problems"
+        }
+      }, {
+        "title": "Medical Devices and Implants",
+        "code": {
+          "coding": [ {
+            "system": "http://loinc.org",
+            "code": "46264-8",
+            "display": "History of medical device use"
+          } ]
+        },
+        "text": {
+          "status": "generated",
+          "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><h5>Medical Devices</h5><table class=\"hapiPropertyTable\"><thead><tr><th>Device</th><th>Status</th><th>Body Site</th><th>Timing</th><th>Notes</th></tr></thead><tbody><tr>  <!-- Device: resolve reference and prefer deviceName, fall back to type codings --><td><span>Ceramic hip implant</span></td>  <!-- Status --><td/>  <!-- Body site --><td><span>Left hip</span></td>  <!-- Timing --><td><span/></td>  <!-- Notes --><td/></tr></tbody></table></div>"
+        },
+        "entry": [ {
+          "reference": "urn:uuid:fc0f47ad-12ae-4409-bd12-94a23dcfd405"
+        } ],
+        "emptyReason": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/list-empty-reason",
+            "code": "unavailable",
+            "display": "Lorem ipsum"
+          } ],
+          "text": "No information about medical devices"
+        }
+      }, {
+        "title": "Procedures",
+        "code": {
+          "coding": [ {
+            "system": "http://loinc.org",
+            "code": "47519-4",
+            "display": "History of Procedures Document"
+          } ]
+        },
+        "text": {
+          "status": "generated",
+          "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><h5>Procedures</h5><table class=\"hapiPropertyTable\"><thead><tr><th>Procedure</th><th>Status</th><th>Body Site</th><th>Performed</th><th>Outcome</th><th>Notes</th></tr></thead><tbody><tr>  <!-- Procedure code: prefer text, fall back to first coding display --><td><span>Appendectomy</span></td>  <!-- Status --><td/>  <!-- Body site --><td><span>McBurney point area</span></td>  <!-- Performed --><td><span>2021-06-15T08:30:00</span></td>  <!-- Outcome: prefer text, fall back to codings --><td><span>Procedure successful</span></td>  <!-- Notes --><td><span>Patient tolerated procedure well</span><br/></td></tr></tbody></table></div>"
+        },
+        "entry": [ {
+          "reference": "urn:uuid:5d1eae44-fcbe-41f3-ba99-23224969ec98"
+        } ],
+        "emptyReason": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/list-empty-reason",
+            "code": "nilknown",
+            "display": "No known procedures"
+          } ],
+          "text": "No known procedures"
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:2f6f3678-370e-47a8-adce-64a3325cfb51",
+    "resource": {
+      "resourceType": "AllergyIntolerance",
+      "clinicalStatus": {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical",
+          "code": "active",
+          "display": "Active"
+        } ]
+      },
+      "verificationStatus": {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification",
+          "code": "unconfirmed",
+          "display": "Unconfirmed"
+        } ]
+      },
+      "type": "allergy",
+      "category": [ "food" ],
+      "criticality": "low",
+      "code": {
+        "coding": [ {
+          "system": "https://termgit.elga.gv.at/CodeSystem/atc-deutsch-wido",
+          "code": "A01AA",
+          "display": "Caries prophylactic agents"
+        } ],
+        "text": "Caries prophylactic agents"
+      },
+      "onsetDateTime": "2022-02-03T04:05:06",
+      "lastOccurrence": "2022-02-03T04:05:06",
+      "note": [ {
+        "text": "a comment"
+      } ],
+      "reaction": [ {
+        "substance": {
+          "text": "Penicillin V"
+        },
+        "manifestation": [ {
+          "coding": [ {
+            "system": "http://www.snomed.org",
+            "code": "4386001",
+            "display": "Bronchospasm"
+          } ],
+          "text": "Bronchospasm"
+        } ],
+        "description": "Generalised urticaria within 30 minutes",
+        "onset": "2022-02-03T04:05:06",
+        "severity": "mild",
+        "exposureRoute": {
+          "text": "Oral"
+        },
+        "note": [ {
+          "text": "Reaction occurred after first dose"
+        } ]
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:efcbc755-68fd-4270-bc18-c229afc863d2",
+    "resource": {
+      "resourceType": "Condition",
+      "clinicalStatus": {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+          "code": "active",
+          "display": "Active"
+        }, {
+          "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+          "code": "resolved",
+          "display": "Resolved"
+        }, {
+          "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+          "code": "remission",
+          "display": "Remission"
+        }, {
+          "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+          "code": "recurrence",
+          "display": "Recurrence"
+        } ]
+      },
+      "verificationStatus": {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status",
+          "code": "unconfirmed",
+          "display": "Unconfirmed"
+        } ]
+      },
+      "severity": {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/condition-severity",
+          "code": "mild",
+          "display": "Mild"
+        } ]
+      },
+      "code": {
+        "coding": [ {
+          "system": "http://www.snomed.org",
+          "code": "404684003",
+          "display": "Clinical finding (finding)"
+        } ],
+        "text": "Clinical finding (finding)"
+      },
+      "bodySite": [ {
+        "coding": [ {
+          "system": "http://www.snomed.org",
+          "code": "53075003",
+          "display": "Distal phalanx of hallux"
+        } ],
+        "text": "Distal phalanx of hallux"
+      } ],
+      "onsetDateTime": "2022-02-03T04:05:06",
+      "abatementDateTime": "2022-02-03T04:05:06",
+      "stage": [ {
+        "summary": {
+          "text": "stage result other"
+        },
+        "type": {
+          "text": "stage evidence"
+        }
+      } ],
+      "evidence": [ {
+        "code": [ {
+          "text": "clinical evidence result other"
+        } ]
+      } ],
+      "note": [ {
+        "text": "Lorem ipsum"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:fc0f47ad-12ae-4409-bd12-94a23dcfd405",
+    "resource": {
+      "resourceType": "DeviceUseStatement",
+      "status": "active",
+      "timingPeriod": {
+        "start": "2019-03-10T09:00:00",
+        "end": "2023-02-03T04:05:06"
+      },
+      "device": {
+        "reference": "urn:uuid:9ee75edb-be5f-44cf-94d3-04900b400d72"
+      },
+      "bodySite": {
+        "text": "Left hip"
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:9ee75edb-be5f-44cf-94d3-04900b400d72",
+    "resource": {
+      "resourceType": "Device",
+      "identifier": [ {
+        "value": "HIP-OTHER-002"
+      } ],
+      "udiCarrier": [ {
+        "deviceIdentifier": "UDI-HIP-0987654321"
+      } ],
+      "distinctIdentifier": "DISTINCT",
+      "manufacturer": "Zimmer Biomet",
+      "manufactureDate": "2025-02-03T04:05:06",
+      "expirationDate": "2022-02-03T04:05:06",
+      "lotNumber": "LOT-HIP-2018",
+      "serialNumber": "HIP-SN-987654",
+      "deviceName": [ {
+        "name": "Ceramic hip implant"
+      } ],
+      "modelNumber": "Continuum-AC",
+      "type": {
+        "text": "Orthopaedic implant"
+      },
+      "version": [ {
+        "value": "N/A"
+      } ],
+      "note": [ {
+        "text": "Implant functioning well"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:5d1eae44-fcbe-41f3-ba99-23224969ec98",
+    "resource": {
+      "resourceType": "Procedure",
+      "status": "stopped",
+      "statusReason": {
+        "text": "Lorem ipsum"
+      },
+      "category": {
+        "text": "Lorem ipsum"
+      },
+      "code": {
+        "text": "Appendectomy"
+      },
+      "performedDateTime": "2021-06-15T08:30:00",
+      "reasonCode": [ {
+        "text": "Acute appendicitis"
+      } ],
+      "bodySite": [ {
+        "text": "McBurney point area"
+      } ],
+      "outcome": {
+        "text": "Procedure successful"
+      },
+      "complication": [ {
+        "text": "Minor bleeding"
+      } ],
+      "note": [ {
+        "text": "Patient tolerated procedure well"
+      } ],
+      "focalDevice": [ {
+        "manipulated": {
+          "reference": "urn:uuid:60e3befa-89a0-49c4-8aec-fd59864ce996"
+        }
+      } ],
+      "usedReference": [ {
+        "reference": "urn:uuid:01d158af-e615-4f87-a7ad-0d819cebde12"
+      } ],
+      "usedCode": [ {
+        "text": "use code device type"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:60e3befa-89a0-49c4-8aec-fd59864ce996",
+    "resource": {
+      "resourceType": "Device",
+      "deviceName": [ {
+        "name": "focal device name"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:01d158af-e615-4f87-a7ad-0d819cebde12",
+    "resource": {
+      "resourceType": "Device",
+      "deviceName": [ {
+        "name": "used device name"
+      } ],
+      "type": {
+        "text": "use code device type"
+      }
+    }
+  } ]
+}

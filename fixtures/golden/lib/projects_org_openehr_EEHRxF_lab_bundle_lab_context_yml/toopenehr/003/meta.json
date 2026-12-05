@@ -1,0 +1,13 @@
+{
+ "id": "lib__projects_org_openehr_EEHRxF_lab_bundle_lab_context_yml__fhir__Bundle-7ee16c61-6a53-4694-8c70-0bd9664c2b0d",
+ "direction": "toopenehr",
+ "inputKind": "fhir",
+ "context": "FHIRconnect-mapping-lib/projects/org.openehr/EEHRxF/lab/bundle/lab.context.yml",
+ "modelsDir": "stage/lib",
+ "opt": "FHIRconnect-mapping-lib/projects/org.openehr/EEHRxF/lab/resources/openehr/templates/EHDS - Laboratory report.opt",
+ "input": "FHIRconnect-mapping-lib/projects/org.openehr/EEHRxF/lab/resources/examples/lab/fhir/Bundle-7ee16c61-6a53-4694-8c70-0bd9664c2b0d.json",
+ "grammar": "FHIRConnect/v1.0.0",
+ "mapMicros": 720761,
+ "setupMs": 331,
+ "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)"
+}

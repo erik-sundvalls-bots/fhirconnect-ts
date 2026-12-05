@@ -1,0 +1,13 @@
+{
+ "id": "lib__projects_org_highmed_KDS_laborauftrag_KDS_laborauftrag_context_yaml__openehr__Composition-mii-exa-test-data-patient-1-labrequest-1",
+ "direction": "tofhir",
+ "inputKind": "canonical",
+ "context": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/laborauftrag/KDS_laborauftrag.context.yaml",
+ "modelsDir": "stage/lib",
+ "opt": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/resources/openehr/templates/KDS_Laborauftrag.opt",
+ "input": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/resources/examples/laborauftrag/openehr/Composition-mii-exa-test-data-patient-1-labrequest-1.json",
+ "grammar": "FHIRConnect/v1.0.0",
+ "mapMicros": 179776,
+ "setupMs": 180,
+ "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)"
+}

@@ -1,0 +1,102 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "Composition",
+      "date": "2026-02-23T15:37:47.296380676+01:00",
+      "section": [ {
+        "title": "Active Problems",
+        "code": {
+          "coding": [ {
+            "system": "http://loinc.org",
+            "code": "11450-4",
+            "display": "Problem list Reported"
+          } ]
+        },
+        "text": {
+          "status": "generated",
+          "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\">Hot flushes</div>"
+        },
+        "entry": [ {
+          "reference": "urn:uuid:b19bc3ce-4e27-4031-a6c3-ec391044b7e0"
+        } ]
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:b19bc3ce-4e27-4031-a6c3-ec391044b7e0",
+    "resource": {
+      "resourceType": "Condition",
+      "text": {
+        "status": "generated"
+      },
+      "clinicalStatus": {
+        "coding": [ {
+          "system": "local",
+          "code": "at0026",
+          "display": "Active"
+        } ],
+        "text": "Active"
+      },
+      "verificationStatus": {
+        "coding": [ {
+          "system": "local",
+          "code": "at0076",
+          "display": "Confirmed"
+        } ],
+        "text": "Confirmed"
+      },
+      "severity": {
+        "coding": [ {
+          "system": "local",
+          "code": "at0049",
+          "display": "Severe"
+        } ],
+        "text": "Severe"
+      },
+      "code": {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "code": "44054006",
+          "display": "Type II Diabetes Mellitus"
+        } ],
+        "text": "Type II Diabetes Mellitus"
+      },
+      "bodySite": [ {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "code": "106004",
+          "display": "Posterior carpal region"
+        } ],
+        "text": "Posterior carpal region"
+      } ],
+      "onsetDateTime": "2026-02-24T00:00:00Z",
+      "recordedDate": "2026-02-23T15:37:47.296380676+01:00",
+      "evidence": [ {
+        "detail": [ {
+          "reference": "urn:uuid:b9b59ca9-2002-42f6-9d1d-3fbfabe9201b"
+        } ]
+      } ],
+      "note": [ {
+        "text": "diagnosis comment"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:b9b59ca9-2002-42f6-9d1d-3fbfabe9201b",
+    "resource": {
+      "resourceType": "Observation",
+      "status": "final",
+      "code": {
+        "text": "HbA1c"
+      },
+      "issued": "2026-02-23T00:00:00Z",
+      "valueString": "Fine",
+      "note": [ {
+        "text": "Comment added as test "
+      } ],
+      "referenceRange": [ {
+        "text": "this is refe range"
+      } ]
+    }
+  } ]
+}

@@ -1,0 +1,214 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "Encounter",
+      "extension": [ {
+        "url": "http://fhir.de/StructureDefinition/Aufnahmegrund",
+        "extension": [ {
+          "url": "ErsteUndZweiteStelle",
+          "valueCoding": {
+            "system": "http://fhir.de/CodeSystem/dkgev/AufnahmegrundErsteUndZweiteStelle",
+            "code": "01",
+            "display": "Krankenhausbehandlung, vollstationär"
+          }
+        }, {
+          "url": "DritteStelle",
+          "valueCoding": {
+            "system": "http://fhir.de/CodeSystem/dkgev/AufnahmegrundDritteStelle",
+            "code": "0",
+            "display": "Anderes"
+          }
+        }, {
+          "url": "VierteStelle",
+          "valueCoding": {
+            "system": "http://fhir.de/CodeSystem/dkgev/AufnahmegrundVierteStelle",
+            "code": "1",
+            "display": "Normalfall"
+          }
+        } ]
+      } ],
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+            "code": "VN"
+          } ]
+        },
+        "system": "https://www.charite.de/fhir/NamingSystem/Aufnahmenummern",
+        "value": "MII_0000001"
+      } ],
+      "status": "finished",
+      "class": {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+        "code": "IMP",
+        "display": "IMP"
+      },
+      "period": {
+        "start": "2024-02-14T00:00:00",
+        "end": "2024-02-22T00:00:00"
+      },
+      "diagnosis": [ {
+        "condition": {
+          "reference": "urn:uuid:57a57ab7-0af8-4894-8b51-cad5e5659bb8"
+        },
+        "use": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/diagnosis-role",
+            "code": "AD",
+            "display": "Admission diagnosis"
+          } ]
+        }
+      }, {
+        "condition": {
+          "reference": "urn:uuid:c4958243-bcad-47c1-9ddf-4b97552a45db"
+        },
+        "use": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/diagnosis-role",
+            "code": "DD",
+            "display": "Discharge diagnosis"
+          } ]
+        }
+      } ],
+      "hospitalization": {
+        "admitSource": {
+          "coding": [ {
+            "system": "http://fhir.de/CodeSystem/dgkev/Aufnahmeanlass",
+            "code": "E",
+            "display": "Einweisung durch einen Arzt"
+          } ]
+        },
+        "dischargeDisposition": {
+          "extension": [ {
+            "url": "http://fhir.de/StructureDefinition/Entlassungsgrund",
+            "extension": [ {
+              "url": "ErsteUndZweiteStelle",
+              "valueCoding": {
+                "system": "http://fhir.de/CodeSystem/dkgev/EntlassungsgrundErsteUndZweiteStelle",
+                "code": "07",
+                "display": "Tod"
+              }
+            } ]
+          } ]
+        }
+      },
+      "location": [ {
+        "location": {
+          "reference": "urn:uuid:f40d5a4a-1ffe-4f58-a9bf-6979c8319c4d"
+        },
+        "status": "active",
+        "physicalType": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+            "code": "ro"
+          } ]
+        }
+      }, {
+        "location": {
+          "reference": "urn:uuid:f711a061-90ee-4b72-80d2-d298db697ab9"
+        },
+        "status": "active",
+        "physicalType": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+            "code": "bd"
+          } ]
+        }
+      }, {
+        "location": {
+          "reference": "urn:uuid:db9e0232-1b3a-44ac-90b3-187c19565242"
+        },
+        "status": "active",
+        "physicalType": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+            "code": "wa"
+          } ]
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:57a57ab7-0af8-4894-8b51-cad5e5659bb8",
+    "resource": {
+      "resourceType": "Condition",
+      "code": {
+        "coding": [ {
+          "system": "http://fhir.de/CodeSystem/bfarm/icd-10-gm",
+          "version": "2023",
+          "code": "B05.3",
+          "display": "B05.3"
+        }, {
+          "system": "http://fhir.de/CodeSystem/bfarm/alpha-id",
+          "version": "2023",
+          "code": "I29578",
+          "display": "Masern mit Otitis"
+        }, {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "13420004",
+          "display": "Post measles otitis media (disorder)"
+        } ],
+        "text": "B05.3"
+      },
+      "bodySite": [ {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "25342003",
+          "display": "Middle ear structure (body structure)"
+        } ],
+        "text": "Middle ear structure (body structure)"
+      } ],
+      "onsetDateTime": "2024-02-21T00:00:00",
+      "note": [ {
+        "text": "Masernotitis"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:c4958243-bcad-47c1-9ddf-4b97552a45db",
+    "resource": {
+      "resourceType": "Condition",
+      "code": {
+        "coding": [ {
+          "system": "http://hl7.org/fhir/sid/icd-10",
+          "version": "2019",
+          "code": "A15.0",
+          "display": "A15.0"
+        } ],
+        "text": "A15.0"
+      },
+      "note": [ {
+        "text": "Tuberkulose einschließlich ihrer Folgezustände"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:f40d5a4a-1ffe-4f58-a9bf-6979c8319c4d",
+    "resource": {
+      "resourceType": "Location",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/Zimmernummern",
+        "value": "RHC-06-210b"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:f711a061-90ee-4b72-80d2-d298db697ab9",
+    "resource": {
+      "resourceType": "Location",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/Bettennummern",
+        "value": "RHC-06-210b-02"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:db9e0232-1b3a-44ac-90b3-187c19565242",
+    "resource": {
+      "resourceType": "Location",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/Stationsnummern",
+        "value": "RHC-06"
+      } ]
+    }
+  } ]
+}

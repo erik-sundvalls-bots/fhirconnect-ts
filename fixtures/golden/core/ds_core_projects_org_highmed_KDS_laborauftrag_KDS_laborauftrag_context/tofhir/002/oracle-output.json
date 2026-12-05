@@ -1,0 +1,101 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "ServiceRequest",
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+            "code": "MR"
+          } ]
+        },
+        "system": "https://fhir.acme.org/identifiers/patient",
+        "value": "123456-0_KH",
+        "assigner": {
+          "identifier": {
+            "system": "http://openehr.org/identifier/assigner",
+            "value": "Example Laboratory"
+          },
+          "display": "Example Laboratory"
+        }
+      } ],
+      "status": "completed",
+      "intent": "order",
+      "category": [ {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "laboratory",
+          "display": "Laboratory"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "2345-7",
+          "display": "Blood Glucose Test"
+        } ],
+        "text": "Blood Glucose Test"
+      },
+      "encounter": {
+        "reference": "urn:uuid:f62161fe-3790-4d86-a4eb-12946e79c4af"
+      },
+      "authoredOn": "2024-08-24T00:00:00",
+      "requester": {
+        "reference": "urn:uuid:7dd16de4-2347-4287-bcd5-39b3b0310538"
+      },
+      "specimen": [ {
+        "reference": "urn:uuid:d28f84ff-673d-426e-b036-dca3e0ccde55"
+      } ],
+      "note": [ {
+        "text": "Sample collected in the morning."
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:f62161fe-3790-4d86-a4eb-12946e79c4af",
+    "resource": {
+      "resourceType": "Encounter",
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "code": "VN"
+          } ]
+        },
+        "system": "http://hospital.smarthealthit.org",
+        "value": "encounter-id-1245"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:7dd16de4-2347-4287-bcd5-39b3b0310538",
+    "resource": {
+      "resourceType": "Organization",
+      "identifier": [ {
+        "system": "http://hospital.org/organizations",
+        "value": "ORG-001"
+      } ],
+      "name": "Example Hospital"
+    }
+  }, {
+    "fullUrl": "urn:uuid:d28f84ff-673d-426e-b036-dca3e0ccde55",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "system": "http://hospital.org/specimens",
+        "value": "SP-987654"
+      } ],
+      "accessionIdentifier": {
+        "system": "http://hospital.org/specimens",
+        "value": "SP-987654"
+      },
+      "collection": {
+        "collector": {
+          "identifier": {
+            "value": "example-practitioner"
+          }
+        },
+        "collectedDateTime": "2024-08-24T09:00:00Z"
+      }
+    }
+  } ]
+}

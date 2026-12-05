@@ -1,0 +1,474 @@
+{
+  "_type" : "COMPOSITION",
+  "name" : {
+    "_type" : "DV_TEXT",
+    "value" : "Blood Pressure"
+  },
+  "archetype_details" : {
+    "archetype_id" : {
+      "value" : "openEHR-EHR-COMPOSITION.blood_pressure.v0"
+    },
+    "template_id" : {
+      "value" : "Blood Pressure"
+    },
+    "rm_version" : "1.0.4"
+  },
+  "feeder_audit" : {
+    "_type" : "FEEDER_AUDIT",
+    "original_content" : {
+      "_type" : "DV_PARSABLE",
+      "value" : "{\"resourceType\":\"Bundle\",\"type\":\"collection\",\"entry\":[{\"fullUrl\":\"Observation/#cff184b9-c4d9-44f4-9d29-5a7b936bc659\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"#cff184b9-c4d9-44f4-9d29-5a7b936bc659\",\"code\":{\"text\":\"First bp\"},\"focus\":[{\"identifier\":{\"system\":\"assigner0\",\"value\":\"value0\"},\"display\":\"name0\"},{\"identifier\":{\"system\":\"assigner1\",\"value\":\"value1\"},\"display\":\"name1\"}],\"performer\":[{\"display\":\"John Doe\"}],\"dataAbsentReason\":{\"text\":\"val1\"},\"bodySite\":{\"coding\":[{\"system\":\"local\",\"code\":\"at0025\",\"display\":\"Right arm\"}],\"text\":\"THIS IS LOCATION OF MEASUREMENT\"},\"component\":[{\"code\":{\"coding\":[{\"code\":\"8480-6\"}]},\"valueQuantity\":{\"value\":500.0,\"unit\":\"mm[Hg]\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}},{\"code\":{\"coding\":[{\"code\":\"8462-4\"}]},\"valueQuantity\":{\"value\":501.0,\"unit\":\"mm[Hg]\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}},{\"interpretation\":[{\"text\":\"This is interpreted as 0th clin interpretation\"}]}]}},{\"fullUrl\":\"Observation/#14a38896-20da-4324-8bcb-46e31854a3d5\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"#14a38896-20da-4324-8bcb-46e31854a3d5\",\"code\":{\"text\":\"Second bp\"},\"focus\":[{\"identifier\":{\"system\":\"assigner0\",\"value\":\"value0\"},\"display\":\"name0\"},{\"identifier\":{\"system\":\"assigner1\",\"value\":\"value1\"},\"display\":\"name1\"}],\"performer\":[{\"display\":\"John Doe\"}],\"dataAbsentReason\":{\"text\":\"val1\"},\"bodySite\":{\"coding\":[{\"system\":\"local\",\"code\":\"at0025\",\"display\":\"Right arm\"}],\"text\":\"THIS IS LOCATION OF MEASUREMENT\"},\"component\":[{\"code\":{\"coding\":[{\"code\":\"8480-6\"}]},\"valueQuantity\":{\"value\":600.0,\"unit\":\"mm[Hg]\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}},{\"code\":{\"coding\":[{\"code\":\"8462-4\"}]},\"valueQuantity\":{\"value\":502.0,\"unit\":\"mm[Hg]\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}}]}},{\"fullUrl\":\"Observation/#a3565dc0-4aa0-4fd9-a59f-748637998034\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"#a3565dc0-4aa0-4fd9-a59f-748637998034\",\"code\":{\"text\":\"Third bp\"},\"focus\":[{\"identifier\":{\"system\":\"assigner0\",\"value\":\"value0\"},\"display\":\"name0\"},{\"identifier\":{\"system\":\"assigner1\",\"value\":\"value1\"},\"display\":\"name1\"}],\"performer\":[{\"display\":\"John Doe\"}],\"dataAbsentReason\":{\"text\":\"val1\"},\"bodySite\":{\"coding\":[{\"system\":\"local\",\"code\":\"at0025\",\"display\":\"Right arm\"}],\"text\":\"THIS IS LOCATION OF MEASUREMENT\"},\"component\":[{\"code\":{\"coding\":[{\"code\":\"8480-6\"}]},\"valueQuantity\":{\"value\":700.0,\"unit\":\"mm[Hg]\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}},{\"code\":{\"coding\":[{\"code\":\"8462-4\"}]},\"valueQuantity\":{\"value\":503.0,\"unit\":\"mm[Hg]\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}},{\"interpretation\":[{\"text\":\"This is interpreted as 2th clin interpretation\"}]}]}}]}",
+      "formalism" : "application/fhir+json"
+    },
+    "originating_system_audit" : {
+      "_type" : "FEEDER_AUDIT_DETAILS",
+      "system_id" : "openFHIR"
+    }
+  },
+  "language" : {
+    "_type" : "CODE_PHRASE",
+    "terminology_id" : {
+      "_type" : "TERMINOLOGY_ID",
+      "value" : "ISO_639-1"
+    },
+    "code_string" : "en"
+  },
+  "territory" : {
+    "_type" : "CODE_PHRASE",
+    "terminology_id" : {
+      "_type" : "TERMINOLOGY_ID",
+      "value" : "ISO_3166-1"
+    },
+    "code_string" : "DE"
+  },
+  "category" : {
+    "_type" : "DV_CODED_TEXT",
+    "value" : "event",
+    "defining_code" : {
+      "_type" : "CODE_PHRASE",
+      "terminology_id" : {
+        "_type" : "TERMINOLOGY_ID",
+        "value" : "openehr"
+      },
+      "code_string" : "433"
+    }
+  },
+  "composer" : {
+    "_type" : "PARTY_SELF"
+  },
+  "context" : {
+    "_type" : "EVENT_CONTEXT",
+    "start_time" : {
+      "_type" : "DV_DATE_TIME",
+      "value" : "2026-12-05T10:24:48.972629266+01:00"
+    },
+    "setting" : {
+      "_type" : "DV_CODED_TEXT",
+      "value" : "other care",
+      "defining_code" : {
+        "_type" : "CODE_PHRASE",
+        "terminology_id" : {
+          "_type" : "TERMINOLOGY_ID",
+          "value" : "openehr"
+        },
+        "code_string" : "238"
+      }
+    }
+  },
+  "content" : [ {
+    "_type" : "OBSERVATION",
+    "name" : {
+      "_type" : "DV_TEXT",
+      "value" : "Blood pressure"
+    },
+    "archetype_details" : {
+      "archetype_id" : {
+        "value" : "openEHR-EHR-OBSERVATION.blood_pressure.v2"
+      },
+      "rm_version" : "1.0.4"
+    },
+    "feeder_audit" : {
+      "_type" : "FEEDER_AUDIT",
+      "original_content" : {
+        "_type" : "DV_PARSABLE",
+        "value" : "{\"resourceType\":\"Observation\",\"id\":\"#a3565dc0-4aa0-4fd9-a59f-748637998034\",\"code\":{\"text\":\"Third bp\"},\"focus\":[{\"identifier\":{\"system\":\"assigner0\",\"value\":\"value0\"},\"display\":\"name0\"},{\"identifier\":{\"system\":\"assigner1\",\"value\":\"value1\"},\"display\":\"name1\"}],\"performer\":[{\"display\":\"John Doe\"}],\"dataAbsentReason\":{\"text\":\"val1\"},\"bodySite\":{\"coding\":[{\"system\":\"local\",\"code\":\"at0025\",\"display\":\"Right arm\"}],\"text\":\"THIS IS LOCATION OF MEASUREMENT\"},\"component\":[{\"code\":{\"coding\":[{\"code\":\"8480-6\"}]},\"valueQuantity\":{\"value\":700.0,\"unit\":\"mm[Hg]\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}},{\"code\":{\"coding\":[{\"code\":\"8462-4\"}]},\"valueQuantity\":{\"value\":503.0,\"unit\":\"mm[Hg]\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}},{\"interpretation\":[{\"text\":\"This is interpreted as 2th clin interpretation\"}]}]}",
+        "formalism" : "application/fhir+json"
+      },
+      "originating_system_audit" : {
+        "_type" : "FEEDER_AUDIT_DETAILS",
+        "system_id" : "system-of-mine"
+      }
+    },
+    "language" : {
+      "_type" : "CODE_PHRASE",
+      "terminology_id" : {
+        "_type" : "TERMINOLOGY_ID",
+        "value" : "ISO_639-1"
+      },
+      "code_string" : "en"
+    },
+    "encoding" : {
+      "_type" : "CODE_PHRASE",
+      "terminology_id" : {
+        "_type" : "TERMINOLOGY_ID",
+        "value" : "IANA_character-sets"
+      },
+      "code_string" : "UTF-8"
+    },
+    "subject" : {
+      "_type" : "PARTY_SELF"
+    },
+    "other_participations" : [ {
+      "_type" : "PARTICIPATION",
+      "function" : {
+        "_type" : "DV_TEXT",
+        "value" : "val1"
+      },
+      "performer" : {
+        "_type" : "PARTY_IDENTIFIED",
+        "external_ref" : {
+          "_type" : "PARTY_REF",
+          "namespace" : "assigner1",
+          "type" : "PARTY",
+          "id" : {
+            "_type" : "GENERIC_ID",
+            "value" : "value1",
+            "scheme" : "Base"
+          }
+        },
+        "name" : "name1"
+      }
+    }, {
+      "_type" : "PARTICIPATION",
+      "function" : {
+        "_type" : "DV_TEXT",
+        "value" : "val1"
+      },
+      "performer" : {
+        "_type" : "PARTY_IDENTIFIED",
+        "external_ref" : {
+          "_type" : "PARTY_REF",
+          "namespace" : "assigner1",
+          "type" : "PARTY",
+          "id" : {
+            "_type" : "GENERIC_ID",
+            "value" : "value1",
+            "scheme" : "Base"
+          }
+        },
+        "name" : "name1"
+      }
+    }, {
+      "_type" : "PARTICIPATION",
+      "function" : {
+        "_type" : "DV_TEXT",
+        "value" : "val1"
+      },
+      "performer" : {
+        "_type" : "PARTY_IDENTIFIED",
+        "external_ref" : {
+          "_type" : "PARTY_REF",
+          "namespace" : "assigner1",
+          "type" : "PARTY",
+          "id" : {
+            "_type" : "GENERIC_ID",
+            "value" : "value1",
+            "scheme" : "Base"
+          }
+        },
+        "name" : "name1"
+      }
+    } ],
+    "protocol" : {
+      "_type" : "ITEM_TREE",
+      "name" : {
+        "_type" : "DV_TEXT",
+        "value" : "Tree"
+      },
+      "items" : [ {
+        "_type" : "ELEMENT",
+        "name" : {
+          "_type" : "DV_TEXT",
+          "value" : "Location of measurement"
+        },
+        "value" : {
+          "_type" : "DV_CODED_TEXT",
+          "value" : "Right arm",
+          "defining_code" : {
+            "_type" : "CODE_PHRASE",
+            "terminology_id" : {
+              "_type" : "TERMINOLOGY_ID",
+              "value" : "local"
+            },
+            "code_string" : "at0025"
+          }
+        },
+        "archetype_node_id" : "at0014"
+      } ],
+      "archetype_node_id" : "at0011"
+    },
+    "data" : {
+      "name" : {
+        "_type" : "DV_TEXT",
+        "value" : "History"
+      },
+      "origin" : {
+        "_type" : "DV_DATE_TIME",
+        "value" : "2026-12-05T10:24:48.972629266+01:00"
+      },
+      "events" : [ {
+        "_type" : "INTERVAL_EVENT",
+        "name" : {
+          "_type" : "DV_TEXT",
+          "value" : "24 hour average"
+        },
+        "time" : {
+          "_type" : "DV_DATE_TIME",
+          "value" : "2026-12-05T10:24:48.972629266+01:00"
+        },
+        "state" : {
+          "_type" : "ITEM_TREE",
+          "name" : {
+            "_type" : "DV_TEXT",
+            "value" : "state structure"
+          },
+          "items" : [ {
+            "_type" : "ELEMENT",
+            "name" : {
+              "_type" : "DV_TEXT",
+              "value" : "Position"
+            },
+            "value" : {
+              "_type" : "DV_CODED_TEXT",
+              "value" : "Standing",
+              "defining_code" : {
+                "_type" : "CODE_PHRASE",
+                "terminology_id" : {
+                  "_type" : "TERMINOLOGY_ID",
+                  "value" : "openehr"
+                },
+                "code_string" : "at1000"
+              }
+            },
+            "archetype_node_id" : "at0008"
+          }, {
+            "_type" : "ELEMENT",
+            "name" : {
+              "_type" : "DV_TEXT",
+              "value" : "Confounding factors"
+            },
+            "value" : {
+              "_type" : "DV_TEXT",
+              "value" : "confounding factor"
+            },
+            "archetype_node_id" : "at1052"
+          } ],
+          "archetype_node_id" : "at0007"
+        },
+        "math_function" : {
+          "_type" : "DV_CODED_TEXT",
+          "value" : "actual",
+          "defining_code" : {
+            "_type" : "CODE_PHRASE",
+            "terminology_id" : {
+              "_type" : "TERMINOLOGY_ID",
+              "value" : "openehr"
+            },
+            "code_string" : "640"
+          }
+        },
+        "archetype_node_id" : "at1042"
+      }, {
+        "_type" : "POINT_EVENT",
+        "name" : {
+          "_type" : "DV_TEXT",
+          "value" : "Any event"
+        },
+        "time" : {
+          "_type" : "DV_DATE_TIME",
+          "value" : "2026-12-05T10:24:48.972629266+01:00"
+        },
+        "data" : {
+          "_type" : "ITEM_TREE",
+          "name" : {
+            "_type" : "DV_TEXT",
+            "value" : "blood pressure"
+          },
+          "items" : [ {
+            "_type" : "ELEMENT",
+            "name" : {
+              "_type" : "DV_TEXT",
+              "value" : "Systolic"
+            },
+            "value" : {
+              "_type" : "DV_QUANTITY",
+              "units" : "mm[Hg]",
+              "magnitude" : 500.0
+            },
+            "archetype_node_id" : "at0004"
+          }, {
+            "_type" : "ELEMENT",
+            "name" : {
+              "_type" : "DV_TEXT",
+              "value" : "Diastolic"
+            },
+            "value" : {
+              "_type" : "DV_QUANTITY",
+              "units" : "mm[Hg]",
+              "magnitude" : 501.0
+            },
+            "archetype_node_id" : "at0005"
+          }, {
+            "_type" : "ELEMENT",
+            "name" : {
+              "_type" : "DV_TEXT",
+              "value" : "Clinical interpretation"
+            },
+            "value" : {
+              "_type" : "DV_TEXT",
+              "value" : "This is interpreted as 0th clin interpretation"
+            },
+            "archetype_node_id" : "at1059"
+          }, {
+            "_type" : "ELEMENT",
+            "name" : {
+              "_type" : "DV_TEXT",
+              "value" : "Comment"
+            },
+            "value" : {
+              "_type" : "DV_TEXT",
+              "value" : "First bp"
+            },
+            "archetype_node_id" : "at0033"
+          } ],
+          "archetype_node_id" : "at0003"
+        },
+        "archetype_node_id" : "at0006"
+      }, {
+        "_type" : "POINT_EVENT",
+        "name" : {
+          "_type" : "DV_TEXT",
+          "value" : "Any event"
+        },
+        "time" : {
+          "_type" : "DV_DATE_TIME",
+          "value" : "2026-12-05T10:24:48.972629266+01:00"
+        },
+        "data" : {
+          "_type" : "ITEM_TREE",
+          "name" : {
+            "_type" : "DV_TEXT",
+            "value" : "blood pressure"
+          },
+          "items" : [ {
+            "_type" : "ELEMENT",
+            "name" : {
+              "_type" : "DV_TEXT",
+              "value" : "Systolic"
+            },
+            "value" : {
+              "_type" : "DV_QUANTITY",
+              "units" : "mm[Hg]",
+              "magnitude" : 600.0
+            },
+            "archetype_node_id" : "at0004"
+          }, {
+            "_type" : "ELEMENT",
+            "name" : {
+              "_type" : "DV_TEXT",
+              "value" : "Diastolic"
+            },
+            "value" : {
+              "_type" : "DV_QUANTITY",
+              "units" : "mm[Hg]",
+              "magnitude" : 502.0
+            },
+            "archetype_node_id" : "at0005"
+          }, {
+            "_type" : "ELEMENT",
+            "name" : {
+              "_type" : "DV_TEXT",
+              "value" : "Comment"
+            },
+            "value" : {
+              "_type" : "DV_TEXT",
+              "value" : "Second bp"
+            },
+            "archetype_node_id" : "at0033"
+          } ],
+          "archetype_node_id" : "at0003"
+        },
+        "archetype_node_id" : "at0006"
+      }, {
+        "_type" : "POINT_EVENT",
+        "name" : {
+          "_type" : "DV_TEXT",
+          "value" : "Any event"
+        },
+        "time" : {
+          "_type" : "DV_DATE_TIME",
+          "value" : "2026-12-05T10:24:48.972629266+01:00"
+        },
+        "data" : {
+          "_type" : "ITEM_TREE",
+          "name" : {
+            "_type" : "DV_TEXT",
+            "value" : "blood pressure"
+          },
+          "items" : [ {
+            "_type" : "ELEMENT",
+            "name" : {
+              "_type" : "DV_TEXT",
+              "value" : "Systolic"
+            },
+            "value" : {
+              "_type" : "DV_QUANTITY",
+              "units" : "mm[Hg]",
+              "magnitude" : 700.0
+            },
+            "archetype_node_id" : "at0004"
+          }, {
+            "_type" : "ELEMENT",
+            "name" : {
+              "_type" : "DV_TEXT",
+              "value" : "Diastolic"
+            },
+            "value" : {
+              "_type" : "DV_QUANTITY",
+              "units" : "mm[Hg]",
+              "magnitude" : 503.0
+            },
+            "archetype_node_id" : "at0005"
+          }, {
+            "_type" : "ELEMENT",
+            "name" : {
+              "_type" : "DV_TEXT",
+              "value" : "Clinical interpretation"
+            },
+            "value" : {
+              "_type" : "DV_TEXT",
+              "value" : "This is interpreted as 2th clin interpretation"
+            },
+            "archetype_node_id" : "at1059"
+          }, {
+            "_type" : "ELEMENT",
+            "name" : {
+              "_type" : "DV_TEXT",
+              "value" : "Comment"
+            },
+            "value" : {
+              "_type" : "DV_TEXT",
+              "value" : "Third bp"
+            },
+            "archetype_node_id" : "at0033"
+          } ],
+          "archetype_node_id" : "at0003"
+        },
+        "archetype_node_id" : "at0006"
+      } ],
+      "archetype_node_id" : "at0001"
+    },
+    "archetype_node_id" : "openEHR-EHR-OBSERVATION.blood_pressure.v2"
+  } ],
+  "archetype_node_id" : "openEHR-EHR-COMPOSITION.blood_pressure.v0"
+}

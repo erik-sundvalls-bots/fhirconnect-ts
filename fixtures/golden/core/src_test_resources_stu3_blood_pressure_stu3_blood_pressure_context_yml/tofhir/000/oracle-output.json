@@ -1,0 +1,98 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "fullUrl": "#0894d020-8b00-4e89-b63d-0fed43c66eee",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#0894d020-8b00-4e89-b63d-0fed43c66eee",
+      "component": [ {
+        "code": {
+          "coding": [ {
+            "code": "8480-6"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 500.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "code": "8462-4"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 501.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "#0c57283e-9fcf-40ae-9aea-5d2acf274b29",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#0c57283e-9fcf-40ae-9aea-5d2acf274b29",
+      "component": [ {
+        "code": {
+          "coding": [ {
+            "code": "8480-6"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 600.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "code": "8462-4"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 502.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "#1fb5ce0c-cd63-427b-87c5-4ead890334d9",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#1fb5ce0c-cd63-427b-87c5-4ead890334d9",
+      "component": [ {
+        "code": {
+          "coding": [ {
+            "code": "8480-6"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 700.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "code": "8462-4"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 503.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      } ]
+    }
+  } ]
+}

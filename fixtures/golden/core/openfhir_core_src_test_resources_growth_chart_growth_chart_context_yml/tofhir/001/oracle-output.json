@@ -1,0 +1,320 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "fullUrl": "#fb9cb26a-5e1e-44d8-8458-0fe891b3f98c",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#fb9cb26a-5e1e-44d8-8458-0fe891b3f98c",
+      "category": [ {
+        "coding": [ {
+          "code": "height"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "8302-2"
+        } ]
+      },
+      "valueQuantity": {
+        "value": 500.0,
+        "unit": "cm",
+        "system": "http://unitsofmeasure.org",
+        "code": "cm"
+      }
+    }
+  }, {
+    "fullUrl": "#5dfa05a4-d114-47b3-90b3-d3bc2b8a5ddd",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#5dfa05a4-d114-47b3-90b3-d3bc2b8a5ddd",
+      "category": [ {
+        "coding": [ {
+          "code": "height"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "8302-2"
+        } ]
+      },
+      "valueQuantity": {
+        "value": 500.0,
+        "unit": "cm",
+        "system": "http://unitsofmeasure.org",
+        "code": "cm"
+      }
+    }
+  }, {
+    "fullUrl": "#4719b26b-c8e7-4e7a-96b9-081c8924003e",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#4719b26b-c8e7-4e7a-96b9-081c8924003e",
+      "category": [ {
+        "coding": [ {
+          "code": "height"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "8302-2"
+        } ]
+      },
+      "valueQuantity": {
+        "value": 500.0,
+        "unit": "cm",
+        "system": "http://unitsofmeasure.org",
+        "code": "cm"
+      }
+    }
+  }, {
+    "fullUrl": "#c2ba369d-4616-4561-9e37-5da5a0504b5c",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#c2ba369d-4616-4561-9e37-5da5a0504b5c",
+      "category": [ {
+        "coding": [ {
+          "code": "weight"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "29463-7"
+        } ]
+      },
+      "effectiveDateTime": "2022-02-03T04:05:06",
+      "valueQuantity": {
+        "value": 501.0,
+        "unit": "kg",
+        "system": "http://unitsofmeasure.org",
+        "code": "kg"
+      },
+      "note": [ {
+        "text": "body_weightLorem ipsum0"
+      } ],
+      "component": [ {
+        "valueCodeableConcept": {
+          "coding": [ {
+            "system": "local",
+            "code": "at0013",
+            "display": "Naked"
+          } ],
+          "text": "Naked"
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "#9550d144-c936-47a1-8e58-3d9a2db92b09",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#9550d144-c936-47a1-8e58-3d9a2db92b09",
+      "category": [ {
+        "coding": [ {
+          "code": "weight"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "29463-7"
+        } ]
+      },
+      "effectiveDateTime": "2022-02-04T04:05:06",
+      "valueQuantity": {
+        "value": 502.0,
+        "unit": "t",
+        "system": "http://unitsofmeasure.org",
+        "code": "t"
+      },
+      "note": [ {
+        "text": "body_weightLorem ipsum1"
+      } ],
+      "component": [ {
+        "valueCodeableConcept": {
+          "coding": [ {
+            "system": "local",
+            "code": "at0013",
+            "display": "Naked"
+          } ],
+          "text": "Naked"
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "#586802d1-7b3e-442c-a82b-2f4240017a78",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#586802d1-7b3e-442c-a82b-2f4240017a78",
+      "category": [ {
+        "coding": [ {
+          "code": "weight"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "29463-7"
+        } ]
+      },
+      "effectiveDateTime": "2022-02-05T04:05:06",
+      "valueQuantity": {
+        "value": 503.0,
+        "unit": "mm",
+        "system": "http://unitsofmeasure.org",
+        "code": "mm"
+      },
+      "note": [ {
+        "text": "body_weightLorem ipsum2"
+      } ],
+      "component": [ {
+        "valueCodeableConcept": {
+          "coding": [ {
+            "system": "local",
+            "code": "at0013",
+            "display": "Naked"
+          } ],
+          "text": "Naked"
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "#6a210711-d50f-4033-8c5f-2ac22ee99280",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#6a210711-d50f-4033-8c5f-2ac22ee99280",
+      "category": [ {
+        "coding": [ {
+          "code": "bmi"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "39156-5"
+        } ]
+      },
+      "effectiveDateTime": "2022-02-03T04:05:06",
+      "valueQuantity": {
+        "value": 500.0,
+        "unit": "kg/m2",
+        "system": "http://unitsofmeasure.org",
+        "code": "kg/m2"
+      }
+    }
+  }, {
+    "fullUrl": "#e91b9356-0597-4ef8-b6d1-1ef29df3a68a",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#e91b9356-0597-4ef8-b6d1-1ef29df3a68a",
+      "category": [ {
+        "coding": [ {
+          "code": "bmi"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "39156-5"
+        } ]
+      },
+      "effectiveDateTime": "2022-02-03T04:05:06",
+      "valueQuantity": {
+        "value": 500.0,
+        "unit": "kg/m2",
+        "system": "http://unitsofmeasure.org",
+        "code": "kg/m2"
+      }
+    }
+  }, {
+    "fullUrl": "#eb808ccf-5eec-4f1e-bc21-791694ff4785",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#eb808ccf-5eec-4f1e-bc21-791694ff4785",
+      "category": [ {
+        "coding": [ {
+          "code": "bmi"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "39156-5"
+        } ]
+      },
+      "effectiveDateTime": "2022-02-03T04:05:06",
+      "valueQuantity": {
+        "value": 500.0,
+        "unit": "kg/m2",
+        "system": "http://unitsofmeasure.org",
+        "code": "kg/m2"
+      }
+    }
+  }, {
+    "fullUrl": "#241d9fb7-9473-485c-b740-c58b5c9f2ece",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#241d9fb7-9473-485c-b740-c58b5c9f2ece",
+      "status": "final",
+      "category": [ {
+        "coding": [ {
+          "code": "head_circumference"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "8287-5"
+        } ]
+      },
+      "effectiveDateTime": "2023-02-03T04:05:06",
+      "valueQuantity": {
+        "value": 50.0,
+        "unit": "cm",
+        "system": "http://unitsofmeasure.org",
+        "code": "cm"
+      }
+    }
+  }, {
+    "fullUrl": "#f6448d8a-1cf1-4319-8f35-f4c5e1148885",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#f6448d8a-1cf1-4319-8f35-f4c5e1148885",
+      "status": "final",
+      "category": [ {
+        "coding": [ {
+          "code": "head_circumference"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "8287-5"
+        } ]
+      },
+      "effectiveDateTime": "2023-02-04T04:05:06",
+      "valueQuantity": {
+        "value": 51.0,
+        "unit": "mm",
+        "system": "http://unitsofmeasure.org",
+        "code": "mm"
+      }
+    }
+  }, {
+    "fullUrl": "#79f67a32-983e-49ad-9b06-aa56103a6770",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#79f67a32-983e-49ad-9b06-aa56103a6770",
+      "status": "final",
+      "category": [ {
+        "coding": [ {
+          "code": "head_circumference"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "8287-5"
+        } ]
+      },
+      "effectiveDateTime": "2023-02-05T04:05:06",
+      "valueQuantity": {
+        "value": 52.0,
+        "unit": "m",
+        "system": "http://unitsofmeasure.org",
+        "code": "m"
+      }
+    }
+  } ]
+}

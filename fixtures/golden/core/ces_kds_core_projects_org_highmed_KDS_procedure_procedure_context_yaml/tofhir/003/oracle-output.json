@@ -1,0 +1,80 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "Procedure",
+      "meta": {
+        "profile": [ "https://www.medizininformatik-initiative.de/fhir/core/modul-prozedur/StructureDefinition/Procedure" ]
+      },
+      "extension": [ {
+        "url": "https://www.medizininformatik-initiative.de/fhir/core/modul-prozedur/StructureDefinition/Durchfuehrungsabsicht",
+        "valueCoding": {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "261004008",
+          "display": "Diagnostic intent"
+        }
+      }, {
+        "url": "http://fhir.de/StructureDefinition/ProzedurDokumentationsdatum",
+        "valueDateTime": "2019-05-15T16:30:00+02:00"
+      } ],
+      "status": "completed",
+      "statusReason": {
+        "text": "completed"
+      },
+      "category": {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "165197003",
+          "display": "165197003"
+        } ],
+        "text": "165197003"
+      },
+      "code": {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "169066007",
+          "display": "169066007"
+        }, {
+          "system": "http://fhir.de/CodeSystem/bfarm/ops",
+          "version": "2019",
+          "code": "3-200"
+        } ],
+        "text": "169066007"
+      },
+      "encounter": {
+        "reference": "urn:uuid:469c5aea-f9e3-4b3f-b8b0-7519d505e30e"
+      },
+      "performedDateTime": "2019-05-15T16:30:00+02:00",
+      "bodySite": [ {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "89546000",
+          "display": "89546000"
+        } ],
+        "text": "89546000"
+      } ],
+      "note": [ {
+        "text": "Kraniale CT zum Ausschluss struktureller Ursachen der Kopfschmerzen"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:469c5aea-f9e3-4b3f-b8b0-7519d505e30e",
+    "resource": {
+      "resourceType": "Encounter",
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "code": "VN"
+          } ]
+        },
+        "system": "https://www.charite.de/fhir/NamingSystem/Aufnahmenummern",
+        "value": "MII_0000011"
+      } ]
+    }
+  } ]
+}

@@ -1,0 +1,123 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "MedicationStatement",
+      "meta": {
+        "profile": [ "https://www.medizininformatik-initiative.de/fhir/core/modul-medikation/StructureDefinition/MedicationStatement" ]
+      },
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/MedicationStatements",
+        "value": "MS_0000012"
+      } ],
+      "status": "completed",
+      "category": {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/medication-statement-category",
+          "code": "inpatient",
+          "display": "inpatient"
+        } ]
+      },
+      "medicationReference": {
+        "reference": "urn:uuid:7ac69dc0-2493-494b-9aae-b4e940de9f37"
+      },
+      "context": {
+        "reference": "urn:uuid:2496d592-f865-4df4-83b0-770aaaebc0ae"
+      },
+      "effectivePeriod": {
+        "start": "2020-09-17T14:00:00+02:00",
+        "end": "2020-09-17T16:00:00+02:00"
+      },
+      "dateAsserted": "2020-09-17T00:00:00",
+      "dosage": [ {
+        "route": {
+          "coding": [ {
+            "system": "http://standardterms.edqm.eu",
+            "code": "20045000",
+            "display": "Intravenous use"
+          } ],
+          "text": "Intravenous use"
+        }
+      }, {
+        "text": "Cisplatin 75mg/m² IV über 2 Stunden",
+        "doseAndRate": [ {
+          "doseQuantity": {
+            "value": 75.0,
+            "unit": "mg",
+            "system": "http://unitsofmeasure.org",
+            "code": "mg"
+          }
+        } ]
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:7ac69dc0-2493-494b-9aae-b4e940de9f37",
+    "resource": {
+      "resourceType": "Medication",
+      "meta": {
+        "profile": [ "https://www.medizininformatik-initiative.de/fhir/core/modul-medikation/StructureDefinition/Medication" ]
+      },
+      "code": {
+        "coding": [ {
+          "system": "http://fhir.de/CodeSystem/bfarm/atc",
+          "version": "2024",
+          "code": "L01XA01",
+          "display": "Cisplatin"
+        } ],
+        "text": "Cisplatin"
+      },
+      "form": {
+        "coding": [ {
+          "system": "http://standardterms.edqm.eu",
+          "code": "11210000",
+          "display": "Solution for infusion"
+        } ],
+        "text": "Solution for infusion"
+      },
+      "ingredient": [ {
+        "extension": [ {
+          "url": "https://www.medizininformatik-initiative.de/fhir/core/modul-medikation/StructureDefinition/wirkstoffrelation",
+          "extension": [ {
+            "url": "ingredientReference",
+            "extension": [ {
+              "url": null
+            }, {
+              "url": null
+            } ]
+          }, {
+            "url": "ingredientUri"
+          } ]
+        } ],
+        "strength": {
+          "numerator": {
+            "value": 75.0,
+            "unit": "mg",
+            "system": "http://unitsofmeasure.org",
+            "code": "mg"
+          },
+          "denominator": {
+            "value": 75.0,
+            "unit": "ml",
+            "system": "http://unitsofmeasure.org",
+            "code": "ml"
+          }
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:2496d592-f865-4df4-83b0-770aaaebc0ae",
+    "resource": {
+      "resourceType": "Encounter",
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "code": "VN"
+          } ]
+        },
+        "system": "https://www.charite.de/fhir/NamingSystem/Aufnahmenummern",
+        "value": "MII_0000005"
+      } ]
+    }
+  } ]
+}

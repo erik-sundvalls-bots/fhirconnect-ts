@@ -1,0 +1,11 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "Patient",
+      "birthDate": "1958-02-28",
+      "deceasedBoolean": true
+    }
+  } ]
+}

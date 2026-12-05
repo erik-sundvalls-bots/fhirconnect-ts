@@ -1,0 +1,35 @@
+src	count	error
+core	15	ERROR MappingExecutionException: Failed to execute mapping 'referenzPrimaerdiagnose' of model mapper 'CLUSTER.problem_qualifier.vN' (archetype 'openEH
+lib	10	ERROR NullPointerException: Cannot invoke "java.util.List.iterator()" because "mappers" is null
+lib	4	ERROR UnmarshalException: Could not consume Parts [international_patient_summary/medication_summary/medication_statement:N/timing_-_non-daily/specific
+lib	3	ERROR UnmarshalException: Could not consume Parts [kds_vitalstatus/context/start_time/null_flavour|code, kds_vitalstatus/context/start_time/null_flavo
+lib	3	ERROR UnmarshalException: Could not consume Parts [kds_todesursache/context/start_time/null_flavour|terminology, kds_todesursache/context/start_time/n
+lib	2	ERROR UnmarshalException: Could not consume Parts [diagnose/diagnose:N/mehrfachkodierungskennzeichen_icd-N-gm/mehrfachkodierungkennzeichen|code, diagn
+lib	2	ERROR UnmarshalException: Could not consume Parts [leistungsanforderung/provider|id, leistungsanforderung/provider|id_namespace, leistungsanforderung/
+lib	2	ERROR UnmarshalException: Could not consume Parts [kds_medikamentenverabreichungen/arzneimittelanwendung:N/dosierung/zeitablauf_-_täglich/verabreichun
+lib	2	ERROR UnmarshalException: Could not consume Parts [laborbericht/laborbefund/any_event:N/time, laborbericht/laborbefund/any_event:N/probenmaterial:N/sp
+core	2	ERROR NullPointerException: Cannot invoke "org.hlN.fhir.rN.model.Composition.getDate()" because "compositionResource" is null
+core	2	ERROR MappingExecutionException: Failed to execute mapping 'entry' of model mapper 'SECTION.adhoc.vN' (archetype 'openEHR-EHR-SECTION.adhoc.vN', openE
+core	2	ERROR UnmarshalException: Could not consume Parts [kds_fall_einfach/problem_diagnose:N/anatomische_lokalisation/name_der_körperstelle]
+core	2	ERROR UnmarshalException: Could not consume Parts [diagnose/context/participations:N|id, diagnose/context/participations:N|id_scheme, diagnose/context
+core	2	ERROR UnmarshalException: Could not consume Parts [kds_medikamentenverabreichungen/arzneimittelanwendung:N/dosierung/zeitablauf_-_täglich/verabreichun
+core	2	ERROR UnmarshalException: Could not consume Parts [laborbericht/laborbefund/any_event:N/labortest-kategorie|value, laborbericht/laborbefund/any_event:
+core	2	ERROR DataFormatException: HAPI-N: parent has type org.hlN.fhir.rN.model.Identifier but this is not a valid type for this element
+lib	1	ERROR UnmarshalException: Could not consume Parts [person/personendaten/person/straßenanschrift_postfach:N/kommentar, person/personendaten/person/stra
+lib	1	ERROR UnmarshalException: Could not consume Parts [kds_fall_einfach/problem_diagnose/diagnosesubtyp|terminology, kds_fall_einfach/institutionsaufentha
+lib	1	ERROR UnmarshalException: Could not consume Parts [diagnose/context/start_time/null_flavour|value, diagnose/composer/null_flavour|value, diagnose/cont
+lib	1	ERROR MappingExecutionException: Failed to execute mapping 'referenzPrimaerdiagnose' of model mapper 'CLUSTER.problem_qualifier.vN' (archetype 'openEH
+lib	1	ERROR UnmarshalException: Could not consume Parts [leistungsanforderung/context/start_time/null_flavour|terminology, leistungsanforderung/context/star
+lib	1	ERROR UnmarshalException: Could not consume Parts [leistungsanforderung/laborleistung/auftrags-id_empfänger/text_value, leistungsanforderung/laborleis
+lib	1	ERROR UnmarshalException: Could not consume Parts [person/personendaten/_work_flow_id|id, person/geschlecht/_guideline_id|id_scheme, person/geschlecht
+lib	1	ERROR UnmarshalException: Could not consume Parts [kds_medikamentenverabreichungen/composer/null_flavour|code, kds_medikamentenverabreichungen/compose
+lib	1	ERROR UnmarshalException: Could not consume Parts [kds_prozedur/prozedur:N/ism_transition/transition|terminology, kds_prozedur/prozedur:N/_guideline_i
+lib	1	ERROR UnmarshalException: Could not consume Parts [medikamentenliste/aussage_zur_medikamenteneinnahme:N/dosierung:N/tägliche_dosierung:N/beschreibung_
+core	1	ERROR NullPointerException: Cannot invoke "java.util.List.iterator()" because "mappers" is null
+core	1	ERROR UnmarshalException: Could not consume Parts [international_patient_summary/medication_summary/medication_statement:N/timing_-_non-daily/specific
+core	1	ERROR UnmarshalException: Could not consume Parts [international_patient_summary/language|code, international_patient_summary/allergies_and_intoleranc
+core	1	ERROR UnmarshalException: Could not consume Parts [person/personendaten/person/straßenanschrift_postfach:N/kommentar, person/personendaten/person/stra
+core	1	ERROR UnmarshalException: Could not consume Parts [kds_fall_einfach/problem_diagnose/diagnosesubtyp|terminology, kds_fall_einfach/institutionsaufentha
+core	1	ERROR UnmarshalException: Could not consume Parts [person/versicherungsinformationen/language|terminology, person/personendaten/person/straßenanschrif
+core	1	ERROR UnmarshalException: Could not consume Parts [kds_prozedur/prozedur:N/körperstelle:N|value, kds_prozedur/prozedur:N/körperstelle:N|terminology, k
+core	1	ERROR UnmarshalException: Could not consume Parts [medikamentenliste/aussage_zur_medikamenteneinnahme:N/dosierung:N/tägliche_dosierung:N/beschreibung_

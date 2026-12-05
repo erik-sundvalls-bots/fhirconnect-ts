@@ -1,0 +1,89 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "ServiceRequest",
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+            "code": "PLAC"
+          } ]
+        },
+        "system": "https://www.charite.de/fhir/sid/lab-requests",
+        "value": "LAB_000003",
+        "assigner": {
+          "identifier": {
+            "system": "https://www.medizininformatik-initiative.de/fhir/core/CodeSystem/core-location-identifier",
+            "value": "Charité"
+          },
+          "display": "Charité"
+        }
+      } ],
+      "status": "completed",
+      "intent": "order",
+      "category": [ {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "laboratory",
+          "display": "Laboratory"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "58410-2",
+          "display": "58410-2"
+        } ],
+        "text": "58410-2"
+      },
+      "encounter": {
+        "reference": "urn:uuid:07eb0218-f148-4e3f-99a1-5bb526916c88"
+      },
+      "authoredOn": "2022-04-05T07:30:00+02:00",
+      "requester": {
+        "reference": "urn:uuid:48120bfb-4831-4e6a-89b5-2648fbf93560"
+      },
+      "specimen": [ {
+        "reference": "urn:uuid:abcffecd-03f7-459e-9e17-ad7ca66b6c21"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:07eb0218-f148-4e3f-99a1-5bb526916c88",
+    "resource": {
+      "resourceType": "Encounter",
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "code": "VN"
+          } ]
+        },
+        "system": "https://www.charite.de/fhir/NamingSystem/Aufnahmenummern",
+        "value": "MII_0000003"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:48120bfb-4831-4e6a-89b5-2648fbf93560",
+    "resource": {
+      "resourceType": "Organization",
+      "name": "Rahel Hirsch"
+    }
+  }, {
+    "fullUrl": "urn:uuid:abcffecd-03f7-459e-9e17-ad7ca66b6c21",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/Bioproben",
+        "value": "BP_000004"
+      } ],
+      "accessionIdentifier": {
+        "system": "https://www.charite.de/fhir/sid/Bioproben",
+        "value": "BP_000004"
+      },
+      "collection": {
+        "collectedDateTime": "2022-04-05T07:15:00+02:00"
+      }
+    }
+  } ]
+}

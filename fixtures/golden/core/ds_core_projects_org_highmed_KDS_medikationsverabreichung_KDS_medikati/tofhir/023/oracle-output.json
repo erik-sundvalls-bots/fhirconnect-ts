@@ -1,0 +1,121 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "MedicationAdministration",
+      "meta": {
+        "profile": [ "https://www.medizininformatik-initiative.de/fhir/core/modul-medikation/StructureDefinition/MedicationAdministration" ]
+      },
+      "status": "in-progress",
+      "medicationReference": {
+        "reference": "urn:uuid:64dda898-9a9f-45e5-8c82-2e73c7de2b8a"
+      },
+      "effectivePeriod": {
+        "start": "2022-02-03T04:05:06",
+        "end": "2022-02-03T04:05:06"
+      },
+      "reasonCode": [ {
+        "coding": [ {
+          "display": "Reason code"
+        } ]
+      } ],
+      "request": {
+        "reference": "urn:uuid:434c70c5-f205-4eb2-8181-2bccb1db35eb"
+      },
+      "note": [ {
+        "text": "Admin note comment"
+      } ],
+      "dosage": {
+        "text": "20 mg orally once daily",
+        "site": {
+          "coding": [ {
+            "system": "//snomed.info/sct",
+            "code": "siteCode",
+            "display": "SiteDisplay"
+          } ],
+          "text": "SiteDisplay"
+        },
+        "route": {
+          "coding": [ {
+            "system": "//fhir.hl7.org/ValueSet/$expand?url=http://hl7.org/fhir/uv/ips/ValueSet/medicine-route-of-administration",
+            "code": "route42",
+            "display": "No example for termínology '//fhir.hl7.org/ValueSet/$expand?url=http://hl7.org/fhir/uv/ips/ValueSet/medicine-route-of-administration' available"
+          } ],
+          "text": "No example for termínology '//fhir.hl7.org/ValueSet/$expand?url=http://hl7.org/fhir/uv/ips/ValueSet/medicine-route-of-administration' available"
+        },
+        "method": {
+          "coding": [ {
+            "system": "//snomed.info/sct",
+            "code": "42",
+            "display": "No example for termínology '//snomed.info/sct' available"
+          } ],
+          "text": "No example for termínology '//snomed.info/sct' available"
+        },
+        "dose": {
+          "value": 22.0,
+          "unit": "1",
+          "system": "http://unitsofmeasure.org",
+          "code": "1"
+        },
+        "rateQuantity": {
+          "value": 21.0,
+          "unit": "l/h",
+          "system": "http://unitsofmeasure.org",
+          "code": "l/h"
+        }
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:64dda898-9a9f-45e5-8c82-2e73c7de2b8a",
+    "resource": {
+      "resourceType": "Medication",
+      "code": {
+        "text": "arzneimittel-name"
+      },
+      "form": {
+        "coding": [ {
+          "system": "https://fhir.kbv.de/CodeSystem/KBV_CS_SFHIR_BMP_DARREICHUNGSFORM",
+          "code": "AEO",
+          "display": "Öl"
+        } ],
+        "text": "Öl"
+      },
+      "amount": {
+        "numerator": {
+          "value": 22.0,
+          "unit": "mm",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm"
+        }
+      },
+      "ingredient": [ {
+        "itemCodeableConcept": {
+          "text": "Lorem ipsum"
+        },
+        "strength": {
+          "numerator": {
+            "value": 250.0,
+            "unit": "1",
+            "system": "http://unitsofmeasure.org",
+            "code": "1"
+          },
+          "denominator": {
+            "value": 8.0,
+            "unit": "1",
+            "system": "http://unitsofmeasure.org",
+            "code": "1"
+          }
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:434c70c5-f205-4eb2-8181-2bccb1db35eb",
+    "resource": {
+      "resourceType": "MedicationRequest",
+      "identifier": [ {
+        "value": "dev/null"
+      } ]
+    }
+  } ]
+}

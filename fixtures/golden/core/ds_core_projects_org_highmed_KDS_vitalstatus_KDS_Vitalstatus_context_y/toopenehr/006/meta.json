@@ -1,0 +1,13 @@
+{
+ "id": "core__openfhir_core_src_test_resources_kds_core_projects_org_highmed_KDS_vitalstatus_KDS_Vitalstatus_context_y__toFHIR_output__Observation-mii-exa-test-data-patient-8-vitalstatus-1",
+ "direction": "toopenehr",
+ "inputKind": "fhir",
+ "context": "openfhir/core/src/test/resources/kds/core/projects/org.highmed/KDS/vitalstatus/KDS_Vitalstatus.context.yaml",
+ "modelsDir": "repos/openfhir/core/src/test/resources/kds/core",
+ "opt": "openfhir/core/src/test/resources/kds/vitalstatus/KDS_Vitalstatus.opt",
+ "input": "openfhir/core/src/test/resources/kds/vitalstatus/toFHIR/output/Observation-mii-exa-test-data-patient-8-vitalstatus-1.json",
+ "grammar": "FHIRConnect/v1.0.0",
+ "mapMicros": 51065,
+ "setupMs": 38,
+ "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)"
+}

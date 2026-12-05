@@ -1,0 +1,196 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "fullUrl": "#63592e43-25aa-4ce5-bd99-406fdeae1708",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#63592e43-25aa-4ce5-bd99-406fdeae1708",
+      "code": {
+        "text": "First bp"
+      },
+      "focus": [ {
+        "identifier": {
+          "system": "assigner0",
+          "value": "value0"
+        },
+        "display": "name0"
+      }, {
+        "identifier": {
+          "system": "assigner1",
+          "value": "value1"
+        },
+        "display": "name1"
+      } ],
+      "performer": [ {
+        "display": "John Doe"
+      } ],
+      "dataAbsentReason": {
+        "text": "val1"
+      },
+      "bodySite": {
+        "coding": [ {
+          "system": "local",
+          "code": "at0025",
+          "display": "Right arm"
+        } ],
+        "text": "THIS IS LOCATION OF MEASUREMENT"
+      },
+      "component": [ {
+        "code": {
+          "coding": [ {
+            "code": "8480-6"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 500.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "code": "8462-4"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 501.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "interpretation": [ {
+          "text": "This is interpreted as 0th clin interpretation"
+        } ]
+      } ]
+    }
+  }, {
+    "fullUrl": "#fcf2b5b1-2b34-4e55-953f-b5959564679c",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#fcf2b5b1-2b34-4e55-953f-b5959564679c",
+      "code": {
+        "text": "Second bp"
+      },
+      "focus": [ {
+        "identifier": {
+          "system": "assigner0",
+          "value": "value0"
+        },
+        "display": "name0"
+      }, {
+        "identifier": {
+          "system": "assigner1",
+          "value": "value1"
+        },
+        "display": "name1"
+      } ],
+      "performer": [ {
+        "display": "John Doe"
+      } ],
+      "dataAbsentReason": {
+        "text": "val1"
+      },
+      "bodySite": {
+        "coding": [ {
+          "system": "local",
+          "code": "at0025",
+          "display": "Right arm"
+        } ],
+        "text": "THIS IS LOCATION OF MEASUREMENT"
+      },
+      "component": [ {
+        "code": {
+          "coding": [ {
+            "code": "8480-6"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 600.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "code": "8462-4"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 502.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "#b893fc60-2d7b-428f-833f-b407cdaeabf9",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#b893fc60-2d7b-428f-833f-b407cdaeabf9",
+      "code": {
+        "text": "Third bp"
+      },
+      "focus": [ {
+        "identifier": {
+          "system": "assigner0",
+          "value": "value0"
+        },
+        "display": "name0"
+      }, {
+        "identifier": {
+          "system": "assigner1",
+          "value": "value1"
+        },
+        "display": "name1"
+      } ],
+      "performer": [ {
+        "display": "John Doe"
+      } ],
+      "dataAbsentReason": {
+        "text": "val1"
+      },
+      "bodySite": {
+        "coding": [ {
+          "system": "local",
+          "code": "at0025",
+          "display": "Right arm"
+        } ],
+        "text": "THIS IS LOCATION OF MEASUREMENT"
+      },
+      "component": [ {
+        "code": {
+          "coding": [ {
+            "code": "8480-6"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 700.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "code": "8462-4"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 503.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "interpretation": [ {
+          "text": "This is interpreted as 2th clin interpretation"
+        } ]
+      } ]
+    }
+  } ]
+}

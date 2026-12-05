@@ -1,0 +1,79 @@
+{
+  "resourceType": "Bundle",
+  "meta": {
+    "profile": [ "myprofile" ]
+  },
+  "identifier": {
+    "system": "1.2.3.4",
+    "value": "123"
+  },
+  "type": "document",
+  "timestamp": "2026-12-05T10:17:16.284+01:00",
+  "entry": [ {
+    "resource": {
+      "resourceType": "MedicationRequest",
+      "category": [ {
+        "coding": [ {
+          "code": "dose description"
+        } ]
+      } ],
+      "medicationReference": {
+        "reference": "urn:uuid:46677fb1-567f-42ae-ab69-d17e4d287cca"
+      },
+      "note": [ {
+        "text": "Additional instruction on one first"
+      }, {
+        "text": "Additional instruction on one second"
+      } ],
+      "dosageInstruction": [ {
+        "additionalInstruction": [ {
+          "coding": [ {
+            "system": "local",
+            "code": "at0067",
+            "display": "Indefinite"
+          } ],
+          "text": "Indefinite"
+        } ],
+        "doseAndRate": [ {
+          "doseQuantity": {
+            "value": 21.0,
+            "unit": "mm",
+            "system": "http://unitsofmeasure.org",
+            "code": "mm"
+          }
+        } ]
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:46677fb1-567f-42ae-ab69-d17e4d287cca",
+    "resource": {
+      "resourceType": "Medication",
+      "code": {
+        "text": "Lorem ipsum0"
+      }
+    }
+  }, {
+    "resource": {
+      "resourceType": "MedicationRequest",
+      "medicationReference": {
+        "reference": "urn:uuid:71440c82-e070-4f3f-85b1-fcea73785c05"
+      },
+      "authoredOn": "2022-02-03T04:05:06",
+      "note": [ {
+        "text": "Additional instruction on two first"
+      }, {
+        "text": "Additional instruction on two second"
+      }, {
+        "text": "Additional instruction on two third"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:71440c82-e070-4f3f-85b1-fcea73785c05",
+    "resource": {
+      "resourceType": "Medication",
+      "code": {
+        "text": "Lorem ipsum1"
+      }
+    }
+  } ]
+}

@@ -1,0 +1,19 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Consent",
+        "status": "active",
+        "dateTime": "2024-08-22T08:30:00Z",
+        "provision": {
+          "period": {
+            "start": "2023-07-22T08:30:00Z",
+            "end": "2024-08-22T08:30:00Z"
+          }
+        }
+      }
+    }
+  ]
+}

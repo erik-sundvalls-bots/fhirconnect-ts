@@ -1,0 +1,10 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "Patient",
+      "birthDate": "1962-01-01"
+    }
+  } ]
+}

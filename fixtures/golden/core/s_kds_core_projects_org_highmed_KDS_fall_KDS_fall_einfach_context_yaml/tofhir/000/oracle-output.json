@@ -1,0 +1,161 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "Encounter",
+      "extension": [ {
+        "url": "http://fhir.de/StructureDefinition/Aufnahmegrund",
+        "extension": [ {
+          "url": "ErsteUndZweiteStelle",
+          "valueCoding": {
+            "system": "http://fhir.de/CodeSystem/dkgev/AufnahmegrundErsteUndZweiteStelle",
+            "code": "01",
+            "display": "Krankenhausbehandlung, vollstationär"
+          }
+        }, {
+          "url": "DritteStelle",
+          "valueCoding": {
+            "system": "http://fhir.de/CodeSystem/dkgev/AufnahmegrundDritteStelle",
+            "code": "0",
+            "display": "Anderes"
+          }
+        }, {
+          "url": "VierteStelle",
+          "valueCoding": {
+            "system": "http://fhir.de/CodeSystem/dkgev/AufnahmegrundVierteStelle",
+            "code": "1",
+            "display": "Normalfall"
+          }
+        } ]
+      } ],
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+            "code": "VN"
+          } ]
+        },
+        "system": "http://hospital.smarthealthit.org",
+        "value": "VN-encounter-id-12345"
+      } ],
+      "status": "finished",
+      "class": {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+        "code": "AMB",
+        "display": "ambulatory"
+      },
+      "type": [ {
+        "coding": [ {
+          "system": "http://fhir.de/CodeSystem/kontaktart-de",
+          "code": "begleitperson",
+          "display": "Begleitperson"
+        } ]
+      } ],
+      "serviceType": {
+        "coding": [ {
+          "system": "local_terms",
+          "code": "dept",
+          "display": "Innere Medizin"
+        } ]
+      },
+      "period": {
+        "start": "2022-02-03T05:05:06",
+        "end": "2022-04-03T06:05:06"
+      },
+      "diagnosis": [ {
+        "condition": {
+          "reference": "urn:uuid:4a629d1d-e44a-4d0a-b57f-df1d2c977ed6"
+        }
+      } ],
+      "hospitalization": {
+        "admitSource": {
+          "coding": [ {
+            "system": "http://fhir.de/CodeSystem/dgkev/Aufnahmeanlass",
+            "code": "E",
+            "display": "Einweisung durch einen Arzt"
+          } ]
+        },
+        "dischargeDisposition": {
+          "extension": [ {
+            "url": "http://fhir.de/StructureDefinition/Entlassungsgrund",
+            "extension": [ {
+              "url": "ErsteUndZweiteStelle"
+            } ]
+          } ]
+        }
+      },
+      "location": [ {
+        "location": {
+          "reference": "urn:uuid:b6a91cb0-c910-498f-b062-e82848e6d7df"
+        },
+        "status": "active",
+        "physicalType": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+            "code": "ro"
+          } ]
+        }
+      }, {
+        "location": {
+          "reference": "urn:uuid:f1cd4bb5-3004-4f20-b926-2069d59be954"
+        },
+        "status": "active",
+        "physicalType": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+            "code": "bd"
+          } ]
+        }
+      }, {
+        "location": {
+          "reference": "urn:uuid:830f05a4-73f7-4e84-af70-ae91ae11941b"
+        },
+        "status": "active",
+        "physicalType": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+            "code": "wa"
+          } ]
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:4a629d1d-e44a-4d0a-b57f-df1d2c977ed6",
+    "resource": {
+      "resourceType": "Condition",
+      "code": {
+        "coding": [ {
+          "system": "http://fhir.de/CodeSystem/bfarm/icd-10-gm",
+          "code": "ref_C34.1",
+          "display": "ref_Malignant neoplasm of upper lobe, bronchus or lung"
+        } ],
+        "text": "ref_Malignant neoplasm of upper lobe, bronchus or lung"
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:b6a91cb0-c910-498f-b062-e82848e6d7df",
+    "resource": {
+      "resourceType": "Location",
+      "identifier": [ {
+        "value": "zimmer-1-identifier"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:f1cd4bb5-3004-4f20-b926-2069d59be954",
+    "resource": {
+      "resourceType": "Location",
+      "identifier": [ {
+        "value": "bett-1-identifier"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:830f05a4-73f7-4e84-af70-ae91ae11941b",
+    "resource": {
+      "resourceType": "Location",
+      "identifier": [ {
+        "value": "station-1-identifier"
+      } ]
+    }
+  } ]
+}

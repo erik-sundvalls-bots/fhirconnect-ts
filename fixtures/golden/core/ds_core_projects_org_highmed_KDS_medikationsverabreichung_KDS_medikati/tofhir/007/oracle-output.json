@@ -1,0 +1,123 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "MedicationAdministration",
+      "meta": {
+        "profile": [ "https://www.medizininformatik-initiative.de/fhir/core/modul-medikation/StructureDefinition/MedicationAdministration" ]
+      },
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/MedicationAdministrations",
+        "value": "MA_0000006"
+      } ],
+      "status": "completed",
+      "category": {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/medication-admin-category",
+          "code": "inpatient",
+          "display": "Inpatient"
+        } ]
+      },
+      "medicationReference": {
+        "reference": "urn:uuid:5c1383ca-1c4c-4340-be3f-03ea373f3075"
+      },
+      "context": {
+        "reference": "urn:uuid:b9777dd9-2768-41d4-a3af-b26d69b9b079"
+      },
+      "effectiveDateTime": "2022-04-12T14:00:00+02:00",
+      "request": {
+        "reference": "urn:uuid:618cf035-e31d-49f8-aa36-1e36dd0b7d72"
+      },
+      "dosage": {
+        "text": "Metamizol 500mg oral bei Schmerzen",
+        "route": {
+          "coding": [ {
+            "system": "http://standardterms.edqm.eu",
+            "code": "20053000",
+            "display": "Oral use"
+          } ],
+          "text": "Oral use"
+        },
+        "dose": {
+          "value": 500.0,
+          "unit": "mg",
+          "system": "http://unitsofmeasure.org",
+          "code": "mg"
+        }
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:5c1383ca-1c4c-4340-be3f-03ea373f3075",
+    "resource": {
+      "resourceType": "Medication",
+      "code": {
+        "coding": [ {
+          "system": "http://fhir.de/CodeSystem/ifa/pzn",
+          "code": "00651306",
+          "display": "Metamizol HEXAL® 500 mg"
+        }, {
+          "system": "http://fhir.de/CodeSystem/bfarm/atc",
+          "version": "2023",
+          "code": "N02BB02",
+          "display": "Metamizol-Natrium"
+        } ],
+        "text": "Metamizol HEXAL® 500 mg"
+      },
+      "form": {
+        "coding": [ {
+          "system": "http://standardterms.edqm.eu",
+          "code": "10221000",
+          "display": "Film-coated tablet"
+        } ],
+        "text": "Film-coated tablet"
+      },
+      "ingredient": [ {
+        "itemCodeableConcept": {
+          "coding": [ {
+            "system": "http://fhir.de/CodeSystem/ask",
+            "code": "12915",
+            "display": "12915"
+          } ]
+        },
+        "strength": {
+          "numerator": {
+            "value": 500.0,
+            "unit": "mg",
+            "system": "http://unitsofmeasure.org",
+            "code": "mg"
+          },
+          "denominator": {
+            "value": 1.0,
+            "unit": "10221000",
+            "system": "http://unitsofmeasure.org",
+            "code": "10221000"
+          }
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:b9777dd9-2768-41d4-a3af-b26d69b9b079",
+    "resource": {
+      "resourceType": "Encounter",
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "code": "VN"
+          } ]
+        },
+        "system": "https://www.charite.de/fhir/NamingSystem/Aufnahmenummern",
+        "value": "MII_0000003"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:618cf035-e31d-49f8-aa36-1e36dd0b7d72",
+    "resource": {
+      "resourceType": "MedicationRequest",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/MedicationOrders",
+        "value": "MO_0000005"
+      } ]
+    }
+  } ]
+}

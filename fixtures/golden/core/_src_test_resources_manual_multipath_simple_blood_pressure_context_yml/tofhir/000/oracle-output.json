@@ -1,0 +1,205 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "fullUrl": "#f4aa19a9-8df9-4958-a94c-4e7dc907d93f",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#f4aa19a9-8df9-4958-a94c-4e7dc907d93f",
+      "code": {
+        "text": "First bp"
+      },
+      "focus": [ {
+        "identifier": {
+          "system": "assigner0",
+          "value": "value0"
+        },
+        "display": "name0"
+      }, {
+        "identifier": {
+          "system": "assigner1",
+          "value": "value1"
+        },
+        "display": "name1"
+      } ],
+      "performer": [ {
+        "display": "John Doe"
+      } ],
+      "dataAbsentReason": {
+        "text": "val1"
+      },
+      "bodySite": {
+        "coding": [ {
+          "system": "local",
+          "code": "at0025",
+          "display": "Right arm"
+        } ],
+        "text": "THIS IS LOCATION OF MEASUREMENT"
+      },
+      "component": [ {
+        "code": {
+          "coding": [ {
+            "system": "http://loinc.org",
+            "code": "8480-6"
+          } ],
+          "text": "Systolic blood pressure"
+        },
+        "valueQuantity": {
+          "value": 500.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "system": "http://loinc.org",
+            "code": "8462-4"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 501.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "interpretation": [ {
+          "text": "This is interpreted as 0th clin interpretation"
+        } ]
+      } ]
+    }
+  }, {
+    "fullUrl": "#daab7d7b-2e5b-4cad-8854-96fefd30db85",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#daab7d7b-2e5b-4cad-8854-96fefd30db85",
+      "code": {
+        "text": "Second bp"
+      },
+      "focus": [ {
+        "identifier": {
+          "system": "assigner0",
+          "value": "value0"
+        },
+        "display": "name0"
+      }, {
+        "identifier": {
+          "system": "assigner1",
+          "value": "value1"
+        },
+        "display": "name1"
+      } ],
+      "performer": [ {
+        "display": "John Doe"
+      } ],
+      "dataAbsentReason": {
+        "text": "val1"
+      },
+      "bodySite": {
+        "coding": [ {
+          "system": "local",
+          "code": "at0025",
+          "display": "Right arm"
+        } ],
+        "text": "THIS IS LOCATION OF MEASUREMENT"
+      },
+      "component": [ {
+        "code": {
+          "coding": [ {
+            "system": "http://loinc.org",
+            "code": "8480-6"
+          } ],
+          "text": "Systolic blood pressure"
+        },
+        "valueQuantity": {
+          "value": 600.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "system": "http://loinc.org",
+            "code": "8462-4"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 502.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "#540903aa-6de6-45e9-8571-0a7464cfb31c",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#540903aa-6de6-45e9-8571-0a7464cfb31c",
+      "code": {
+        "text": "Third bp"
+      },
+      "focus": [ {
+        "identifier": {
+          "system": "assigner0",
+          "value": "value0"
+        },
+        "display": "name0"
+      }, {
+        "identifier": {
+          "system": "assigner1",
+          "value": "value1"
+        },
+        "display": "name1"
+      } ],
+      "performer": [ {
+        "display": "John Doe"
+      } ],
+      "dataAbsentReason": {
+        "text": "val1"
+      },
+      "bodySite": {
+        "coding": [ {
+          "system": "local",
+          "code": "at0025",
+          "display": "Right arm"
+        } ],
+        "text": "THIS IS LOCATION OF MEASUREMENT"
+      },
+      "component": [ {
+        "code": {
+          "coding": [ {
+            "system": "http://loinc.org",
+            "code": "8480-6"
+          } ],
+          "text": "Systolic blood pressure"
+        },
+        "valueQuantity": {
+          "value": 700.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "system": "http://loinc.org",
+            "code": "8462-4"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 503.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "interpretation": [ {
+          "text": "This is interpreted as 2th clin interpretation"
+        } ]
+      } ]
+    }
+  } ]
+}

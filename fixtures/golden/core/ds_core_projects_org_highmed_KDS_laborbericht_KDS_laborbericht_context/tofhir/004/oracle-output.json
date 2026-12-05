@@ -1,0 +1,284 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "DiagnosticReport",
+      "meta": {
+        "profile": [ "https://www.medizininformatik-initiative.de/fhir/core/modul-labor/StructureDefinition/DiagnosticReportLab" ]
+      },
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+            "code": "FILL"
+          } ]
+        },
+        "value": "LDR_000004"
+      } ],
+      "status": "final",
+      "category": [ {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "26436-6"
+        }, {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+          "code": "LAB"
+        } ],
+        "text": "laboratory"
+      } ],
+      "code": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "11502-2",
+          "display": "Laboratory report"
+        } ],
+        "text": "Laboratory report"
+      },
+      "encounter": {
+        "reference": "urn:uuid:8a581e48-d14f-490b-a8e2-714d339aa19d"
+      },
+      "effectiveDateTime": "2020-09-17T07:15:00+02:00",
+      "issued": "2020-09-17T07:15:00+02:00",
+      "specimen": [ {
+        "reference": "urn:uuid:aad47efe-ae52-4e9a-8197-52b8a5286444"
+      }, {
+        "reference": "urn:uuid:47f16201-72f0-4901-b2a8-2a855abe5fd7"
+      } ],
+      "result": [ {
+        "reference": "urn:uuid:cde6965e-8646-4940-9c36-20a82c82296a"
+      }, {
+        "reference": "urn:uuid:7c8e5b75-a001-49c9-95d9-9c76b8bd636b"
+      }, {
+        "reference": "urn:uuid:f92a3933-782e-4157-9f35-5aa0909ec656"
+      } ],
+      "conclusion": "Hypercholesterinämie (6,2 mmol/L) bei normalem Kreatinin (0,9 mg/dL). Kardiovaskuläres Risikoprofil erhöht. Statin-Therapie empfohlen."
+    }
+  }, {
+    "fullUrl": "urn:uuid:8a581e48-d14f-490b-a8e2-714d339aa19d",
+    "resource": {
+      "resourceType": "Encounter",
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "code": "VN"
+          } ]
+        },
+        "system": "https://www.charite.de/fhir/NamingSystem/Aufnahmenummern",
+        "value": "MII_0000005"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:aad47efe-ae52-4e9a-8197-52b8a5286444",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/Bioproben",
+        "value": "BP_000006"
+      } ],
+      "status": "available",
+      "type": {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "119364003",
+          "display": "Serum specimen (specimen)"
+        } ],
+        "text": "Serum specimen (specimen)"
+      },
+      "collection": {
+        "collectedDateTime": "2020-09-17T06:30:00+02:00",
+        "bodySite": {
+          "coding": [ {
+            "system": "http://snomed.info/sct",
+            "version": "20230731",
+            "code": "368208006",
+            "display": "Left upper arm structure (body structure)"
+          } ],
+          "text": "Left upper arm structure (body structure)"
+        }
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:47f16201-72f0-4901-b2a8-2a855abe5fd7",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/Bioproben",
+        "value": "BP_000007"
+      } ],
+      "status": "available",
+      "type": {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "445295009",
+          "display": "Blood specimen with edetic acid (specimen)"
+        } ],
+        "text": "Blood specimen with edetic acid (specimen)"
+      },
+      "collection": {
+        "collectedDateTime": "2020-09-17T06:30:00+02:00",
+        "bodySite": {
+          "coding": [ {
+            "system": "http://snomed.info/sct",
+            "version": "20230731",
+            "code": "368209003",
+            "display": "Right upper arm structure (body structure)"
+          } ],
+          "text": "Right upper arm structure (body structure)"
+        }
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:cde6965e-8646-4940-9c36-20a82c82296a",
+    "resource": {
+      "resourceType": "Observation",
+      "status": "final",
+      "code": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "26464-8",
+          "display": "Leukocytes [#/volume] in Blood"
+        } ],
+        "text": "Leukocytes [#/volume] in Blood"
+      },
+      "issued": "2020-09-17T09:00:00+02:00",
+      "valueQuantity": {
+        "value": 8.2,
+        "unit": "/nL",
+        "system": "http://unitsofmeasure.org",
+        "code": "/nL"
+      },
+      "interpretation": [ {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+          "code": "N",
+          "display": "Normal"
+        } ],
+        "text": "Normal"
+      } ],
+      "method": {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "703452004",
+          "display": "Electrical impedance technique (qualifier value)"
+        } ],
+        "text": "Electrical impedance technique (qualifier value)"
+      },
+      "specimen": {
+        "reference": "urn:uuid:68db5dba-9530-4768-9f90-18ab4e3c2d97"
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:68db5dba-9530-4768-9f90-18ab4e3c2d97",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/bioproben",
+        "value": "BP_00070024"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:7c8e5b75-a001-49c9-95d9-9c76b8bd636b",
+    "resource": {
+      "resourceType": "Observation",
+      "status": "final",
+      "code": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "2160-0",
+          "display": "Creatinine [Mass/volume] in Serum or Plasma"
+        } ],
+        "text": "Creatinine [Mass/volume] in Serum or Plasma"
+      },
+      "issued": "2020-09-17T09:00:00+02:00",
+      "valueQuantity": {
+        "value": 0.9,
+        "unit": "mg/dL",
+        "system": "http://unitsofmeasure.org",
+        "code": "mg/dL"
+      },
+      "interpretation": [ {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+          "code": "N",
+          "display": "Normal"
+        } ],
+        "text": "Normal"
+      } ],
+      "method": {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "83561000052101",
+          "display": "Photometry technique (qualifier value)"
+        } ],
+        "text": "Photometry technique (qualifier value)"
+      },
+      "specimen": {
+        "reference": "urn:uuid:822869e7-7699-4e59-9b7c-422d2ec36343"
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:822869e7-7699-4e59-9b7c-422d2ec36343",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/bioproben",
+        "value": "BP_00070024"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:f92a3933-782e-4157-9f35-5aa0909ec656",
+    "resource": {
+      "resourceType": "Observation",
+      "status": "final",
+      "code": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "14647-2",
+          "display": "Cholesterol [Moles/volume] in Serum or Plasma"
+        } ],
+        "text": "Cholesterol [Moles/volume] in Serum or Plasma"
+      },
+      "issued": "2020-09-17T09:00:00+02:00",
+      "valueQuantity": {
+        "value": 6.2,
+        "unit": "mmol/L",
+        "system": "http://unitsofmeasure.org",
+        "code": "mmol/L"
+      },
+      "interpretation": [ {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+          "code": "H",
+          "display": "High"
+        } ],
+        "text": "High"
+      } ],
+      "method": {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "83561000052101",
+          "display": "Photometry technique (qualifier value)"
+        } ],
+        "text": "Photometry technique (qualifier value)"
+      },
+      "specimen": {
+        "reference": "urn:uuid:3f91519e-57d4-4da5-a5a2-b9ec917a4e1a"
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:3f91519e-57d4-4da5-a5a2-b9ec917a4e1a",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/bioproben",
+        "value": "BP_00070024"
+      } ]
+    }
+  } ]
+}

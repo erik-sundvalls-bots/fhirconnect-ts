@@ -1,0 +1,158 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "MedicationStatement",
+      "meta": {
+        "profile": [ "https://www.medizininformatik-initiative.de/fhir/core/modul-medikation/StructureDefinition/MedicationStatement" ]
+      },
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/MedicationStatements",
+        "value": "MS_0000019"
+      } ],
+      "status": "completed",
+      "category": {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/medication-statement-category",
+          "code": "inpatient",
+          "display": "inpatient"
+        } ]
+      },
+      "medicationReference": {
+        "reference": "urn:uuid:24e54247-78e2-4802-8b97-2124ac4a696d"
+      },
+      "context": {
+        "reference": "urn:uuid:b621ecd3-04c9-47ec-84a3-a78402f180bf"
+      },
+      "effectivePeriod": {
+        "start": "2024-01-10T16:00:00+01:00",
+        "end": "2024-01-17T12:00:00+01:00"
+      },
+      "dateAsserted": "2024-01-10T00:00:00",
+      "dosage": [ {
+        "route": {
+          "coding": [ {
+            "system": "http://standardterms.edqm.eu",
+            "code": "20045000",
+            "display": "Intravenous use"
+          } ],
+          "text": "Intravenous use"
+        }
+      }, {
+        "text": "Amoxicillin/Clavulansäure 1,2g IV alle 8 Stunden",
+        "timing": {
+          "repeat": {
+            "frequency": 3,
+            "period": 1.0,
+            "periodUnit": "d"
+          }
+        },
+        "doseAndRate": [ {
+          "doseQuantity": {
+            "value": 1.2,
+            "unit": "g",
+            "system": "http://unitsofmeasure.org",
+            "code": "g"
+          }
+        } ]
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:24e54247-78e2-4802-8b97-2124ac4a696d",
+    "resource": {
+      "resourceType": "Medication",
+      "meta": {
+        "profile": [ "https://www.medizininformatik-initiative.de/fhir/core/modul-medikation/StructureDefinition/Medication" ]
+      },
+      "code": {
+        "coding": [ {
+          "system": "http://fhir.de/CodeSystem/bfarm/atc",
+          "version": "2024",
+          "code": "J01CR02",
+          "display": "Amoxicillin und Beta-Lactamase-Inhibitoren"
+        } ],
+        "text": "Amoxicillin und Beta-Lactamase-Inhibitoren"
+      },
+      "form": {
+        "coding": [ {
+          "system": "http://standardterms.edqm.eu",
+          "code": "11210000",
+          "display": "Solution for infusion"
+        } ],
+        "text": "Solution for infusion"
+      },
+      "ingredient": [ {
+        "extension": [ {
+          "url": "https://www.medizininformatik-initiative.de/fhir/core/modul-medikation/StructureDefinition/wirkstoffrelation",
+          "extension": [ {
+            "url": "ingredientReference",
+            "extension": [ {
+              "url": null
+            }, {
+              "url": null
+            } ]
+          }, {
+            "url": "ingredientUri"
+          } ]
+        } ],
+        "strength": {
+          "numerator": {
+            "value": 1000.0,
+            "unit": "mg",
+            "system": "http://unitsofmeasure.org",
+            "code": "mg"
+          },
+          "denominator": {
+            "value": 100.0,
+            "unit": "ml",
+            "system": "http://unitsofmeasure.org",
+            "code": "ml"
+          }
+        }
+      }, {
+        "extension": [ {
+          "url": "https://www.medizininformatik-initiative.de/fhir/core/modul-medikation/StructureDefinition/wirkstoffrelation",
+          "extension": [ {
+            "url": "ingredientReference",
+            "extension": [ {
+              "url": null
+            }, {
+              "url": null
+            } ]
+          }, {
+            "url": "ingredientUri"
+          } ]
+        } ],
+        "strength": {
+          "numerator": {
+            "value": 200.0,
+            "unit": "mg",
+            "system": "http://unitsofmeasure.org",
+            "code": "mg"
+          },
+          "denominator": {
+            "value": 100.0,
+            "unit": "ml",
+            "system": "http://unitsofmeasure.org",
+            "code": "ml"
+          }
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:b621ecd3-04c9-47ec-84a3-a78402f180bf",
+    "resource": {
+      "resourceType": "Encounter",
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "code": "VN"
+          } ]
+        },
+        "system": "https://www.charite.de/fhir/NamingSystem/Aufnahmenummern",
+        "value": "MII_0000008"
+      } ]
+    }
+  } ]
+}

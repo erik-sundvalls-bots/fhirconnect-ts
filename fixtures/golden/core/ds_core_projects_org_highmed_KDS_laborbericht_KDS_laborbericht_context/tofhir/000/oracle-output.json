@@ -1,0 +1,404 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "DiagnosticReport",
+      "meta": {
+        "profile": [ "https://www.medizininformatik-initiative.de/fhir/core/modul-labor/StructureDefinition/DiagnosticReportLab" ]
+      },
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+            "code": "FILL"
+          } ]
+        },
+        "value": "LDR_000001"
+      } ],
+      "status": "final",
+      "category": [ {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "26436-6"
+        }, {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+          "code": "LAB"
+        } ],
+        "text": "laboratory"
+      } ],
+      "code": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "11502-2",
+          "display": "Laboratory report"
+        } ],
+        "text": "Laboratory report"
+      },
+      "encounter": {
+        "reference": "urn:uuid:e5a08323-1769-4249-b85a-6d518f660f17"
+      },
+      "effectiveDateTime": "2024-02-15T12:00:00+01:00",
+      "issued": "2024-02-15T12:00:00+01:00",
+      "specimen": [ {
+        "reference": "urn:uuid:d7fd5193-7c50-49d9-be66-90de0d67d229"
+      } ],
+      "result": [ {
+        "reference": "urn:uuid:97430f6b-9bc6-4f77-84b2-1a3f7210a1cd"
+      }, {
+        "reference": "urn:uuid:6dfdbc36-5bb1-4db0-88e1-60d6ea112931"
+      }, {
+        "reference": "urn:uuid:7b853478-0f78-4021-a08f-9655110ba496"
+      }, {
+        "reference": "urn:uuid:24dac59e-7f66-4277-90b5-77042703702f"
+      }, {
+        "reference": "urn:uuid:25cae2af-7fd1-4d24-92d2-353b245e95ea"
+      }, {
+        "reference": "urn:uuid:6a0ef7f9-e826-4f66-9f37-c613f8fed1b6"
+      } ],
+      "conclusion": "Leukozyten hoch"
+    }
+  }, {
+    "fullUrl": "urn:uuid:e5a08323-1769-4249-b85a-6d518f660f17",
+    "resource": {
+      "resourceType": "Encounter",
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "code": "VN"
+          } ]
+        },
+        "system": "https://www.charite.de/fhir/NamingSystem/Aufnahmenummern",
+        "value": "MII_0000001"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:d7fd5193-7c50-49d9-be66-90de0d67d229",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/Bioproben",
+        "value": "BP_000001"
+      } ],
+      "status": "available",
+      "type": {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "122555007",
+          "display": "Venous blood specimen (specimen)"
+        } ],
+        "text": "Venous blood specimen (specimen)"
+      },
+      "collection": {
+        "collectedDateTime": "2024-02-15T11:05:00+01:00",
+        "method": {
+          "coding": [ {
+            "system": "http://snomed.info/sct",
+            "version": "20230731",
+            "code": "129300006",
+            "display": "129300006"
+          } ],
+          "text": "129300006"
+        },
+        "bodySite": {
+          "coding": [ {
+            "system": "http://snomed.info/sct",
+            "version": "20230731",
+            "code": "789218009",
+            "display": "Structure of dorsum of left hand (body structure)"
+          } ],
+          "text": "Structure of dorsum of left hand (body structure)"
+        },
+        "fastingStatusCodeableConcept": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0916",
+            "code": "F",
+            "display": "Patient was fasting prior to the procedure."
+          } ],
+          "text": "Patient was fasting prior to the procedure."
+        }
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:97430f6b-9bc6-4f77-84b2-1a3f7210a1cd",
+    "resource": {
+      "resourceType": "Observation",
+      "status": "final",
+      "code": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "26464-8",
+          "display": "Leukocytes [#/volume] in Blood"
+        } ],
+        "text": "Leukocytes [#/volume] in Blood"
+      },
+      "issued": "2024-02-15T12:00:00+01:00",
+      "valueQuantity": {
+        "value": 17.0,
+        "unit": "/nL",
+        "system": "http://unitsofmeasure.org",
+        "code": "/nL"
+      },
+      "interpretation": [ {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+          "code": "H",
+          "display": "High"
+        } ],
+        "text": "High"
+      } ],
+      "note": [ {
+        "text": "Leukozyten EDTA-Blut Impedanzmessung"
+      } ],
+      "method": {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "703452004",
+          "display": "Electrical impedance technique (qualifier value)"
+        } ],
+        "text": "Electrical impedance technique (qualifier value)"
+      },
+      "specimen": {
+        "reference": "urn:uuid:b26e6ca2-6c21-4bbb-a5dc-f2e12b87078e"
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:b26e6ca2-6c21-4bbb-a5dc-f2e12b87078e",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/Bioproben",
+        "value": "BP_000001"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:6dfdbc36-5bb1-4db0-88e1-60d6ea112931",
+    "resource": {
+      "resourceType": "Observation",
+      "status": "final",
+      "code": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "26453-1",
+          "display": "Erythrocytes [#/volume] in Blood"
+        } ],
+        "text": "Erythrocytes [#/volume] in Blood"
+      },
+      "issued": "2024-02-15T12:00:00+01:00",
+      "valueQuantity": {
+        "value": 5.0,
+        "unit": "/pL",
+        "system": "http://unitsofmeasure.org",
+        "code": "/pL"
+      },
+      "interpretation": [ {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+          "code": "N",
+          "display": "Normal"
+        } ],
+        "text": "Normal"
+      } ],
+      "note": [ {
+        "text": "Erythrozyten EDTA-Blut Impedanzmessung"
+      } ],
+      "method": {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "703452004",
+          "display": "Electrical impedance technique (qualifier value)"
+        } ],
+        "text": "Electrical impedance technique (qualifier value)"
+      },
+      "specimen": {
+        "reference": "urn:uuid:7fd65e6d-4c7a-4378-aec1-081a3a16102b"
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:7fd65e6d-4c7a-4378-aec1-081a3a16102b",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/Bioproben",
+        "value": "BP_000001"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:7b853478-0f78-4021-a08f-9655110ba496",
+    "resource": {
+      "resourceType": "Observation",
+      "status": "final",
+      "code": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "20570-8",
+          "display": "Hematocrit [Volume Fraction] of Blood by calculation"
+        } ],
+        "text": "Hematocrit [Volume Fraction] of Blood by calculation"
+      },
+      "issued": "2024-02-15T12:00:00+01:00",
+      "valueQuantity": {
+        "value": 45.0,
+        "unit": "%",
+        "system": "http://unitsofmeasure.org",
+        "code": "%"
+      },
+      "interpretation": [ {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+          "code": "N",
+          "display": "Normal"
+        } ],
+        "text": "Normal"
+      } ],
+      "note": [ {
+        "text": "Hämatokrit EDTA-Blut Impedanzmessung"
+      } ],
+      "method": {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "703452004",
+          "display": "Electrical impedance technique (qualifier value)"
+        } ],
+        "text": "Electrical impedance technique (qualifier value)"
+      },
+      "specimen": {
+        "reference": "urn:uuid:9e3a4cb6-c9f0-400d-8f83-f29682bbeca2"
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:9e3a4cb6-c9f0-400d-8f83-f29682bbeca2",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/Bioproben",
+        "value": "BP_000001"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:24dac59e-7f66-4277-90b5-77042703702f",
+    "resource": {
+      "resourceType": "Observation",
+      "status": "final",
+      "code": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "718-7",
+          "display": "Hemoglobin [Mass/volume] in Blood"
+        } ],
+        "text": "Hemoglobin [Mass/volume] in Blood"
+      },
+      "issued": "2024-02-15T12:00:00+01:00",
+      "valueQuantity": {
+        "value": 45.0,
+        "unit": "g/dL",
+        "system": "http://unitsofmeasure.org",
+        "code": "g/dL"
+      },
+      "interpretation": [ {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+          "code": "N",
+          "display": "Normal"
+        } ],
+        "text": "Normal"
+      } ],
+      "note": [ {
+        "text": "Hämoglobin EDTA-Blut Photometrie"
+      } ],
+      "method": {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "83561000052101",
+          "display": "Photometry technique (qualifier value)"
+        } ],
+        "text": "Photometry technique (qualifier value)"
+      },
+      "specimen": {
+        "reference": "urn:uuid:c9e37968-69cc-4221-b426-680aa909b641"
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:c9e37968-69cc-4221-b426-680aa909b641",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/Bioproben",
+        "value": "BP_000001"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:25cae2af-7fd1-4d24-92d2-353b245e95ea",
+    "resource": {
+      "resourceType": "Observation",
+      "status": "final",
+      "code": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "26515-7",
+          "display": "Platelets [#/volume] in Blood"
+        } ],
+        "text": "Platelets [#/volume] in Blood"
+      },
+      "issued": "2024-02-15T12:00:00+01:00",
+      "valueQuantity": {
+        "value": 355.0,
+        "unit": "/nL",
+        "system": "http://unitsofmeasure.org",
+        "code": "/nL"
+      },
+      "interpretation": [ {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+          "code": "N",
+          "display": "Normal"
+        } ],
+        "text": "Normal"
+      } ],
+      "note": [ {
+        "text": "Thrombozyten EDTA-Blut Impedanzmessung"
+      } ],
+      "method": {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "703452004",
+          "display": "Electrical impedance technique (qualifier value)"
+        } ],
+        "text": "Electrical impedance technique (qualifier value)"
+      },
+      "specimen": {
+        "reference": "urn:uuid:d12fbfb9-075e-4004-9979-08b8f4d211c1"
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:d12fbfb9-075e-4004-9979-08b8f4d211c1",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/Bioproben",
+        "value": "BP_000001"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:6a0ef7f9-e826-4f66-9f37-c613f8fed1b6",
+    "resource": {
+      "resourceType": "Observation",
+      "status": "final",
+      "code": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "788-0",
+          "display": "Erythrocyte [DistWidth] in Red Blood Cells by Automated count"
+        } ],
+        "text": "Erythrocyte [DistWidth] in Red Blood Cells by Automated count"
+      },
+      "issued": "2024-02-15T12:00:00+01:00"
+    }
+  } ]
+}

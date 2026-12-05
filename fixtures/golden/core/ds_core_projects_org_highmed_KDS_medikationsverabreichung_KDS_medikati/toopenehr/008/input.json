@@ -1,0 +1,147 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "MedicationAdministration",
+        "meta": {
+          "profile": [
+            "https://www.medizininformatik-initiative.de/fhir/core/modul-medikation/StructureDefinition/MedicationAdministration"
+          ]
+        },
+        "contained": [
+          {
+            "resourceType": "Medication",
+            "id": "1",
+            "code": {
+              "coding": [
+                {
+                  "system": "http://fhir.de/CodeSystem/ifa/pzn",
+                  "code": "00651306",
+                  "display": "Metamizol HEXAL® 500 mg"
+                },
+                {
+                  "system": "http://fhir.de/CodeSystem/bfarm/atc",
+                  "version": "2023",
+                  "code": "N02BB02",
+                  "display": "Metamizol-Natrium"
+                }
+              ],
+              "text": "Metamizol HEXAL\u00ae 500 mg"
+            },
+            "form": {
+              "coding": [
+                {
+                  "system": "http://standardterms.edqm.eu",
+                  "code": "10221000",
+                  "display": "Film-coated tablet"
+                }
+              ],
+              "text": "Film-coated tablet"
+            },
+            "ingredient": [
+              {
+                "itemCodeableConcept": {
+                  "coding": [
+                    {
+                      "system": "http://fhir.de/CodeSystem/ask",
+                      "code": "12915",
+                      "display": "12915"
+                    }
+                  ]
+                },
+                "strength": {
+                  "numerator": {
+                    "value": 500.0,
+                    "unit": "mg",
+                    "system": "http://unitsofmeasure.org",
+                    "code": "mg"
+                  },
+                  "denominator": {
+                    "value": 1.0,
+                    "unit": "10221000",
+                    "system": "http://unitsofmeasure.org",
+                    "code": "10221000"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "resourceType": "Encounter",
+            "id": "2",
+            "identifier": [
+              {
+                "type": {
+                  "coding": [
+                    {
+                      "code": "VN"
+                    }
+                  ]
+                },
+                "system": "https://www.charite.de/fhir/NamingSystem/Aufnahmenummern",
+                "value": "MII_0000003"
+              }
+            ]
+          },
+          {
+            "resourceType": "MedicationRequest",
+            "id": "3",
+            "identifier": [
+              {
+                "system": "https://www.charite.de/fhir/sid/MedicationOrders",
+                "value": "MO_0000005"
+              }
+            ]
+          }
+        ],
+        "identifier": [
+          {
+            "system": "https://www.charite.de/fhir/sid/MedicationAdministrations",
+            "value": "MA_0000006"
+          }
+        ],
+        "status": "completed",
+        "category": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/medication-admin-category",
+              "code": "inpatient",
+              "display": "Inpatient"
+            }
+          ]
+        },
+        "medicationReference": {
+          "reference": "#1"
+        },
+        "context": {
+          "reference": "#2"
+        },
+        "effectiveDateTime": "2022-04-12T14:00:00+02:00",
+        "request": {
+          "reference": "#3"
+        },
+        "dosage": {
+          "text": "Metamizol 500mg oral bei Schmerzen",
+          "route": {
+            "coding": [
+              {
+                "system": "http://standardterms.edqm.eu",
+                "code": "20053000",
+                "display": "Oral use"
+              }
+            ],
+            "text": "Oral use"
+          },
+          "dose": {
+            "value": 500.0,
+            "unit": "mg",
+            "system": "http://unitsofmeasure.org",
+            "code": "mg"
+          }
+        }
+      }
+    }
+  ]
+}

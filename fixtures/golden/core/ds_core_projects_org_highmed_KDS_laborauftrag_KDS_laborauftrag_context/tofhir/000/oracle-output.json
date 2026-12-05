@@ -1,0 +1,88 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "ServiceRequest",
+      "identifier": [ {
+        "value": "Medical record identifier"
+      } ],
+      "status": "completed",
+      "intent": "order",
+      "category": [ {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "laboratory",
+          "display": "Laboratory"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "system": "//fhir.hl7.org/ValueSet/$expand?url=https://www.medizininformatik-initiative.de/fhir/core/modul-labor/ValueSet/ValueSetOrderCodes",
+          "code": "2345-7",
+          "display": "Blood Glucose Test"
+        } ],
+        "text": "Blood Glucose Test"
+      },
+      "authoredOn": "2022-02-03T04:05:06",
+      "requester": {
+        "reference": "urn:uuid:7b52691f-dded-4698-814d-822d60ed58e6"
+      },
+      "specimen": [ {
+        "reference": "urn:uuid:9b4ff8e4-0aaa-4bff-8ccc-8d08ddbcada1"
+      }, {
+        "reference": "urn:uuid:480c1624-b68b-47ba-88a9-631fa5e1859a"
+      } ],
+      "note": [ {
+        "text": "Sample collected in the morning."
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:7b52691f-dded-4698-814d-822d60ed58e6",
+    "resource": {
+      "resourceType": "Organization",
+      "identifier": [ {
+        "value": "Example Hospital"
+      } ],
+      "name": "Einsender name"
+    }
+  }, {
+    "fullUrl": "urn:uuid:9b4ff8e4-0aaa-4bff-8ccc-8d08ddbcada1",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "value": "spec1"
+      } ],
+      "accessionIdentifier": {
+        "value": "spec1"
+      },
+      "collection": {
+        "collector": {
+          "identifier": {
+            "value": "probenehmers_id1"
+          }
+        },
+        "collectedDateTime": "2022-02-03T04:05:06"
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:480c1624-b68b-47ba-88a9-631fa5e1859a",
+    "resource": {
+      "resourceType": "Specimen",
+      "identifier": [ {
+        "value": "spec2"
+      } ],
+      "accessionIdentifier": {
+        "value": "spec2"
+      },
+      "collection": {
+        "collector": {
+          "identifier": {
+            "value": "probenehmers_id2"
+          }
+        },
+        "collectedDateTime": "3022-02-03T04:05:06"
+      }
+    }
+  } ]
+}
