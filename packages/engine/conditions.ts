@@ -1,11 +1,12 @@
 /**
  * FHIRconnect conditions (spec §mapping `fhirCondition` / `openehrCondition`), shared by both
- * executors. Operators: `one of`, `not of`, `empty`, `not empty`. Criteria come from `criteria`
+ * executors. Operators: `one of`, `not of`, `empty`, `not empty`, `type` (openEHR only: the RM type
+ * of the node's value, e.g. `DV_CODED_TEXT`). Criteria come from `criteria`
  * (a string, optionally `[a, b]`) or `criterias`.
  */
 import type { ConditionSpec } from "@fhirconnect/model";
 
-export type ConditionOperator = "one of" | "not of" | "empty" | "not empty";
+export type ConditionOperator = "one of" | "not of" | "empty" | "not empty" | "type";
 
 /** Normalised condition. */
 export interface Cond {
@@ -27,7 +28,7 @@ export function conditionsOf(v: unknown): ConditionSpec[] {
 
 export function normalise(cs: ConditionSpec): Cond {
   const op = (cs.operator ?? "").trim().toLowerCase().replace(/\s+/g, " ");
-  if (op !== "one of" && op !== "not of" && op !== "empty" && op !== "not empty") {
+  if (!["one of", "not of", "empty", "not empty", "type"].includes(op)) {
     throw new ConditionError(`unknown operator ${JSON.stringify(cs.operator)}`);
   }
   const attributes = cs.targetAttributes ?? (cs.targetAttribute ? [cs.targetAttribute] : []);
@@ -38,10 +39,15 @@ export function normalise(cs: ConditionSpec): Cond {
       ? c.slice(1, -1).split(",").map((s) => s.trim().replace(/^["']|["']$/g, "")).filter(Boolean)
       : [c];
   }
-  if ((op === "one of" || op === "not of") && criteria.length === 0) {
+  if ((op === "one of" || op === "not of" || op === "type") && criteria.length === 0) {
     throw new ConditionError(`operator ${op} without criteria`);
   }
-  return { root: cs.targetRoot ?? "", attributes, operator: op, criteria: criteria.map(String) };
+  return {
+    root: cs.targetRoot ?? "",
+    attributes,
+    operator: op as ConditionOperator,
+    criteria: criteria.map(String),
+  };
 }
 
 /** Does a set of observed values (undefined = absent) satisfy the condition? */
@@ -53,6 +59,7 @@ export function holds(c: Cond, values: (string | undefined)[]): boolean {
     case "not empty":
       return present.length > 0;
     case "one of":
+    case "type": // callers pass the RM type names as the observed values
       return present.some((v) => c.criteria.includes(v));
     case "not of":
       return !present.some((v) => c.criteria.includes(v));

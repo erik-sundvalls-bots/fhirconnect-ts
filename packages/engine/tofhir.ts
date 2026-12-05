@@ -195,13 +195,17 @@ export function runToFhir(
     return [base, tail].filter(Boolean).join(".");
   };
   /** Values of an openEHR condition attribute below the (absolute) condition root. */
-  const openehrValues = (abs: string, attr: string): (string | undefined)[] => {
+  const openehrValues = (abs: string, attr: string, rmType = false): (string | undefined)[] => {
     const segs = attr.split("/").filter(Boolean);
     let k = 0;
     while (k < segs.length && segs[k].includes("[")) k++;
     const nodes = select([abs, ...segs.slice(0, k)].join("/"));
     let rmPart = segs.slice(k).join("/");
     return nodes.map((n) => {
+      if (rmType) {
+        const t = canonicalValue(n)?._type;
+        return typeof t === "string" ? t : undefined;
+      }
       if (n.rmType === "ELEMENT") rmPart = rmPart.replace(/^value(\/|$)/, "");
       const v = canonicalValue(n);
       return rmPart ? jsonAt(v, rmPart) : (v?.value as string | undefined);
@@ -215,7 +219,7 @@ export function runToFhir(
       throw new ConditionError(`${list.length} openehrCondition(s), ${res.length} resolved roots`);
     }
     return list.every((c: Cond, i) =>
-      holds(c, c.attributes.flatMap((a) => openehrValues(res[i].path, a)))
+      holds(c, c.attributes.flatMap((a) => openehrValues(res[i].path, a, c.operator === "type")))
     );
   };
 
@@ -243,8 +247,11 @@ export function runToFhir(
           if (!where) continue; // empty / not empty / not of: nothing to stamp when creating
           const root = fhirRoot(r, c.root);
           const t = relOf(r);
-          if (t === root || t.startsWith(`${root}.`)) own.push({ prefix: root, where });
-          else {
+          if (t === root || t.startsWith(`${root}.`)) {
+            if (!inherited.some((x) => x.prefix === root && x.where === where)) {
+              own.push({ prefix: root, where });
+            }
+          } else {
             pending.push({ id: r.id, root, attr: c.attributes[0], value: c.criteria[0], rule: r });
           }
         }
@@ -369,23 +376,26 @@ export function runToFhir(
     for (const t of candidates) {
       let handle: ReturnType<typeof b.ensure> | undefined;
       const typed = pre ? `${pre[1]}.ofType(${t})` : `${target}.ofType(${t})`;
-      try {
-        handle = b.ensure(handleFor(r), typed, [occ]);
-      } catch (e) {
-        if (e instanceof FhirError && e.code === "fc-fhir-choice-type") continue;
-        if (e instanceof FhirError && e.code === "fc-fhir-unknown-element") {
-          diagnostics.push({
-            severity: "warning",
-            code: "fc-engine-fhir-element",
-            message: e.message,
-            mapping: r.name,
-          });
-          done = true;
-          break;
-        }
-        throw e;
-      }
+      // convert first: a referenced resource is only created once a value is actually written
       const out = defaultRegistry.get(rm, t)!.toFhir(dv, cctx(r.openehrPath));
+      if (out.ok) {
+        try {
+          handle = b.ensure(handleFor(r), typed, [occ]);
+        } catch (e) {
+          if (e instanceof FhirError && e.code === "fc-fhir-choice-type") continue;
+          if (e instanceof FhirError && e.code === "fc-fhir-unknown-element") {
+            diagnostics.push({
+              severity: "warning",
+              code: "fc-engine-fhir-element",
+              message: e.message,
+              mapping: r.name,
+            });
+            done = true;
+            break;
+          }
+          throw e;
+        }
+      }
       diagnostics.push(...out.diagnostics);
       if (out.ok) {
         let v = out.value as Obj;
