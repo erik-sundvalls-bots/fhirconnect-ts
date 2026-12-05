@@ -60,3 +60,13 @@ Oracle coverage on main after #12 was 5329 rules, 2821 nodes, 341 attributes, 16
 After this change (child axis, `keep`): 5328 rules, 2862 nodes, 341 attributes, 137 name-mismatches, 1438 unresolved
 (1064 pruned, 374 descendant-miss). `pathAxis: "descendant"` raises nodes to 2895 and drops unresolved to 1405.
 Pinned results (child axis, `keep`) are in `fixtures/compile-coverage.json`.
+
+### D37 `unresolvedName` (default `error`)
+
+Four oracle contexts (EPS patient summary, KDS person, KDS person pseudonymised, EHDS laboratory)
+list mapping names that exist in no file of their corpus (`KDS_person_data.v0`,
+`KDS_person_pseudo_cluster.v1`, `SECTION.adhoc.v1_medication_summary`,
+`COMPOSITION.report-result.v1.DiagnosticReport`; their READMEs say "listed in the context but no
+such file"). openFHIR ignores them and runs. `skip` does the same (warning
+`fc-compile-unresolved-name`, tagged D37); the default stays an error. With `skip` all **36/36**
+combinations compile (5745 rules, 10 dangling references).

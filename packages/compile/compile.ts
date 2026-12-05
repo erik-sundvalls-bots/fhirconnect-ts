@@ -126,11 +126,12 @@ class Compiler {
     }
     if (all.length === 0) {
       this.diag(
-        "error",
+        (this.opts.unresolvedName ?? "error") === "skip" ? "warning" : "error",
         "fc-compile-unresolved-name",
         `${kinds.join("/")} mapping ${JSON.stringify(name)} is not in the set`,
         from,
         where,
+        { divergence: "D37" },
       );
       return undefined;
     }
