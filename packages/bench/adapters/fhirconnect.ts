@@ -1,126 +1,141 @@
 /**
- * In-process fhirconnect-ts adapter. WP7 can run openEHR→FHIR for the KDS
- * Vitalstatus slice (compiled program + initEngine). Other to-FHIR contexts and
- * all to-openEHR jobs still pass a stub program, so `toOpenEhr` (now wired in
- * `packages/engine/mod.ts`) throws `fc-not-implemented` as a failed conversion,
- * not a crash.
+ * In-process fhirconnect-ts adapter: compile each job's context against its OPT
+ * (`fixtures/stage`), call `initEngine`, pass `options.template`, and run
+ * `toFhir` / `toOpenEhr`.
  */
 import { join } from "@std/path";
-import { compile } from "@fhirconnect/compile";
-import { type EngineOptions, initEngine, toFhir, toOpenEhr } from "@fhirconnect/engine";
-import type { CompiledProgram } from "@fhirconnect/compile";
+import { fromFileUrl } from "@std/path";
+import { compile, type CompiledProgram } from "@fhirconnect/compile";
+import {
+  defaultsFor,
+  type EngineOptions,
+  initEngine,
+  toFhir,
+  toOpenEhr,
+} from "@fhirconnect/engine";
 import { type MappingFile, parseMappingFile } from "@fhirconnect/model";
 import { indexOptXml, type OpenEhrTemplateIndex } from "@fhirconnect/openehr";
 import type { FhirBundle, FhirResource } from "@fhirconnect/fhir";
 import type { AdapterResult, BenchJob, EngineAdapter } from "../types.ts";
 
-const STUB_PROGRAM = {} as CompiledProgram;
-const STUB_TEMPLATE = {} as OpenEhrTemplateIndex;
-
-const MODELS = [
-  "model/evaluation/org.openehr/vital_status.v1.yml",
-  "model/composition/org.openehr/report.v1.Observation.yml",
-  "model/cluster/org.openehr/case_identification.v0.yml",
-];
-
-/** How to find the WP7 Vitalstatus mappings under fixtures/stage, keyed by corpus. */
-const VITALSTATUS: Record<string, { base: string; project: string; opt: string }> = {
-  core: {
-    base: "core/kds/core",
-    project: "projects/org.highmed/KDS/vitalstatus",
-    opt: "core/kds/vitalstatus/KDS_Vitalstatus.opt",
-  },
-  lib: {
-    base: "lib",
-    project: "projects/org.highmed/KDS/vitalstatus",
-    opt: "lib/projects/org.highmed/KDS/resources/openehr/templates/KDS_Vitalstatus.opt",
-  },
-};
-
+async function* walkYaml(dir: string): AsyncGenerator<string> {
+  for await (const e of Deno.readDir(dir)) {
+    const p = join(dir, e.name);
+    if (e.isDirectory) yield* walkYaml(p);
+    else if (/\.ya?ml$/i.test(e.name)) yield p;
+  }
+}
 export interface FhirconnectAdapterOptions {
   profile?: EngineOptions["profile"];
-  /** Repository root (fixtures/stage lives here). */
+  /** Repository root (defaults to the package's ../../..). */
   root?: string;
 }
 
-async function loadFiles(stage: string, base: string, rels: string[]): Promise<MappingFile[]> {
-  const files: MappingFile[] = [];
-  for (const rel of rels) {
-    const dir = join(stage, base, rel);
-    let paths: string[];
-    try {
-      const st = await Deno.stat(dir);
-      paths = st.isDirectory
-        ? [...Deno.readDirSync(dir)].filter((e) => /\.ya?ml$/.test(e.name)).map((e) =>
-          join(dir, e.name)
-        )
-        : [dir];
-    } catch {
-      continue;
-    }
-    for (const p of paths) {
-      const r = parseMappingFile(p, await Deno.readTextFile(p));
-      const errors = r.diagnostics.filter((d) => d.severity === "error");
-      if (errors.length || !r.file) {
-        throw new Error(`parse ${p}: ${errors.map((e) => e.message).join("; ") || "no file"}`);
-      }
-      files.push(r.file);
-    }
-  }
-  return files;
-}
+const defaultRoot = () => fromFileUrl(new URL("../../../", import.meta.url));
 
 export function createFhirconnectAdapter(
   options: FhirconnectAdapterOptions = {},
 ): EngineAdapter {
   const profile = options.profile ?? "spec";
-  const programs = new Map<string, CompiledProgram>();
+  const root = options.root ?? defaultRoot();
+  const templates = new Map<string, OpenEhrTemplateIndex>();
+  const fileSets = new Map<string, MappingFile[]>();
+  const programs = new Map<string, CompiledProgram | { error: string; code: string }>();
   let ready: Promise<void> | undefined;
-  const ensure = () => ready ??= initEngine({ resourceTypes: ["Observation", "Bundle"] });
 
-  const programFor = async (job: BenchJob): Promise<CompiledProgram | undefined> => {
-    if (!/vitalstatus/i.test(job.context + job.contextLabel + (job.opt ?? ""))) {
-      return undefined;
-    }
-    const set = VITALSTATUS[job.corpus];
-    if (!set) return undefined;
-    const hit = programs.get(job.corpus);
-    if (hit) return hit;
-    const root = options.root;
-    if (!root) return undefined;
-    const stage = join(root, "fixtures/stage");
-    const files = await loadFiles(stage, set.base, [set.project, ...MODELS]);
-    const index = indexOptXml(await Deno.readTextFile(join(stage, set.opt)));
-    const { program, diagnostics } = compile({ files }, "KDS_Vitalstatus.context", index);
-    if (!program) {
-      throw new Error(
-        `compile KDS_Vitalstatus.context (${job.corpus}): ${
-          diagnostics.map((d) => d.message).join("; ")
-        }`,
-      );
-    }
-    programs.set(job.corpus, program);
-    return program;
+  const ensureEngine = () => {
+    ready ??= initEngine({ resourceTypes: "*" });
+    return ready;
   };
+
+  const fail = (t0: number, code: string, message: string): AdapterResult => ({
+    error: `${code}: ${message}`,
+    diagnostics: [{ code, message }],
+    ms: performance.now() - t0,
+  });
+
+  async function loadProgram(
+    job: BenchJob,
+  ): Promise<
+    | { program: CompiledProgram; template: OpenEhrTemplateIndex }
+    | { error: string; code: string }
+  > {
+    if (!job.modelsDir || !job.opt) {
+      return { code: "fc-adapter-no-inputs", error: "job has no modelsDir/opt" };
+    }
+    let tpl = templates.get(job.opt);
+    if (!tpl) {
+      tpl = indexOptXml(await Deno.readTextFile(join(root, job.opt)));
+      templates.set(job.opt, tpl);
+    }
+    let files = fileSets.get(job.modelsDir);
+    if (!files) {
+      files = [];
+      for await (const p of walkYaml(join(root, job.modelsDir))) {
+        const r = parseMappingFile(p, await Deno.readTextFile(p), { schema: "source-patched" });
+        if (r.file) files.push(r.file);
+      }
+      fileSets.set(job.modelsDir, files);
+    }
+    const ctxKey = `${job.modelsDir}|${job.opt}|${job.context}`;
+    const cached = programs.get(ctxKey);
+    if (cached && "error" in cached) return cached;
+    if (cached && "rules" in cached) return { program: cached, template: tpl };
+    const contextPath = join(root, job.context);
+    let ctxFile = files.find((f) => f.source.path === contextPath);
+    const set = [...files];
+    if (!ctxFile) {
+      ctxFile = parseMappingFile(contextPath, await Deno.readTextFile(contextPath), {
+        schema: "source-patched",
+      }).file;
+      if (ctxFile) set.push(ctxFile);
+    }
+    if (!ctxFile) {
+      const miss = { code: "fc-adapter-context", error: `cannot parse ${job.context}` };
+      programs.set(ctxKey, miss);
+      return miss;
+    }
+    const d = defaultsFor(profile);
+    const c = compile({ files: set }, ctxFile.name, tpl, {
+      // the oracle corpus repeats names across folders (D03): strict would refuse it
+      resolution: "first-wins",
+      extensionOrder: d.extensionOrder,
+      caretSemantics: d.caretSemantics,
+    });
+    if (!c.program) {
+      const e = c.diagnostics.find((x) => x.severity === "error");
+      const miss = {
+        code: e?.code ?? "fc-compile",
+        error: e?.message ?? "compile failed",
+      };
+      programs.set(ctxKey, miss);
+      return miss;
+    }
+    programs.set(ctxKey, c.program);
+    return { program: c.program, template: tpl };
+  }
 
   return {
     name: `fhirconnect-ts:${profile}`,
     async run(job: BenchJob): Promise<AdapterResult> {
       const t0 = performance.now();
       try {
+        await ensureEngine();
+        const loaded = await loadProgram(job);
+        if ("error" in loaded) return fail(t0, loaded.code, loaded.error);
+        const { program, template } = loaded;
+        const engineOpts: EngineOptions = {
+          profile,
+          template,
+          // golden comparison: do not invent identifiers the oracle did not emit
+          idStrategy: "none",
+          // D08 is direction-dependent: the oracle keeps lexical date-times on both
+          // directions; `openfhir-compat` says "normalised". Override until the
+          // profile is split per direction (docs/NOTES.md).
+          dateTimeNormalisation: "lexical",
+        };
         if (job.direction === "tofhir") {
-          await ensure();
-          const program = await programFor(job);
-          if (!program) {
-            throw new Error(
-              "fc-not-implemented: toFhir needs a compiled program (WP7 slice is KDS Vitalstatus only)",
-            );
-          }
-          const r = toFhir(job.input, program, {
-            profile,
-            idStrategy: "none",
-            ...(profile === "openfhir-compat" ? { dateTimeNormalisation: "lexical" as const } : {}),
-          });
+          const r = toFhir(job.input, program, engineOpts);
           return {
             output: r.bundle,
             diagnostics: r.diagnostics.map((d) => ({
@@ -132,12 +147,21 @@ export function createFhirconnectAdapter(
         }
         const r = toOpenEhr(
           job.input as FhirBundle | FhirResource,
-          STUB_PROGRAM,
-          STUB_TEMPLATE,
-          { profile },
+          program,
+          template,
+          engineOpts,
         );
+        const errors = r.diagnostics.filter((d) => d.severity === "error");
+        if (!r.canonicalJson) {
+          return fail(
+            t0,
+            errors[0]?.code ?? "fc-error",
+            errors[0]?.message ?? "no output",
+          );
+        }
         return {
           output: r.canonicalJson,
+          error: errors.length ? `${errors[0].code}: ${errors[0].message}` : undefined,
           diagnostics: r.diagnostics.map((d) => ({
             code: d.code,
             message: d.message,
@@ -149,11 +173,7 @@ export function createFhirconnectAdapter(
         const code = message.includes("fc-not-implemented")
           ? "fc-not-implemented"
           : "fc-adapter-error";
-        return {
-          error: message,
-          diagnostics: [{ code, message }],
-          ms: performance.now() - t0,
-        };
+        return fail(t0, code, message);
       }
     },
   };
