@@ -172,7 +172,7 @@ Remaining differences on Vitalstatus, none a slice bug:
 - **D08 date padding**: for `DV_DATE_TIME` from a FHIR `date`, the oracle writes
   `2023-09-14T00:00:00`; the codec keeps `2023-09-14` (valid partial `DV_DATE_TIME`, lexical
   default). 6 of 16 cases.
-- **D31 (new) `CODE_PHRASE.preferred_term`**: the `DV_CODED_TEXT` codec copies `Coding.display`
+- **Unnumbered (WP8-1, id to be assigned in NOTES §6) `CODE_PHRASE.preferred_term`**: the `DV_CODED_TEXT` codec copies `Coding.display`
   into `preferred_term`, openFHIR does not. Ignored only in the `openfhir-compat` bench profile.
 - **FHIR `code` terminology**: the spec requires the mapping to name the terminology; openFHIR
   derives `ValueSet/$expand?url=<binding>` from the element binding. The `spec` profile fails

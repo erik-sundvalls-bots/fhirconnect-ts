@@ -20,7 +20,7 @@ Deno.test("WP8 slice: KDS Vitalstatus FHIR->openEHR vs oracle goldens (compat pr
   assert(r.cases.every((c) => c.error === undefined), JSON.stringify(r.cases.find((c) => c.error)));
   // almost nothing the oracle emits is missing (6 cases differ only in DV_DATE_TIME padding) ...
   assert(r.meanRecall >= 0.99, `mean recall ${r.meanRecall}`);
-  // ... and the only extras are the known ones (D31/D08/WP4 template_id), see docs/BENCH.md
+  // ... and the only extras are the known ones (WP8-1/D08/WP4 template_id), see docs/BENCH.md
   assert(r.meanF1 >= 0.97, `mean F1 ${r.meanF1} fell below the slice floor 0.97`);
   for (const c of r.cases) assert(c.f1 >= 0.96, `${c.id}: F1 ${c.f1}`);
 });
