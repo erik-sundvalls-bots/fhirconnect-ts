@@ -4,6 +4,7 @@ import type {
   Compile,
   CompiledProgram,
   CompiledRule,
+  CompiledSplit,
   CompileOptions,
   FhirVersion,
   MappingSet,
@@ -68,6 +69,7 @@ export const compile: Compile = (set: MappingSet, contextName, template, opts = 
 class Compiler {
   diagnostics: Diagnostic[] = [];
   rules: CompiledRule[] = [];
+  splits: CompiledSplit[] = [];
   #byName = new Map<string, MappingFile[]>();
   #fhirVersion: FhirVersion = "R4";
   #rootsCache = new Map<string, TemplateNode[]>();
@@ -215,6 +217,7 @@ class Compiler {
       contextName,
       fhirVersion: this.#fhirVersion,
       rules: this.rules,
+      splits: this.splits,
       toJSON() {
         return JSON.parse(
           JSON.stringify({
@@ -222,6 +225,7 @@ class Compiler {
             contextName,
             fhirVersion: this.fhirVersion,
             rules: this.rules,
+            splits: this.splits,
           }),
         );
       },
@@ -341,6 +345,7 @@ class Compiler {
         return;
       }
       this.#active.add(key);
+      if (!parentId) this.collectSplit(model, root, resource, `${model.name}${tag}`);
       this.walk(
         merged,
         {
@@ -360,6 +365,40 @@ class Compiler {
     });
   }
   #active = new Set<string>();
+
+  /** `preprocessor.hierarchy` of the start model: the engine splits the composition per occurrence. */
+  collectSplit(model: MappingFile, root: string | undefined, resource: string, instance: string) {
+    const h = (model.ast.kind === "model" ? model.ast.preprocessor?.hierarchy : undefined) as
+      | {
+        with?: { openehr?: string; fhir?: string };
+        split?: { fhir?: Record<string, unknown>; openehr?: unknown };
+      }
+      | undefined;
+    if (!h || typeof h !== "object") return;
+    const raw = h.with?.openehr;
+    const abs = typeof raw === "string"
+      ? this.openPath(raw, { archetypeRoot: root, resource, model, instance, direction: "both" })
+      : undefined;
+    const fhirSplit = h.split?.fhir ?? {};
+    const reason = abs === undefined
+      ? "no openEHR path to split on"
+      : h.with?.fhir !== "$resource"
+      ? `with.fhir ${JSON.stringify(h.with?.fhir)} (only $resource is split)`
+      : fhirSplit.create !== "resource"
+      ? `split.fhir.create ${JSON.stringify(fhirSplit.create)}`
+      : fhirSplit.unique !== undefined
+      ? "split.fhir.unique"
+      : undefined;
+    this.splits.push({
+      id: `${instance}:hierarchy`,
+      model: model.name,
+      origin: { file: model.source.path, yamlPath: "/preprocessor/hierarchy" },
+      openehrPath: abs ?? "",
+      resourceType: resource,
+      supported: reason === undefined,
+      ...(reason ? { reason } : {}),
+    });
+  }
 
   #origin = new WeakMap<MappingRule, { file: MappingFile; path: string }>();
 

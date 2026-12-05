@@ -70,3 +70,13 @@ list mapping names that exist in no file of their corpus (`KDS_person_data.v0`,
 such file"). openFHIR ignores them and runs. `skip` does the same (warning
 `fc-compile-unresolved-name`, tagged D37); the default stays an error. With `skip` all **36/36**
 combinations compile (5745 rules, 10 dangling references).
+
+### `preprocessor.hierarchy` (split)
+
+The start model's `preprocessor.hierarchy` is kept on the program as `splits` (not as a rule, so
+rule counts and path coverage are unchanged). The plain form (`with.fhir: $resource`,
+`split.fhir.create: resource`, no `unique`) is `supported`; `with.openehr` is resolved like a rule
+path (`$archetype` = the model's root in the template). Other forms (`unique`, `openehr.create`,
+a `with.fhir` other than `$resource`) are kept with `supported: false` and a `reason`, and `toFhir`
+reports them as `fc-engine-unsupported-rule`. Hierarchy blocks of models entered through a slot or a
+`reference` are not collected yet (growth chart, blood pressure and similar Bundle contexts).

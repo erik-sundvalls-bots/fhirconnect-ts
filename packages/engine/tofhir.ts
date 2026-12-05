@@ -20,6 +20,7 @@ import {
   CompositionSource,
   type OpenEhrTemplateIndex,
   type OpenEhrValue,
+  type ResolvedPath,
 } from "@fhirconnect/openehr";
 import {
   dateTimeNormalisationFor,
@@ -65,11 +66,25 @@ function jsonAt(v: unknown, path: string): string | undefined {
   return cur === undefined || cur === null ? undefined : String(cur);
 }
 
+/** One pass of a hierarchy split: the shared builder and the occurrence that stays in view. */
+interface SplitPass {
+  b: ReturnType<FhirModelEx["builder"]>;
+  all: ResolvedPath[];
+  keep: ResolvedPath;
+}
+
+/** `n` lies at or below `o` (same path prefix, same occurrence indexes along it). */
+function under(n: ResolvedPath, o: ResolvedPath): boolean {
+  return (n.path === o.path || n.path.startsWith(`${o.path}/`)) &&
+    o.occurrence.every((x, i) => n.occurrence[i] === x);
+}
+
 export function runToFhir(
   fhir: FhirModelEx,
   composition: CanonicalJson,
   program: CompiledProgram,
   options: EngineOptions = {},
+  pass?: SplitPass,
 ): ToFhirResult {
   const diagnostics: Diagnostic[] = [];
   const defaults = defaultsFor(options.profile);
@@ -79,11 +94,10 @@ export function runToFhir(
       "fc-engine-no-resource-type: program has no rules to derive the target resource",
     );
   }
-  const b = fhir.builder({
+  const b = pass?.b ?? fhir.builder({
     idStrategy: options.idStrategy ?? defaults.idStrategy,
     idSeed: String((composition.uid as Obj | undefined)?.value ?? program.templateId),
   });
-  const res = b.create(resourceType);
   const cctx = (dataPath: string): CodecCtx => ({
     dateTimeNormalisation: dateTimeNormalisationFor(
       options.dateTimeNormalisation ?? defaults.dateTimeNormalisation,
@@ -104,7 +118,41 @@ export function runToFhir(
   const ser = new serialization.JsonConfigurableSerializer({ alwaysIncludeType: true });
   const select = (
     path: string,
-  ): OpenEhrValue[] => [...source.select(path.replace(/\/+$/, "") || "/")];
+  ): OpenEhrValue[] => {
+    const all = [...source.select(path.replace(/\/+$/, "") || "/")];
+    if (!pass) return all;
+    // hierarchy split: the composition as if it held only the kept occurrence
+    return all.filter((n) => {
+      const own = pass.all.find((o) => under(n.path, o));
+      return !own || under(n.path, pass.keep);
+    });
+  };
+
+  // hierarchy split (spec HierarchyMappings `split`): one resource per occurrence, same composition fields
+  if (!pass) {
+    const splits = program.splits ?? [];
+    for (const sp of splits.filter((x) => !x.supported)) {
+      diagnostics.push({
+        severity: "warning",
+        code: "fc-engine-unsupported-rule",
+        message: `hierarchy: ${sp.reason}`,
+        file: sp.origin.file,
+        yamlPath: sp.origin.yamlPath,
+      });
+    }
+    const all = splits.filter((x) => x.supported).flatMap((x) =>
+      [...source.select(x.openehrPath)].map((n) => n.path)
+    );
+    if (all.length > 0) {
+      for (const keep of all) {
+        const r = runToFhir(fhir, composition, program, options, { b, all, keep });
+        diagnostics.push(...r.diagnostics);
+      }
+      return { bundle: b.bundle("collection"), diagnostics };
+    }
+  }
+  const firstOwn = b.resources().length;
+  const res = b.create(resourceType);
   /** RM instance -> canonical JSON record for the codecs; ELEMENT -> its value. */
   const canonicalValue = (n: OpenEhrValue): Obj | undefined => {
     const v = n.rmType === "ELEMENT" ? (n.value as { value?: unknown }).value : n.value;
@@ -328,7 +376,7 @@ export function runToFhir(
   for (const [pbase, g] of periods) {
     // D33 (observed): openFHIR drops the Period when another type already filled the same choice element
     const choice = rel(pbase.replace(/\.(?:as|ofType)\(Period\)$/, ""));
-    const built = b.resources()[0] as Obj;
+    const built = b.resources()[firstOwn] as Obj;
     if (
       Object.keys(built).some((k) =>
         k.startsWith(choice) && k !== `${choice}Period` && k.length > choice.length
