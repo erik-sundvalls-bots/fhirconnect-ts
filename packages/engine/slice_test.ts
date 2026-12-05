@@ -119,13 +119,11 @@ for (const ctx of CONTEXTS) {
         const oracle = JSON.parse(
           await Deno.readTextFile(new URL(`${name}/oracle-output.json`, base)),
         );
-        // the oracle keeps openEHR date-times lexical on to-FHIR although OPENFHIR_COMPAT says normalised (D08, see docs/NOTES.md)
         const compat = diff(
           oracle,
           toFhir(input, program!, {
             idStrategy: "none",
             profile: "openfhir-compat",
-            dateTimeNormalisation: "lexical",
             template: index,
           }).bundle,
           { profile: "openfhir-compat" },

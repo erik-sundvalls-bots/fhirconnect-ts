@@ -75,4 +75,11 @@ export interface CompositionDefaults {
   setting?: { code: string; value: string };
   category?: { code: string; value: string };
   startTime?: string;
+  /**
+   * RM `ARCHETYPED.template_id`: "Normally, a template would only be used at the top of a
+   * top-level structure, but the possibility exists for templates at lower levels."
+   * Default (omitted / false): write `template_id` only on the COMPOSITION. Set true to also
+   * write it on every nested archetype root.
+   */
+  nestedTemplateId?: boolean;
 }

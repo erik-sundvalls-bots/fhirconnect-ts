@@ -1,7 +1,8 @@
 /**
  * In-process fhirconnect-ts adapter. WP7 can run openEHR→FHIR for the KDS
  * Vitalstatus slice (compiled program + initEngine). Other to-FHIR contexts and
- * all to-openEHR jobs still surface `fc-not-implemented` as a failed conversion,
+ * all to-openEHR jobs still pass a stub program, so `toOpenEhr` (now wired in
+ * `packages/engine/mod.ts`) throws `fc-not-implemented` as a failed conversion,
  * not a crash.
  */
 import { join } from "@std/path";

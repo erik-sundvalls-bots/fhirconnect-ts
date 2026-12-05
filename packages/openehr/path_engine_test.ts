@@ -286,7 +286,21 @@ Deno.test("builder: defaults, occurrences and errors", () => {
   const c = b.toCanonicalJson() as Any;
   assertEquals(c.language.code_string, "sv");
   assertEquals(c.composer.name, "Test Composer");
-  assertEquals(c.content[0].archetype_details.template_id.value, "KDS_Vitalstatus");
+  assertEquals(c.archetype_details.template_id.value, "KDS_Vitalstatus");
+  // RM default: template_id only on the COMPOSITION, not on nested archetype roots
+  assertEquals(c.content[0].archetype_details.template_id, undefined);
+  const b2 = new CompositionBuilder(idx, {
+    composer: { name: "Test Composer" },
+    nestedTemplateId: true,
+  });
+  b2.set(b2.ensure(`${ev}/data[at0001]/items[at0013]`, [0, 0]), "value", {
+    _type: "DV_TEXT",
+    value: "x",
+  });
+  assertEquals(
+    (b2.toCanonicalJson() as Any).content[0].archetype_details.template_id.value,
+    "KDS_Vitalstatus",
+  );
   assertEquals(c.content[0].language.code_string, "sv"); // ENTRY default
   assertEquals(c.content[0].subject._type, "PARTY_SELF");
   assertEquals(c.content[0].data.items.map((i: Any) => i.value.value), ["first", "second"]);

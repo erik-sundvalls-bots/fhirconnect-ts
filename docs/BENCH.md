@@ -55,7 +55,7 @@ computed. Same-instant lexical variants (`Z` vs `+01:00`) stay D08.
 | profile | besides `id`, `fullUrl`, `uid`, `_type`, `meta`, `text` |
 | --- | --- |
 | `spec` | (nothing else — `territory=DE` remains a visible D10 diff) |
-| `openfhir-compat` | also `territory` (D10, openFHIR hard-codes `DE`), `start_time` (wall clock), `preferred_term` (WP8-1, see below) |
+| `openfhir-compat` | also `territory` (D10, openFHIR hard-codes `DE`), `start_time` (wall clock), `preferred_term` (D34, see below) |
 | `roundtrip` | compat + `archetype_details`, `feeder_audit`, `time`, `origin`, `start_time`, `end_time`, `language`, `encoding` |
 
 Golden replay defaults to `openfhir-compat` so a compat-profile engine can be
@@ -165,12 +165,12 @@ plain) and whose target is a single template ELEMENT. Every other rule is report
 
 | context | cases | mean recall | mean precision | mean F1 |
 | --- | ---: | ---: | ---: | ---: |
-| KDS Vitalstatus (the slice target) | 16 | 99.1 % | 96.6 % | 97.8 % |
-| all 369 `toopenehr` pairs | 369 | 21.7 % | 95.1 % | 30.6 % |
+| KDS Vitalstatus (the slice target) | 16 | 99.1 % | 99.1 % | 99.1 % |
+| all 369 `toopenehr` pairs | 369 | 21.7 % | 96.7 % | 30.8 % |
 
 The other contexts only get the plain rules (no slots, `followedBy`, `manual`, references, links,
 conditions), so their recall is low by construction; that column is the work list for WP8.
-The P3 gate (>= 99 % F1 on all goldens) is not met; the slice target is 97.8 %.
+The P3 gate (>= 99 % F1 on all goldens) is not met across the corpus; the slice target itself is 99.1 % mean F1 (D08 date-padding on 6 of 16 cases keeps it off a perfect 1.0).
 
 Remaining differences on Vitalstatus, none a slice bug:
 
@@ -179,17 +179,16 @@ Remaining differences on Vitalstatus, none a slice bug:
   `lookup`, so `KDS_composition` of another module silently replaced Vitalstatus' (no `status`
   rule). Fixed in `packages/compile/compile.ts`, regression test added, `compile-coverage.json`
   re-pinned (+46 rules, +34 nodes, +6 attributes).
-- **Profile finding (D08)**: `OPENFHIR_COMPAT.dateTimeNormalisation` is `normalised` (UTC), but the
-  oracle keeps the input offset (`2024-02-21T16:46:17+01:00`), i.e. `lexical`. The slice adapter
-  overrides it to `lexical`; the profile table in `packages/engine/types.ts` needs correcting (WP0/WP10).
-- **WP4 builder, nested `template_id`**: the builder writes `archetype_details.template_id` on
-  every archetype root; the RM (and the oracle) only set it on the COMPOSITION. One extra leaf per
-  case. WP4's own test asserts the current behaviour, so it is left for a WP4 follow-up.
+- **D08**: `dateTimeNormalisation` is per-direction (`{ toFhir, toOpenEhr }`). The current oracle
+  keeps input offsets both ways, so both `spec` and `openfhir-compat` default both sides to
+  `lexical`. (A FHIR `date` still stays unpadded as a partial `DV_DATE_TIME`; see below.)
+- **Builder `template_id`**: default is RM-normal (only on the COMPOSITION). `nestedTemplateId: true`
+  writes it on every archetype root (the RM allows this). The slice uses the default, matching the oracle.
 - **D08 date padding**: for `DV_DATE_TIME` from a FHIR `date`, the oracle writes
   `2023-09-14T00:00:00`; the codec keeps `2023-09-14` (valid partial `DV_DATE_TIME`, lexical
   default). 6 of 16 cases.
-- **Unnumbered (WP8-1, id to be assigned in NOTES §6) `CODE_PHRASE.preferred_term`**: the `DV_CODED_TEXT` codec copies `Coding.display`
-  into `preferred_term`, openFHIR does not. Ignored only in the `openfhir-compat` bench profile.
+- **D34 `CODE_PHRASE.preferred_term`**: the `DV_CODED_TEXT` codec copies `Coding.display` into
+  `preferred_term`, openFHIR does not. Ignored only in the `openfhir-compat` bench profile.
 - **FHIR `code` terminology**: the spec requires the mapping to name the terminology; openFHIR
   derives `ValueSet/$expand?url=<binding>` from the element binding. The `spec` profile fails
   loudly (`fc-datatype-missing-hint`); `openfhir-compat` supplies it for `Observation.status`.

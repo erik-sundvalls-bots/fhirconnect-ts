@@ -15,7 +15,7 @@ import {
   CompositionBuilder,
   type OpenEhrTemplateIndex,
 } from "@fhirconnect/openehr";
-import { defaultsFor, type EngineOptions } from "../types.ts";
+import { dateTimeNormalisationFor, defaultsFor, type EngineOptions } from "../types.ts";
 
 /**
  * Engine options (`profile`, `dateTimeNormalisation`, `legacyDefaults`, `compositionDefaults`,
@@ -187,7 +187,7 @@ export function toOpenEhrSlice(
   });
   if (legacy) builder.set(builder.ensure("/"), "composer", { _type: "PARTY_SELF" });
   const ctx = {
-    dateTimeNormalisation: opt.dateTimeNormalisation,
+    dateTimeNormalisation: dateTimeNormalisationFor(opt.dateTimeNormalisation, "toOpenEhr"),
     proportionExtensions: opt.proportionExtensions,
     userSelected: opt.codedText.userSelected,
     termMappingMatch: opt.codedText.termMappingMatch,

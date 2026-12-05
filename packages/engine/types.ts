@@ -13,6 +13,14 @@ import type { FhirBundle, FhirResource, IdStrategy } from "@fhirconnect/fhir";
 
 export type Profile = "spec" | "openfhir-compat";
 
+/** D08 */
+export type DateTimeNormalisation = "lexical" | "normalised";
+/** D08: per-direction override. Omitted side falls back to `lexical`. */
+export type DateTimeNormalisationByDirection = {
+  toFhir?: DateTimeNormalisation;
+  toOpenEhr?: DateTimeNormalisation;
+};
+
 /** Typed extension hooks (spec `mappingCode`, terminology lookups). */
 export interface Hooks {
   mappingCode?: Record<string, (input: unknown, ctx: HookCtx) => unknown>;
@@ -44,8 +52,12 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
   emitProvenance?: boolean;
   /** D13 */
   idStrategy?: IdStrategy;
-  /** D08 */
-  dateTimeNormalisation?: "lexical" | "normalised";
+  /**
+   * D08: lexical form vs UTC re-render. A string applies to both directions; an object
+   * sets them independently. The current openFHIR oracle keeps offsets in both directions,
+   * so both profiles default to `lexical`.
+   */
+  dateTimeNormalisation?: DateTimeNormalisation | DateTimeNormalisationByDirection;
   /** D09 */
   proportionExtensions?: boolean;
   /** D10 */
@@ -169,7 +181,7 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   // D07
   caretSemantics: "compile-time",
   // D08
-  dateTimeNormalisation: "lexical",
+  dateTimeNormalisation: { toFhir: "lexical", toOpenEhr: "lexical" },
   // D09
   proportionExtensions: false,
   // D10
@@ -229,7 +241,8 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   acceptRootUnidirectional: true,
   extensionOrder: "declaration",
   caretSemantics: "compile-time",
-  dateTimeNormalisation: "normalised",
+  // oracle (tofhir and toopenehr) keeps input offsets; UTC would be a mismatch
+  dateTimeNormalisation: { toFhir: "lexical", toOpenEhr: "lexical" },
   proportionExtensions: true,
   legacyDefaults: "openfhir",
   strictness: "warn",
@@ -257,4 +270,14 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
 /** Profile constants for `options.profile`. */
 export function defaultsFor(profile: Profile = "spec"): EngineProfileDefaults {
   return profile === "openfhir-compat" ? OPENFHIR_COMPAT : SPEC_DEFAULTS;
+}
+
+/** Resolve D08 for one conversion direction. A string applies to both. */
+export function dateTimeNormalisationFor(
+  option: EngineOptions["dateTimeNormalisation"] | undefined,
+  direction: "toFhir" | "toOpenEhr",
+): DateTimeNormalisation {
+  if (option === undefined) return "lexical";
+  if (typeof option === "string") return option;
+  return option[direction] ?? "lexical";
 }
