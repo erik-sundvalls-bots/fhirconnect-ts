@@ -2,7 +2,7 @@
 
 Written 2026-12-05, Europe/Stockholm, for you to decide where next week's effort goes, and for any agent (including Google Antigravity) working from this repo alone. The living plan and divergence table stay in [PLAN.md](PLAN.md) and [NOTES.md](NOTES.md). This file is a snapshot of what actually landed.
 
-**Re-checked 11:13 Europe/Stockholm.** `main` includes PRs [#1](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/1)–[#20](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/20) (this handoff is #13). If anything merged after that, trust GitHub over this file.
+**Re-checked 11:50 Europe/Stockholm** (engine numbers below updated after #28; table rows for WP2/WP7/WP8/WP9 are as of 11:13 unless stated). `main` includes PRs [#1](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/1)–[#29](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/29) (this handoff is #13). If anything merged after that, trust GitHub over this file.
 
 Repo: [erik-sundvalls-bots/fhirconnect-ts](https://github.com/erik-sundvalls-bots/fhirconnect-ts) (Apache-2.0). Nothing has been published to npm or JSR.
 
@@ -37,6 +37,17 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - **openFHIR self-run** on the same 561 jobs: **96.2 %** F1, 561/561, warm **~140 ms/job**. fhirconnect-ts is **~0.2 ms/job**.
 - **openFHIR self-round-trip bar** (NOTES §3.3, `packages/bench/thresholds.ts`, only ever raised): mean recall **90.3 %**, median **96.3 %**, mean precision **99.1 %**, on 165/172 canonical compositions.
 - Plan gates still ahead: P2/P3 ≥ 99 % F1 in `openfhir-compat` on the *full* `tofhir` / `toopenehr` golden sets (currently 0.345 / 0.263).
+
+### Update after #22, #26, #28, #29 (11:50)
+
+- **#22** `fhirCondition` stamping and `openehrCondition` filtering in toFhir (`packages/engine/conditions.ts`, operators `one of`, `not of`, `empty`, `not empty`, `type`). **#26** `reference` rules create the referenced resource as its own Bundle entry linked by `urn:uuid`. **#28** a referenced resource is only created once a codec value is written, plus the `type` operator and stamp dedupe.
+- **#29** hierarchy split (start model): one resource per occurrence of `with.openehr`. It does not move the full-corpus numbers below yet; the corpus has few multi-occurrence starts.
+- Golden bench (measured on `main` at #29), engine `spec`: mean F1 **0.347** (`tofhir` **0.508**, `toopenehr` 0.263). Engine `openfhir-compat`: mean F1 **0.374** (`tofhir` 0.534, `toopenehr` 0.291). `bench:matrix` vs oracle (spec): F1 **0.195**, 178/561 ok. Round-trip 0.146 (spec).
+- **Findings, not done:**
+  - `link` is unimplemented, but no golden input or output contains a `links` key, so it is not measurable on the current corpus. Needs a public example with openEHR LINKs first.
+  - FHIR→openEHR conditions: the executor skips every nested rule, so supporting `fhirCondition` alone gives no F1 gain (tried: conditional leaf rules ran, F1 unchanged, but 27 more cases failed on `Coding without display`). Do nested `followedBy` rules in `toOpenEhr` first, then conditions with `packages/engine/conditions.ts`.
+  - **Open list:** `link`; FHIR→openEHR nested rules then conditions; reference/Medication fan-out; FLAT inputs; the compile name failures (4/36 contexts with the unresolved-name option off); WP6 remainders; WP10/WP11.
+  - Remaining toFhir regressions: patient-2 medstatement-4/5. One `Medication` is emitted per nested `reference` rule (18 extra entries) where openFHIR emits one. Holding back constant-only referenced resources fixes that case but loses `Encounter` constants that openFHIR does emit (net F1 −0.005), so the rule for when a reference resource exists is not yet understood.
 
 ## Critical path
 
