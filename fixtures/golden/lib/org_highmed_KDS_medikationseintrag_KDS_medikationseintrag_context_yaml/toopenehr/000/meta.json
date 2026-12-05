@@ -2,12 +2,18 @@
  "id": "lib__projects_org_highmed_KDS_medikationseintrag_KDS_medikationseintrag_context_yaml__fhir__KDS_Medikationseintrag_v1-Fhir-Bundle-input",
  "direction": "toopenehr",
  "inputKind": "fhir",
- "context": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/medikationseintrag/KDS_medikationseintrag.context.yaml",
- "modelsDir": "stage/lib",
- "opt": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/resources/openehr/templates/KDS_Medikationseintrag.opt",
- "input": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/resources/examples/medikationseintrag/fhir/KDS_Medikationseintrag_v1-Fhir-Bundle-input.json",
+ "context": "fixtures/stage/lib/projects/org.highmed/KDS/medikationseintrag/KDS_medikationseintrag.context.yaml",
+ "modelsDir": "fixtures/stage/lib",
+ "opt": "fixtures/stage/lib/projects/org.highmed/KDS/resources/openehr/templates/KDS_Medikationseintrag.opt",
+ "input": "fixtures/golden/lib/org_highmed_KDS_medikationseintrag_KDS_medikationseintrag_context_yaml/toopenehr/000/input.json",
  "grammar": "FHIRConnect/v1.0.0",
  "mapMicros": 204600,
  "setupMs": 83,
- "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)"
+ "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)",
+ "upstream": {
+  "modelsDir": "stage/lib",
+  "opt": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/resources/openehr/templates/KDS_Medikationseintrag.opt",
+  "context": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/medikationseintrag/KDS_medikationseintrag.context.yaml",
+  "input": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/resources/examples/medikationseintrag/fhir/KDS_Medikationseintrag_v1-Fhir-Bundle-input.json"
+ }
 }

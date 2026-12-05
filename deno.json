@@ -34,11 +34,13 @@
   "nodeModulesDir": "auto",
   "tasks": {
     "fmt": "deno fmt",
-    "ci": "deno fmt --check && deno lint && deno task check && deno task test && deno task golden:check && deno task size",
-    "check": "deno check packages/*/mod.ts packages/bench/*.ts tools/*.ts",
+    "ci": "deno fmt --check && deno lint && deno task check && deno task test && deno task golden:check && deno task bench -- --golden-only && deno task size",
+    "check": "deno check packages/*/mod.ts packages/bench/**/*.ts tools/*.ts",
     "test": "deno test -A --no-check packages",
     "size": "deno run -A tools/size.ts",
-    "golden:check": "deno run -A packages/bench/check_fixtures.ts"
+    "golden:check": "deno run -A packages/bench/check_fixtures.ts",
+    "bench": "deno run -A packages/bench/run.ts",
+    "bench:stage": "deno run -A packages/bench/stage_mappings.ts"
   },
   "fmt": {
     "exclude": ["fixtures/", "docs/", "bench/rt-out", "node_modules", "packages/schema/vendor"],

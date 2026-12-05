@@ -2,12 +2,18 @@
  "id": "lib__projects_org_highmed_KDS_studienteilnahme_studienteilnahme_context_yaml__fhir__studienteilnahme_bundle",
  "direction": "toopenehr",
  "inputKind": "fhir",
- "context": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/studienteilnahme/studienteilnahme.context.yaml",
- "modelsDir": "stage/lib",
- "opt": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/resources/openehr/templates/Studienteilnahme.opt",
- "input": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/resources/examples/studienteilnahme/fhir/studienteilnahme_bundle.json",
+ "context": "fixtures/stage/lib/projects/org.highmed/KDS/studienteilnahme/studienteilnahme.context.yaml",
+ "modelsDir": "fixtures/stage/lib",
+ "opt": "fixtures/stage/lib/projects/org.highmed/KDS/resources/openehr/templates/Studienteilnahme.opt",
+ "input": "fixtures/golden/lib/rojects_org_highmed_KDS_studienteilnahme_studienteilnahme_context_yaml/toopenehr/002/input.json",
  "grammar": "FHIRConnect/v1.0.0",
  "mapMicros": 123655,
  "setupMs": 75,
- "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)"
+ "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)",
+ "upstream": {
+  "modelsDir": "stage/lib",
+  "opt": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/resources/openehr/templates/Studienteilnahme.opt",
+  "context": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/studienteilnahme/studienteilnahme.context.yaml",
+  "input": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/resources/examples/studienteilnahme/fhir/studienteilnahme_bundle.json"
+ }
 }

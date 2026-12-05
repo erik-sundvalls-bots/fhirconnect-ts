@@ -1,0 +1,62 @@
+/**
+ * Round-trip runner.
+ * openEHR→FHIR→openEHR for tofhir fixtures (input is a composition).
+ * FHIR→openEHR→FHIR for toopenehr fixtures (input is a FHIR resource).
+ * Adapter failures are scored as 0% F1, not a harness crash.
+ */
+import type { IgnoreProfile } from "./semdiff.ts";
+import { loadGoldenJobs } from "./corpus.ts";
+import { aggregate, scoreCase } from "./aggregate.ts";
+import type { AdapterResult, BenchJob, CaseScore, EngineAdapter, MatrixReport } from "./types.ts";
+
+async function safeRun(adapter: EngineAdapter, job: BenchJob): Promise<AdapterResult> {
+  try {
+    return await adapter.run(job);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      error: message,
+      diagnostics: [{ code: "adapter-threw", message }],
+      ms: 0,
+    };
+  }
+}
+
+export async function runRoundTrip(
+  root: string,
+  adapter: EngineAdapter,
+  profile: IgnoreProfile = "roundtrip",
+): Promise<MatrixReport> {
+  const { jobs, problems } = await loadGoldenJobs(root, { withExpected: true });
+  if (problems.length) {
+    throw new Error(
+      `golden corpus problems (${problems.length}): ${problems.slice(0, 5).join("; ")}`,
+    );
+  }
+  const cases: CaseScore[] = [];
+  const crashed = 0;
+  for (const job of jobs) {
+    const midDirection = job.direction === "tofhir" ? "toopenehr" : "tofhir";
+    const first = await safeRun(adapter, job);
+    if (first.output === undefined) {
+      cases.push(scoreCase(job, first, profile, job.input));
+      continue;
+    }
+    const secondJob: BenchJob = {
+      ...job,
+      id: `rt__${job.id}`,
+      direction: midDirection,
+      input: first.output,
+      inputPath: job.inputPath,
+    };
+    const second = await safeRun(adapter, secondJob);
+    const combined: AdapterResult = {
+      output: second.output,
+      error: second.error ?? first.error,
+      diagnostics: [...first.diagnostics, ...second.diagnostics],
+      ms: first.ms + second.ms,
+    };
+    cases.push(scoreCase(job, combined, profile, job.input));
+  }
+  return aggregate("roundtrip", adapter.name, profile, cases, crashed);
+}

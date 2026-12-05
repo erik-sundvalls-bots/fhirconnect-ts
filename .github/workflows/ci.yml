@@ -16,4 +16,5 @@ jobs:
       - run: deno task check
       - run: deno task test
       - run: deno task golden:check
+      - run: deno task bench -- --golden-only
       - run: deno task size

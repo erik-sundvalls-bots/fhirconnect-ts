@@ -2,12 +2,18 @@
  "id": "core__openfhir_core_src_test_resources_kds_core_projects_org_highmed_KDS_medikationsverabreichung_KDS_medikati__toOpenEHR_output__Composition-mii-exa-test-data-patient-7-medadmin-1",
  "direction": "tofhir",
  "inputKind": "canonical",
- "context": "openfhir/core/src/test/resources/kds/core/projects/org.highmed/KDS/medikationsverabreichung/KDS_medikationsverabreichung.context.yaml",
- "modelsDir": "repos/openfhir/core/src/test/resources/kds/core",
- "opt": "openfhir/core/src/test/resources/kds/medikationsverabreichung/KDS_Medikamentenverabreichungen.opt",
- "input": "openfhir/core/src/test/resources/kds/medikationsverabreichung/toOpenEHR/output/Composition-mii-exa-test-data-patient-7-medadmin-1.json",
+ "context": "fixtures/stage/core/kds/core/projects/org.highmed/KDS/medikationsverabreichung/KDS_medikationsverabreichung.context.yaml",
+ "modelsDir": "fixtures/stage/core/kds/core",
+ "opt": "fixtures/stage/core/kds/medikationsverabreichung/KDS_Medikamentenverabreichungen.opt",
+ "input": "fixtures/golden/core/ds_core_projects_org_highmed_KDS_medikationsverabreichung_KDS_medikati/tofhir/016/input.json",
  "grammar": "FHIRConnect/v1.0.0",
  "mapMicros": 71815,
  "setupMs": 51,
- "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)"
+ "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)",
+ "upstream": {
+  "modelsDir": "repos/openfhir/core/src/test/resources/kds/core",
+  "opt": "openfhir/core/src/test/resources/kds/medikationsverabreichung/KDS_Medikamentenverabreichungen.opt",
+  "context": "openfhir/core/src/test/resources/kds/core/projects/org.highmed/KDS/medikationsverabreichung/KDS_medikationsverabreichung.context.yaml",
+  "input": "openfhir/core/src/test/resources/kds/medikationsverabreichung/toOpenEHR/output/Composition-mii-exa-test-data-patient-7-medadmin-1.json"
+ }
 }
