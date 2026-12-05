@@ -4,8 +4,11 @@
  * WP5 FHIR builder.
  *
  * Implemented: leaf value rules (choice type picked through the codec registry), `manual` rules
- * gated on their openEHR path. Reported as `fc-engine-unsupported-rule` (never silently dropped):
- * `link`, `reference`, `fhirCondition`/`openehrCondition`, `hierarchy`.
+ * gated on their openEHR path, `openehrCondition` as a filter on the composition (inherited by
+ * `followedBy` children) and `fhirCondition` `one of` stamping (a `where()` creation path, or the
+ * attribute set on the condition root once the rule or a descendant wrote a value). Reported as
+ * `fc-engine-unsupported-rule` (never silently dropped): `link`, `reference`, `hierarchy`, and
+ * condition shapes that cannot be evaluated.
  */
 import type { Diagnostic } from "@fhirconnect/model";
 import type { CompiledProgram, CompiledRule } from "@fhirconnect/compile";
@@ -24,6 +27,14 @@ import {
   type EngineOptions,
   type ToFhirResult,
 } from "./types.ts";
+import {
+  type Cond,
+  ConditionError,
+  conditionsOf,
+  holds,
+  normalise,
+  stampWhere,
+} from "./conditions.ts";
 
 type Obj = Record<string, unknown>;
 type Rule = CompiledRule & {
@@ -118,19 +129,102 @@ export function runToFhir(
       mapping: r.name,
     });
 
+  const byId = new Map((program.rules as Rule[]).map((r) => [r.id, r]));
+  /** rule ids excluded by a failed openehrCondition (children inherit) */
+  const skipped = new Set<string>();
+  /** where() stamps per rule id, inherited by children: relative prefix -> prefix.where(...) */
+  const stamps = new Map<string, { prefix: string; where: string }[]>();
+  /** stamps whose root is not on the rule's own path: applied once the subtree wrote a value */
+  const pending: { id: string; root: string; attr: string; value: string }[] = [];
+  const wrote = new Set<string>();
+  const markWrote = (r: Rule) => {
+    for (let id: string | undefined = r.id; id && !wrote.has(id); id = byId.get(id)?.parent) {
+      wrote.add(id);
+    }
+  };
+  const restamp = (target: string, list: { prefix: string; where: string }[]) => {
+    for (const { prefix, where } of [...list].sort((a, b) => b.prefix.length - a.prefix.length)) {
+      if (target === prefix || target.startsWith(`${prefix}.`)) {
+        target = `${prefix}.${where}${target.slice(prefix.length)}`;
+      }
+    }
+    return target;
+  };
+  /** FHIR condition root -> path relative to the resource ("" = the resource itself) */
+  const fhirRoot = (r: Rule, root: string): string => {
+    const scope = r.parent ? rel(byId.get(r.parent)?.fhirPath ?? resourceType) : "";
+    const m = /^\$(resource|fhirRoot)(?:\.(.*))?$/.exec(root);
+    const base = m ? (m[1] === "resource" ? "" : scope) : scope;
+    const tail = m ? m[2] ?? "" : root;
+    return [base, tail].filter(Boolean).join(".");
+  };
+  /** Values of an openEHR condition attribute below the (absolute) condition root. */
+  const openehrValues = (abs: string, attr: string): (string | undefined)[] => {
+    const segs = attr.split("/").filter(Boolean);
+    let k = 0;
+    while (k < segs.length && segs[k].includes("[")) k++;
+    const nodes = select([abs, ...segs.slice(0, k)].join("/"));
+    let rmPart = segs.slice(k).join("/");
+    return nodes.map((n) => {
+      if (n.rmType === "ELEMENT") rmPart = rmPart.replace(/^value(\/|$)/, "");
+      const v = canonicalValue(n);
+      return rmPart ? jsonAt(v, rmPart) : (v?.value as string | undefined);
+    });
+  };
+  /** false when an openehrCondition excludes the rule; throws ConditionError on unknown shapes */
+  const openehrOk = (r: Rule): boolean => {
+    const list = conditionsOf(r.openehrCondition).map(normalise);
+    const res = (r as { conditionResolutions?: { path: string }[] }).conditionResolutions ?? [];
+    if (list.length !== res.length) {
+      throw new ConditionError(`${list.length} openehrCondition(s), ${res.length} resolved roots`);
+    }
+    return list.every((c: Cond, i) =>
+      holds(c, c.attributes.flatMap((a) => openehrValues(res[i].path, a)))
+    );
+  };
+
   for (const r of program.rules as Rule[]) {
     if (r.direction === "fhir->openehr") continue;
-    const target = rel(r.fhirPath);
+    if (r.parent && skipped.has(r.parent)) {
+      skipped.add(r.id);
+      continue;
+    }
+    const inherited = r.parent ? stamps.get(r.parent) ?? [] : [];
+    if (inherited.length) stamps.set(r.id, inherited);
+    if (r.openehrCondition || (r.fhirCondition && !r.manual)) {
+      try {
+        if (r.openehrCondition && !openehrOk(r)) {
+          skipped.add(r.id);
+          continue;
+        }
+        const own: { prefix: string; where: string }[] = [];
+        for (
+          const c of r.fhirCondition && !r.manual
+            ? conditionsOf(r.fhirCondition).map(normalise)
+            : []
+        ) {
+          const where = stampWhere(c);
+          if (!where) continue; // empty / not empty / not of: nothing to stamp when creating
+          const root = fhirRoot(r, c.root);
+          const t = rel(r.fhirPath);
+          if (t === root || t.startsWith(`${root}.`)) own.push({ prefix: root, where });
+          else pending.push({ id: r.id, root, attr: c.attributes[0], value: c.criteria[0] });
+        }
+        if (own.length) stamps.set(r.id, [...inherited, ...own]);
+      } catch (e) {
+        if (!(e instanceof ConditionError)) throw e;
+        unsupported(r, e.message);
+        skipped.add(r.id);
+        continue;
+      }
+    }
+    const target = restamp(rel(r.fhirPath), stamps.get(r.id) ?? []);
     if (r.link) {
       unsupported(r, "link");
       continue;
     }
     if (r.referenceResourceType) {
       unsupported(r, "reference");
-      continue;
-    }
-    if ((r.fhirCondition && !r.manual) || r.openehrCondition) {
-      unsupported(r, "condition");
       continue;
     }
     if (r.hierarchy) {
@@ -162,6 +256,7 @@ export function runToFhir(
         try {
           const h = b.ensure(res, `${target}.${e.path}`, [0, n]);
           b.set(h, "", e.value as never);
+          markWrote(r);
         } catch (err) {
           if (!(err instanceof FhirError)) throw err;
           diagnostics.push({
@@ -199,6 +294,20 @@ export function runToFhir(
     ) continue;
     for (const { r, target, all } of g.values()) {
       for (let occ = 0; occ < all.length; occ++) mapValue(r, target, all[occ], occ);
+    }
+  }
+  for (const p of pending) {
+    if (!wrote.has(p.id)) continue;
+    try {
+      b.set(b.ensure(res, [p.root, p.attr].filter(Boolean).join(".")), "", p.value as never);
+    } catch (err) {
+      if (!(err instanceof FhirError)) throw err;
+      diagnostics.push({
+        severity: "warning",
+        code: "fc-engine-fhir-element",
+        message: `fhirCondition stamp: ${err.message}`,
+        mapping: byId.get(p.id)?.name,
+      });
     }
   }
   return { bundle: b.bundle("collection"), diagnostics };
@@ -252,6 +361,7 @@ export function runToFhir(
           for (const c of (v.coding as Obj[] | undefined) ?? []) c.display ??= dv.value;
         }
         b.set(handle!, "", v as never);
+        markWrote(r);
       }
       done = true;
       break;

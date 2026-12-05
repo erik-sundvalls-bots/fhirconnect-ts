@@ -1,0 +1,35 @@
+import { assertEquals, assertThrows } from "@std/assert";
+import { ConditionError, holds, normalise, stampWhere } from "./conditions.ts";
+
+Deno.test("conditions: operators over observed values", () => {
+  const one = normalise({
+    targetRoot: "$resource",
+    targetAttribute: "status",
+    operator: "one of",
+    criteria: "final",
+  });
+  assertEquals(holds(one, ["final"]), true);
+  assertEquals(holds(one, ["draft", undefined]), false);
+  const not = normalise({ targetAttribute: "x", operator: "not of", criteria: "[a, 'b']" });
+  assertEquals(not.criteria, ["a", "b"]);
+  assertEquals(holds(not, ["c"]), true);
+  assertEquals(holds(not, ["b"]), false);
+  assertEquals(holds(normalise({ operator: "empty" }), [undefined, ""]), true);
+  assertEquals(holds(normalise({ operator: "not empty" }), ["v"]), true);
+});
+
+Deno.test("conditions: stamping and loud failures", () => {
+  const c = normalise({
+    targetRoot: "extension",
+    targetAttribute: "url",
+    operator: "one of",
+    criteria: "http://x/y",
+  });
+  assertEquals(stampWhere(c), "where(url = 'http://x/y')");
+  assertEquals(
+    stampWhere(normalise({ targetAttribute: "a", operator: "not of", criteria: "b" })),
+    undefined,
+  );
+  assertThrows(() => normalise({ operator: "matches", criteria: "x" }), ConditionError);
+  assertThrows(() => normalise({ operator: "one of" }), ConditionError);
+});
