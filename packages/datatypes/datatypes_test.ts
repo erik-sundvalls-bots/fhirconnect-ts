@@ -5,14 +5,14 @@ import {
   PROPORTION_KIND_EXTENSION,
   TERM_MAPPING_MATCH_EXTENSION,
 } from "./mod.ts";
-import type { CodecCtx, Result } from "./types.ts";
+import type { Codec, CodecCtx, Result } from "./types.ts";
 
 const ctx = (over: Partial<CodecCtx> = {}): CodecCtx => ({
   dateTimeNormalisation: "lexical",
   proportionExtensions: false,
   ...over,
 });
-function codec(o: string, f: string) {
+function codec(o: string, f: string): Codec<any, any> {
   const c = reg.get(o, f);
   assert(c, `no codec for ${o} <-> ${f}`);
   return c;
