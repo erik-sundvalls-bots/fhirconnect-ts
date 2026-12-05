@@ -19,13 +19,13 @@ export interface CompileOptions {
   /** D07 */
   caretSemantics?: "compile-time" | "runtime";
   /**
-   * D32: a rule whose openEHR path addresses a node the template does not contain.
+   * D35: a rule whose openEHR path addresses a node the template does not contain.
    * `keep` (spec default): emit the rule with `openehrResolution.kind: "none"` and a warning.
    * `skip` (openFHIR): omit the rule and its children, warning `fc-compile-openehr-path-skipped`.
    */
   missingTemplateNode?: "keep" | "skip";
   /**
-   * D33: how `/` is walked against the template index.
+   * D36: how `/` is walked against the template index.
    * `child` (spec / openEHR path default): `/` is a child, `//` a descendant.
    * `descendant` (openFHIR): every segment is a shallowest-descendant match; `//` is a no-op.
    */

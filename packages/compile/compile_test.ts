@@ -351,7 +351,7 @@ Deno.test("extensions of the context resolve nearest-folder like models do (D03)
   assert(!r.program!.rules.some((x) => x.name === "wrong"));
 });
 
-Deno.test("D33: // is a descendant; pathAxis descendant also walks / that way", () => {
+Deno.test("D36: // is a descendant; pathAxis descendant also walks / that way", () => {
   const deep = `${ROOT}/data[at0001]/events[at0002]/data[at0003]/items[at0002]`;
   const index = fakeIndex({
     "/": "openEHR-EHR-COMPOSITION.c.v1",
@@ -389,7 +389,7 @@ Deno.test("D33: // is a descendant; pathAxis descendant also walks / that way", 
   );
 });
 
-Deno.test("name shorthand and name-mismatch, D32 skip omits the rule and its children", () => {
+Deno.test("name shorthand and name-mismatch, D35 skip omits the rule and its children", () => {
   const namedRoot = `/content[${A} and name/value='Systolic']`;
   const index = fakeIndex({
     "/": "openEHR-EHR-COMPOSITION.c.v1",
@@ -419,7 +419,7 @@ Deno.test("name shorthand and name-mismatch, D32 skip omits the rule and its chi
   assertEquals(skip.program!.rules.map((r) => r.name).includes("child"), false);
   assert(
     skip.diagnostics.some((d) =>
-      d.code === "fc-compile-openehr-path-skipped" && d.divergence === "D32"
+      d.code === "fc-compile-openehr-path-skipped" && d.divergence === "D35"
     ),
   );
 });
