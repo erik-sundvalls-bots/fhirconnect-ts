@@ -33,3 +33,10 @@ Deno.test("conditions: stamping and loud failures", () => {
   assertThrows(() => normalise({ operator: "matches", criteria: "x" }), ConditionError);
   assertThrows(() => normalise({ operator: "one of" }), ConditionError);
 });
+
+Deno.test("conditions: `type` compares the RM type of the node value", () => {
+  const c = normalise({ targetAttribute: "items[at0132]", operator: "type", criteria: "DV_TEXT" });
+  assertEquals(holds(c, ["DV_TEXT"]), true);
+  assertEquals(holds(c, ["DV_CODED_TEXT"]), false);
+  assertEquals(holds(c, [undefined]), false);
+});
