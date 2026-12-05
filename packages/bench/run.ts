@@ -37,6 +37,7 @@ function makeAdapter(name: string, root: string, args: string[]): EngineAdapter 
     case "fhirconnect":
       return createFhirconnectAdapter({
         profile: arg(args, "--engine-profile", "spec") as "spec" | "openfhir-compat",
+        root,
       });
     case "openfhir":
     case "openfhir-inproc":
