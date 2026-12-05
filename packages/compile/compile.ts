@@ -732,9 +732,9 @@ class Compiler {
     let v = this.#ctxExt.get(ctx);
     if (!v) {
       const names = ctx.ast.kind === "context" ? ctx.ast.context.extensions ?? [] : [];
-      v = names.flatMap((n) =>
-        (this.#byName.get(String(n)) ?? []).filter((f) => f.kind === "extension").slice(0, 1)
-      );
+      // same lookup as `compileContext` (D03): the nearest-folder file wins, not the first declared
+      v = names.map((n) => this.lookup(String(n), ["extension"], ctx, "/context/extensions"))
+        .filter((f): f is MappingFile => !!f);
       if ((this.opts.extensionOrder ?? "declaration") === "name") {
         v = [...v].sort((a, b) => a.name.localeCompare(b.name));
       }

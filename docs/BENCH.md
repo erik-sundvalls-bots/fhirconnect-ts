@@ -11,8 +11,8 @@ deno task bench:matrix       # pairwise impl×impl F1 + vs-oracle D-ids, cold/wa
 ```
 
 Reports land in `bench-out/bench-report.md` and `bench-out/bench-report.json`
-(gitignored). Flags: `--adapter fhirconnect-ts|openfhir|dotnet`, `--profile
-spec|openfhir-compat|roundtrip`, `--golden-only`, `--roundtrip-only`, `--root`,
+(gitignored). Flags: `--adapter fhirconnect-ts|openfhir|dotnet|slice`, `--profile
+spec|openfhir-compat|roundtrip`, `--golden-only`, `--roundtrip-only`, `--direction`, `--context`, `--root`,
 `--out`.
 
 ## What it measures
@@ -49,7 +49,7 @@ UUIDs in string values, including oracle `#<uuid>` ids (D13), are normalised to
 | profile | besides `id`, `fullUrl`, `uid`, `_type`, `meta`, `text` |
 | --- | --- |
 | `spec` | (nothing else — `territory=DE` remains a visible D10 diff) |
-| `openfhir-compat` | also `territory` (D10, openFHIR hard-codes `DE`) |
+| `openfhir-compat` | also `territory` (D10, openFHIR hard-codes `DE`), `start_time` (wall clock), `preferred_term` (WP8-1, see below) |
 | `roundtrip` | compat + `archetype_details`, `feeder_audit`, `time`, `origin`, `start_time`, `end_time`, `language`, `encoding` |
 
 Golden replay defaults to `openfhir-compat` so a compat-profile engine can be
@@ -148,17 +148,19 @@ the FHIR resource with fhirpath.js (`packages/fhir`), converts leaves with the `
 codecs and builds the composition with the WP4 `CompositionBuilder`; `finish()` runs the strict
 canonical deserializer, and a failure is an `fc-openehr-invalid` error diagnostic.
 
-Until WP2 lands, `rules.ts` reads the WP1-parsed mapping files directly (marked `TODO(WP2)`): only
-plain `$resource.<path>` <-> `$archetype|$composition/<path>` rules whose target is a template
-ELEMENT are executed. Every other rule is reported as an `fc-slice-unsupported-rule` info
-diagnostic. Same-named extensions are resolved nearest-folder (D03).
+Rules come from the WP2 `compile()` output (`CompiledProgram.rules`). `selectSliceRules` keeps the
+`fhir->openehr` rules that are plain (no `manual`, `mappingCode`, `link`, conditions, fixed `value`,
+`followedBy` nesting, references or slots; rules directly below a bare slot on the resource root are
+plain) and whose target is a single template ELEMENT. Every other rule is reported as an
+`fc-slice-unsupported-rule` info diagnostic, never dropped silently. Options are the engine's
+(`defaultsFor(profile)`, `compositionDefaults`, `legacyDefaults`, `codedText`).
 
 `deno task bench -- --adapter slice --direction toopenehr` (golden replay, `openfhir-compat`):
 
 | context | cases | mean recall | mean precision | mean F1 |
 | --- | ---: | ---: | ---: | ---: |
 | KDS Vitalstatus (the slice target) | 16 | 99.1 % | 96.6 % | 97.8 % |
-| all 369 `toopenehr` pairs | 369 | 17.7 % | 95.4 % | 24.5 % |
+| all 369 `toopenehr` pairs | 369 | 21.7 % | 95.1 % | 30.6 % |
 
 The other contexts only get the plain rules (no slots, `followedBy`, `manual`, references, links,
 conditions), so their recall is low by construction; that column is the work list for WP8.
@@ -166,6 +168,14 @@ The P3 gate (>= 99 % F1 on all goldens) is not met; the slice target is 97.8 %.
 
 Remaining differences on Vitalstatus, none a slice bug:
 
+- **WP2 bug found and fixed here**: `extensionsOf` (extensions applied inside a slotted model) took the
+  first same-named extension in declaration order instead of the nearest folder (D03) used by
+  `lookup`, so `KDS_composition` of another module silently replaced Vitalstatus' (no `status`
+  rule). Fixed in `packages/compile/compile.ts`, regression test added, `compile-coverage.json`
+  re-pinned (+46 rules, +34 nodes, +6 attributes).
+- **Profile finding (D08)**: `OPENFHIR_COMPAT.dateTimeNormalisation` is `normalised` (UTC), but the
+  oracle keeps the input offset (`2024-02-21T16:46:17+01:00`), i.e. `lexical`. The slice adapter
+  overrides it to `lexical`; the profile table in `packages/engine/types.ts` needs correcting (WP0/WP10).
 - **WP4 builder, nested `template_id`**: the builder writes `archetype_details.template_id` on
   every archetype root; the RM (and the oracle) only set it on the COMPOSITION. One extra leaf per
   case. WP4's own test asserts the current behaviour, so it is left for a WP4 follow-up.

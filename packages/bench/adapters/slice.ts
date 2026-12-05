@@ -1,13 +1,15 @@
 /**
  * In-process adapter for the WP8 toOpenEhr vertical slice (`packages/engine/toopenehr`).
- * Handles only the `toopenehr` direction and only contexts whose rules the slice supports;
- * everything else is a recorded `fc-not-implemented` failure, never a crash.
- * TODO(WP2/WP7): replaced by the `fhirconnect-ts` adapter once `compile()` and `toOpenEhr` land.
+ * Handles only the `toopenehr` direction; rules the slice cannot execute yet are reported as
+ * diagnostics, and a context with nothing executable is a recorded `fc-not-implemented` failure.
+ * TODO(WP7/WP8): replaced by the `fhirconnect-ts` adapter once the full `toOpenEhr` lands.
  */
 import { join } from "@std/path";
 import { indexOptXml, type OpenEhrTemplateIndex } from "@fhirconnect/openehr";
-import type { MappingFile } from "@fhirconnect/model";
-import { loadSliceRules, parseFiles, toOpenEhrSlice } from "../../engine/toopenehr/mod.ts";
+import { type MappingFile, parseMappingFile } from "@fhirconnect/model";
+import { compile, type CompiledProgram } from "@fhirconnect/compile";
+import { defaultsFor } from "../../engine/mod.ts";
+import { selectSliceRules, toOpenEhrSlice } from "../../engine/toopenehr/mod.ts";
 import type { AdapterResult, BenchJob, EngineAdapter } from "../types.ts";
 
 async function* walkYaml(dir: string): AsyncGenerator<string> {
@@ -27,7 +29,8 @@ export interface SliceAdapterOptions {
 export function createSliceAdapter(options: SliceAdapterOptions): EngineAdapter {
   const profile = options.profile ?? "openfhir-compat";
   const templates = new Map<string, OpenEhrTemplateIndex>();
-  const fileSets = new Map<string, Map<string, MappingFile[]>>();
+  const fileSets = new Map<string, MappingFile[]>();
+  const programs = new Map<string, CompiledProgram>();
   return {
     name: `fhirconnect-ts-slice:${profile}`,
     async run(job: BenchJob): Promise<AdapterResult> {
@@ -49,32 +52,64 @@ export function createSliceAdapter(options: SliceAdapterOptions): EngineAdapter 
         }
         let files = fileSets.get(job.modelsDir);
         if (!files) {
-          const texts: Array<{ path: string; text: string }> = [];
+          files = [];
           for await (const p of walkYaml(join(options.root, job.modelsDir))) {
-            texts.push({ path: p, text: await Deno.readTextFile(p) });
-          }
-          files = new Map();
-          for (const f of parseFiles(texts).files) {
-            files.set(f.name, [...(files.get(f.name) ?? []), f]);
+            const r = parseMappingFile(p, await Deno.readTextFile(p), { schema: "source-patched" });
+            if (r.file) files.push(r.file);
           }
           fileSets.set(job.modelsDir, files);
         }
         const contextPath = join(options.root, job.context);
-        const ctxFile =
-          parseFiles([{ path: contextPath, text: await Deno.readTextFile(contextPath) }])
-            .files[0];
-        if (!ctxFile) return fail("fc-slice-context", `cannot parse ${job.context}`);
-        const { rules } = loadSliceRules({ contextFile: ctxFile, files }, tpl);
-        if (rules.length === 0) {
+        const ctxKey = `${job.modelsDir}|${job.opt}|${job.context}`;
+        let program = programs.get(ctxKey);
+        if (!program) {
+          let ctxFile = files.find((f) => f.source.path === contextPath);
+          const set = [...files];
+          if (!ctxFile) {
+            ctxFile = parseMappingFile(contextPath, await Deno.readTextFile(contextPath), {
+              schema: "source-patched",
+            }).file;
+            if (ctxFile) set.push(ctxFile);
+          }
+          if (!ctxFile) return fail("fc-slice-context", `cannot parse ${job.context}`);
+          const d = defaultsFor(profile);
+          const c = compile({ files: set }, ctxFile.name, tpl, {
+            // the oracle corpus repeats names across folders (D03): strict would refuse it
+            resolution: "first-wins",
+            extensionOrder: d.extensionOrder,
+            caretSemantics: d.caretSemantics,
+          });
+          if (!c.program) {
+            const e = c.diagnostics.find((x) => x.severity === "error");
+            return fail(e?.code ?? "fc-compile", e?.message ?? "compile failed");
+          }
+          program = c.program;
+          programs.set(ctxKey, program);
+        }
+        const resourceType = String(
+          (job.input as {
+              resourceType?: string;
+              entry?: Array<{ resource?: { resourceType?: string } }>;
+            })
+              .resourceType === "Bundle"
+            ? (job.input as { entry: Array<{ resource?: { resourceType?: string } }> }).entry
+              .find((e) => e.resource)?.resource?.resourceType
+            : (job.input as { resourceType?: string }).resourceType,
+        );
+        if (selectSliceRules(program, resourceType).rules.length === 0) {
           return fail("fc-not-implemented", "no supported rules for this context");
         }
         const compat = profile === "openfhir-compat";
-        const r = toOpenEhrSlice(job.input, rules, tpl, {
-          composerSelf: compat,
+        const r = toOpenEhrSlice(job.input, program, tpl, {
+          profile,
+          // Finding: the `openfhir-compat` profile says "normalised" (UTC), but the oracle keeps the
+          // input offset (`2024-02-21T16:46:17+01:00`), i.e. lexical. Overridden here until WP0's
+          // profile table is corrected.
+          dateTimeNormalisation: "lexical",
           terminologies: compat
             ? { status: "ValueSet/$expand?url=http://hl7.org/fhir/ValueSet/observation-status" }
             : undefined,
-          defaults: {
+          compositionDefaults: {
             composer: { name: "fhirconnect-ts" },
             language: compat ? "de" : "en",
             territory: compat ? "DE" : "SE",

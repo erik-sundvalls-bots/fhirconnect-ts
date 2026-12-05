@@ -7,25 +7,26 @@
  * failure there is an error diagnostic, not an exception.
  */
 import type { Diagnostic } from "@fhirconnect/model";
+import type { CompiledProgram, CompiledRule } from "@fhirconnect/compile";
 import { createSource } from "@fhirconnect/fhir";
 import { defaultRegistry } from "@fhirconnect/datatypes";
 import {
   type CanonicalJson,
   CompositionBuilder,
-  type CompositionDefaults,
   type OpenEhrTemplateIndex,
 } from "@fhirconnect/openehr";
-import type { SliceRule } from "./rules.ts";
+import { defaultsFor, type EngineOptions } from "../types.ts";
 
-export interface ToOpenEhrSliceOptions {
-  defaults?: CompositionDefaults;
-  /** D10 compat: openFHIR writes `composer: PARTY_SELF` when the mapping sets none. */
-  composerSelf?: boolean;
-  dateTimeNormalisation?: "lexical" | "normalised";
+/**
+ * Engine options (`profile`, `dateTimeNormalisation`, `legacyDefaults`, `compositionDefaults`,
+ * `codedText`, `proportionExtensions`) plus one slice-only hint.
+ */
+export interface ToOpenEhrSliceOptions extends EngineOptions {
   /**
    * Terminology id per FHIR path for FHIR `code` -> DV_CODED_TEXT when neither the template nor the
    * mapping binds one (spec: the mapping must name it). openFHIR derives it from the element's
-   * value set binding (`ValueSet/$expand?url=...`); only the `openfhir-compat` profile sets it.
+   * value set binding (`ValueSet/$expand?url=...`); only compat callers set it.
+   * TODO(WP8): derive from the FHIR StructureDefinition binding instead.
    */
   terminologies?: Record<string, string>;
 }
@@ -65,6 +66,92 @@ function fhirTypeOf(resource: Record<string, unknown>, fhirPath: string, v: unkn
   return typeof v === "string" ? "string" : typeof v === "object" ? "Coding" : typeof v;
 }
 
+/** A compiled rule the slice can execute: `FHIR path` of the resource root and an ELEMENT target. */
+interface SliceRule {
+  id: string;
+  origin: { file: string; yamlPath: string };
+  /** FHIRPath relative to the resource root (`value`, `note.text`, `status`). */
+  fhirPath: string;
+  /** Absolute archetype path of the target ELEMENT. */
+  openehrPath: string;
+}
+
+const UNSUPPORTED = [
+  "manual",
+  "mappingCode",
+  "link",
+  "slotArchetype",
+  "slotContext",
+  "referenceResourceType",
+  "hierarchy",
+  "fhirCondition",
+  "openehrCondition",
+  "participationsFunction",
+  "value",
+] as const;
+
+/**
+ * Select the compiled rules the slice executes and report every other `fhir->openehr` rule as an
+ * `fc-slice-unsupported-rule` info diagnostic (never dropped silently).
+ * TODO(WP8): followedBy children, manual, conditions, slots, references, links.
+ */
+export function selectSliceRules(
+  program: CompiledProgram,
+  resourceType: string,
+): { rules: SliceRule[]; diagnostics: Diagnostic[] } {
+  const rules: SliceRule[] = [];
+  const diagnostics: Diagnostic[] = [];
+  const byId = new Map<string, CompiledRule>(program.rules.map((r) => [r.id, r]));
+  for (const r of program.rules) {
+    if (r.direction === "openehr->fhir") continue;
+    const skip = (why: string) =>
+      diagnostics.push({
+        severity: "info",
+        code: "fc-slice-unsupported-rule",
+        message: `rule '${String(r.name)}' skipped: ${why}`,
+        file: r.origin.file,
+        yamlPath: r.origin.yamlPath,
+        mapping: String(r.name),
+      });
+    // A rule below a slot is plain when the slotting rule is a bare slot on the resource root
+    // (its FHIR path is the resource itself); `followedBy` children are not supported yet.
+    const parent = r.parent === undefined ? undefined : byId.get(String(r.parent));
+    if (r.parent !== undefined) {
+      const bareSlot = parent?.slotArchetype !== undefined && parent.fhirPath === resourceType &&
+        !UNSUPPORTED.some((k) => k !== "slotArchetype" && parent[k] !== undefined);
+      if (!bareSlot) {
+        skip("nested below a rule that is not a bare slot on the resource root");
+        continue;
+      }
+    }
+    const feature = UNSUPPORTED.find((k) => r[k] !== undefined);
+    if (feature) {
+      skip(`uses ${feature}`);
+      continue;
+    }
+    const res = r.openehrResolution as
+      | { kind: string; nodes: { path: string; rmType: string }[] }
+      | undefined;
+    const hit = res?.kind === "node" && res.nodes.length === 1 ? res.nodes[0] : undefined;
+    if (!hit || hit.rmType !== "ELEMENT") {
+      skip(`target is ${hit?.rmType ?? "not a single template node"}, not ELEMENT`);
+      continue;
+    }
+    const prefix = `${resourceType}.`;
+    if (!r.fhirPath.startsWith(prefix)) {
+      skip(`FHIR path ${r.fhirPath} is not under ${resourceType}`);
+      continue;
+    }
+    rules.push({
+      id: r.id,
+      origin: r.origin,
+      fhirPath: r.fhirPath.slice(prefix.length),
+      openehrPath: hit.path,
+    });
+  }
+  return { rules, diagnostics };
+}
+
 const diag = (
   code: string,
   message: string,
@@ -79,24 +166,31 @@ const diag = (
 
 export function toOpenEhrSlice(
   input: unknown,
-  rules: SliceRule[],
+  program: CompiledProgram,
   template: OpenEhrTemplateIndex,
   options: ToOpenEhrSliceOptions = {},
 ): ToOpenEhrSliceResult {
-  const diagnostics: Diagnostic[] = [];
-  const src = createSource("R4");
+  const profile = defaultsFor(options.profile);
+  const opt = { ...profile, ...stripUndefined(options) };
+  const src = createSource(opt.fhirVersion);
   const resource = pickResource(input);
   if (!resource) {
     return { diagnostics: [diag("fc-no-resource", "input has no FHIR resource to convert")] };
   }
-  const builder = new CompositionBuilder(
-    template,
-    options.defaults ?? { composer: { name: "fhirconnect-ts" } },
-  );
-  if (options.composerSelf) builder.set(builder.ensure("/"), "composer", { _type: "PARTY_SELF" });
+  const { rules, diagnostics } = selectSliceRules(program, String(resource.resourceType));
+  // D10: `legacyDefaults: "openfhir"` writes language de / territory DE / composer PARTY_SELF.
+  const legacy = opt.legacyDefaults === "openfhir";
+  const builder = new CompositionBuilder(template, {
+    composer: { name: "fhirconnect-ts" },
+    ...(legacy ? { language: "de", territory: "DE" } : {}),
+    ...opt.compositionDefaults,
+  });
+  if (legacy) builder.set(builder.ensure("/"), "composer", { _type: "PARTY_SELF" });
   const ctx = {
-    dateTimeNormalisation: options.dateTimeNormalisation ?? "lexical",
-    proportionExtensions: false,
+    dateTimeNormalisation: opt.dateTimeNormalisation,
+    proportionExtensions: opt.proportionExtensions,
+    userSelected: opt.codedText.userSelected,
+    termMappingMatch: opt.codedText.termMappingMatch,
   };
   for (const rule of rules) {
     const found = src.select(resource, rule.fhirPath);
@@ -141,6 +235,9 @@ export function toOpenEhrSlice(
   }
   return { canonicalJson, composition, diagnostics };
 }
+
+const stripUndefined = <T extends object>(o: T): Partial<T> =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
 
 /** Slice: first resource of a Bundle (TODO(WP8): start-archetype selection and `fhirCondition`). */
 function pickResource(input: unknown): Record<string, unknown> | undefined {
