@@ -48,6 +48,17 @@ export interface MappingRule {
   mappingCode?: string;
   link?: unknown;
   unidirectional?: DirectionFilter | string;
+  /** WP1: rule-level extension verb (`add`/`append`/`overwrite`), used in extension files. */
+  extension?: "add" | "append" | "overwrite" | string;
+  /** WP1: target rule name for `extension: append`. */
+  appendTo?: string;
+  /** WP1: name of a context entered at this slot (mutually exclusive with `slotArchetype`). */
+  slotContext?: string;
+  participationsFunction?: string;
+  terminology?: unknown;
+  /** Source position of the rule (1-based), when parsed from text. */
+  line?: number;
+  column?: number;
   extra: Record<string, Json>;
 }
 
@@ -58,6 +69,7 @@ export interface ConditionSpec {
   operator?: string;
   criteria?: string;
   criterias?: string[];
+  identifying?: boolean;
 }
 
 export interface MappingMetadata {
@@ -71,12 +83,17 @@ export interface ModelAst {
   grammar: string;
   metadata: MappingMetadata;
   spec: {
+    /** WP1 additions: `spec.system` / `spec.version` (FHIR / R4). */
+    system?: string;
+    version?: string;
     openEhrConfig?: { archetype?: string; [k: string]: Json | undefined };
     fhirConfig?: { structureDefinition?: string; resource?: string; [k: string]: Json | undefined };
     unidirectional?: DirectionFilter | string;
     mappings: MappingRule[];
     extra: Record<string, Json>;
   };
+  /** WP1: the optional root `preprocessor` block (conditions / hierarchy), kept as written. */
+  preprocessor?: Record<string, Json>;
 }
 
 export interface ExtensionAst {
@@ -84,6 +101,8 @@ export interface ExtensionAst {
   grammar: string;
   metadata: MappingMetadata;
   spec: {
+    system?: string;
+    version?: string;
     extends: string;
     extension: "add" | "append" | "overwrite" | string;
     appendTo?: string;
@@ -96,11 +115,16 @@ export interface ContextAst {
   kind: "context";
   grammar: string;
   metadata: MappingMetadata;
+  spec?: { system?: string; version?: string };
   context: {
     archetypes?: string[];
     extensions?: string[];
     start?: string;
-    template?: { id?: string; [k: string]: unknown };
+    template?: { id?: string; sem_ver?: string; [k: string]: unknown };
+    scope?: "root" | "sub" | string;
+    profile?: { url?: string; version?: string };
+    contexts?: string[];
+    operational?: string[];
     [k: string]: unknown;
   };
   extra: Record<string, Json>;
@@ -110,7 +134,14 @@ export interface OperationalAst {
   kind: "operational";
   grammar: string;
   metadata: MappingMetadata;
-  spec: { mappings: MappingRule[]; extra: Record<string, Json> };
+  spec: {
+    system?: string;
+    version?: string;
+    fhirConfig?: { structureDefinition?: string; [k: string]: Json | undefined };
+    unidirectional?: DirectionFilter | string;
+    mappings: MappingRule[];
+    extra: Record<string, Json>;
+  };
 }
 
 export type MappingAst = ModelAst | ExtensionAst | ContextAst | OperationalAst;
@@ -122,6 +153,8 @@ export interface MappingFile {
   version?: string;
   source: { path: string; text: string };
   ast: MappingAst;
+  /** WP1: 1-based line/column of a YAML path (JSON pointer, `/mappings/3/with`); `key` targets the key instead of the value. */
+  locate?: (yamlPath: string, key?: boolean) => { line: number; column: number } | undefined;
 }
 
 /** Schema strictness (D01). `source-patched` = published schema plus the known omissions. */
@@ -135,6 +168,10 @@ export interface ParseOptions {
   acceptSingularConditionKeys?: boolean;
   /** D05 */
   acceptRootUnidirectional?: boolean;
+  /** D26 (WP1): reject pre-1.0 legacy keys such as `alwaysBundled` with `fc-model-legacy-syntax` (default true). */
+  rejectLegacySyntax?: boolean;
+  /** D31 (WP1): accept `"value"#comment` (no space before `#`) as the openFHIR YAML parser does; warns with `fc-yaml-comment-spacing` (default true). */
+  tolerantComments?: boolean;
 }
 
 export interface ParseResult {

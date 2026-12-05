@@ -1,5 +1,6 @@
 {
   "workspace": [
+    "./packages/schema",
     "./packages/model",
     "./packages/compile",
     "./packages/openehr",
@@ -18,9 +19,11 @@
     "fflate": "npm:fflate@^0.8.2",
     "canonicalize": "npm:canonicalize@5.1.0",
     "@std/assert": "jsr:@std/assert@^1",
+    "ajv": "npm:ajv@^8.17.1",
     "@std/fs": "jsr:@std/fs@^1",
     "@std/path": "jsr:@std/path@^1",
     "@std/encoding": "jsr:@std/encoding@^1",
+    "@fhirconnect/schema": "./packages/schema/mod.ts",
     "@fhirconnect/model": "./packages/model/mod.ts",
     "@fhirconnect/compile": "./packages/compile/mod.ts",
     "@fhirconnect/openehr": "./packages/openehr/mod.ts",
@@ -38,7 +41,7 @@
     "golden:check": "deno run -A packages/bench/check_fixtures.ts"
   },
   "fmt": {
-    "exclude": ["fixtures/", "docs/", "bench/rt-out", "node_modules"],
+    "exclude": ["fixtures/", "docs/", "bench/rt-out", "node_modules", "packages/schema/vendor"],
     "lineWidth": 100
   },
   "lint": {
