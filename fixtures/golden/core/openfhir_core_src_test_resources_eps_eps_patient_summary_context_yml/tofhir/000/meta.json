@@ -2,12 +2,18 @@
  "id": "core__openfhir_core_src_test_resources_eps_eps_patient_summary_context_yml_____eps_example_flat",
  "direction": "tofhir",
  "inputKind": "flat",
- "context": "openfhir/core/src/test/resources/eps/eps-patient-summary.context.yml",
- "modelsDir": "repos/openfhir/core/src/test/resources/eps",
- "opt": "openfhir/core/src/test/resources/eps/EPS Patient Summary.opt",
- "input": "openfhir/core/src/test/resources/eps/eps.example.flat.json",
+ "context": "fixtures/stage/core/eps/eps-patient-summary.context.yml",
+ "modelsDir": "fixtures/stage/core/eps",
+ "opt": "fixtures/stage/core/eps/EPS Patient Summary.opt",
+ "input": "fixtures/golden/core/openfhir_core_src_test_resources_eps_eps_patient_summary_context_yml/tofhir/000/input.json",
  "grammar": "FHIRConnect/v1.0.0",
  "mapMicros": 860490,
  "setupMs": 30,
- "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)"
+ "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)",
+ "upstream": {
+  "modelsDir": "repos/openfhir/core/src/test/resources/eps",
+  "opt": "openfhir/core/src/test/resources/eps/EPS Patient Summary.opt",
+  "context": "openfhir/core/src/test/resources/eps/eps-patient-summary.context.yml",
+  "input": "openfhir/core/src/test/resources/eps/eps.example.flat.json"
+ }
 }

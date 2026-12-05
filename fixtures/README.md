@@ -24,9 +24,12 @@ document each remaining difference.
 Some inputs are JSON with whole-line `//` comments (as in upstream); strip them before parsing
 (`stripLineComments` in `packages/bench/check_fixtures.ts`).
 
-`meta.json` paths (`modelsDir`, `opt`, `context`) refer to the original working area and the
-upstream repositories at the commits above; mappings and OPTs are not copied here. WP9 stages them
-from the upstream repositories.
+`meta.json` paths (`modelsDir`, `opt`, `context`) are repo-relative under
+`fixtures/stage/core/` (openFHIR test resources) and `fixtures/stage/lib/`
+(FHIRconnect-mapping-lib). The original working-area paths are kept in
+`meta.upstream`. `meta.input` points at this fixture's `input.json`. Refresh
+the staged tree with `deno task bench:stage` (see [docs/BENCH.md](../docs/BENCH.md)
+and [stage/SOURCES.md](stage/SOURCES.md)).
 
 ## Not included
 

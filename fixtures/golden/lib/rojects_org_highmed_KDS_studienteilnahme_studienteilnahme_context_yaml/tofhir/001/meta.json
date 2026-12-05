@@ -2,12 +2,18 @@
  "id": "lib__projects_org_highmed_KDS_studienteilnahme_studienteilnahme_context_yaml__openehr__Composition-mii-exa-test-data-patient-2-consent-1",
  "direction": "tofhir",
  "inputKind": "canonical",
- "context": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/studienteilnahme/studienteilnahme.context.yaml",
- "modelsDir": "stage/lib",
- "opt": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/resources/openehr/templates/Studienteilnahme.opt",
- "input": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/resources/examples/studienteilnahme/openehr/Composition-mii-exa-test-data-patient-2-consent-1.json",
+ "context": "fixtures/stage/lib/projects/org.highmed/KDS/studienteilnahme/studienteilnahme.context.yaml",
+ "modelsDir": "fixtures/stage/lib",
+ "opt": "fixtures/stage/lib/projects/org.highmed/KDS/resources/openehr/templates/Studienteilnahme.opt",
+ "input": "fixtures/golden/lib/rojects_org_highmed_KDS_studienteilnahme_studienteilnahme_context_yaml/tofhir/001/input.json",
  "grammar": "FHIRConnect/v1.0.0",
  "mapMicros": 57083,
  "setupMs": 69,
- "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)"
+ "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)",
+ "upstream": {
+  "modelsDir": "stage/lib",
+  "opt": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/resources/openehr/templates/Studienteilnahme.opt",
+  "context": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/studienteilnahme/studienteilnahme.context.yaml",
+  "input": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/resources/examples/studienteilnahme/openehr/Composition-mii-exa-test-data-patient-2-consent-1.json"
+ }
 }

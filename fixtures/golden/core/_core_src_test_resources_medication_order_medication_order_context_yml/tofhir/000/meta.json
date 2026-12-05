@@ -2,12 +2,18 @@
  "id": "core__openfhir_core_src_test_resources_medication_order_medication_order_context_yml_____medication_order_flat",
  "direction": "tofhir",
  "inputKind": "flat",
- "context": "openfhir/core/src/test/resources/medication_order/medication-order.context.yml",
- "modelsDir": "repos/openfhir/core/src/test/resources/medication_order",
- "opt": "openfhir/core/src/test/resources/medication_order/medication order.opt",
- "input": "openfhir/core/src/test/resources/medication_order/medication_order_flat.json",
+ "context": "fixtures/stage/core/medication_order/medication-order.context.yml",
+ "modelsDir": "fixtures/stage/core/medication_order",
+ "opt": "fixtures/stage/core/medication_order/medication order.opt",
+ "input": "fixtures/golden/core/_core_src_test_resources_medication_order_medication_order_context_yml/tofhir/000/input.json",
  "grammar": "FHIRConnect/v0.0.1",
  "mapMicros": 76648,
  "setupMs": 14,
- "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)"
+ "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)",
+ "upstream": {
+  "modelsDir": "repos/openfhir/core/src/test/resources/medication_order",
+  "opt": "openfhir/core/src/test/resources/medication_order/medication order.opt",
+  "context": "openfhir/core/src/test/resources/medication_order/medication-order.context.yml",
+  "input": "openfhir/core/src/test/resources/medication_order/medication_order_flat.json"
+ }
 }

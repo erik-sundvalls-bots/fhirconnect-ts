@@ -2,12 +2,18 @@
  "id": "core__openfhir_core_src_test_resources_manual_multipath_simple_blood_pressure_context_yml_____blood-pressure_flat",
  "direction": "tofhir",
  "inputKind": "flat",
- "context": "openfhir/core/src/test/resources/manual_multipath/simple-blood-pressure.context.yml",
- "modelsDir": "repos/openfhir/core/src/test/resources/manual_multipath",
- "opt": "openfhir/core/src/test/resources/manual_multipath/Blood Pressure.opt",
- "input": "openfhir/core/src/test/resources/manual_multipath/blood-pressure_flat.json",
+ "context": "fixtures/stage/core/manual_multipath/simple-blood-pressure.context.yml",
+ "modelsDir": "fixtures/stage/core/manual_multipath",
+ "opt": "fixtures/stage/core/manual_multipath/Blood Pressure.opt",
+ "input": "fixtures/golden/core/_src_test_resources_manual_multipath_simple_blood_pressure_context_yml/tofhir/000/input.json",
  "grammar": "FHIRConnect/v0.0.1",
  "mapMicros": 110315,
  "setupMs": 10,
- "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)"
+ "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)",
+ "upstream": {
+  "modelsDir": "repos/openfhir/core/src/test/resources/manual_multipath",
+  "opt": "openfhir/core/src/test/resources/manual_multipath/Blood Pressure.opt",
+  "context": "openfhir/core/src/test/resources/manual_multipath/simple-blood-pressure.context.yml",
+  "input": "openfhir/core/src/test/resources/manual_multipath/blood-pressure_flat.json"
+ }
 }

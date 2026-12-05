@@ -2,12 +2,18 @@
  "id": "core__openfhir_core_src_test_resources_kds_core_projects_org_highmed_KDS_medikationseintrag_KDS_medikationsein__toOpenEHR_input__MedicationStatement-mii-exa-test-data-patient-3-medstatement-4",
  "direction": "toopenehr",
  "inputKind": "fhir",
- "context": "openfhir/core/src/test/resources/kds/core/projects/org.highmed/KDS/medikationseintrag/KDS_medikationseintrag.context.yaml",
- "modelsDir": "repos/openfhir/core/src/test/resources/kds/core",
- "opt": "openfhir/core/src/test/resources/kds/medikationseintrag/KDS_Medikationseintrag.opt",
- "input": "openfhir/core/src/test/resources/kds/medikationseintrag/toOpenEHR/input/MedicationStatement-mii-exa-test-data-patient-3-medstatement-4.json",
+ "context": "fixtures/stage/core/kds/core/projects/org.highmed/KDS/medikationseintrag/KDS_medikationseintrag.context.yaml",
+ "modelsDir": "fixtures/stage/core/kds/core",
+ "opt": "fixtures/stage/core/kds/medikationseintrag/KDS_Medikationseintrag.opt",
+ "input": "fixtures/golden/core/ds_core_projects_org_highmed_KDS_medikationseintrag_KDS_medikationsein/toopenehr/045/input.json",
  "grammar": "FHIRConnect/v1.0.0",
  "mapMicros": 136215,
  "setupMs": 44,
- "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)"
+ "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)",
+ "upstream": {
+  "modelsDir": "repos/openfhir/core/src/test/resources/kds/core",
+  "opt": "openfhir/core/src/test/resources/kds/medikationseintrag/KDS_Medikationseintrag.opt",
+  "context": "openfhir/core/src/test/resources/kds/core/projects/org.highmed/KDS/medikationseintrag/KDS_medikationseintrag.context.yaml",
+  "input": "openfhir/core/src/test/resources/kds/medikationseintrag/toOpenEHR/input/MedicationStatement-mii-exa-test-data-patient-3-medstatement-4.json"
+ }
 }

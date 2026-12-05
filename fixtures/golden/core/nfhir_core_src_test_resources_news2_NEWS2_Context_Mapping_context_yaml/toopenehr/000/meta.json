@@ -2,12 +2,18 @@
  "id": "core__openfhir_core_src_test_resources_news2_NEWS2_Context_Mapping_context_yaml_____exampleBundle",
  "direction": "toopenehr",
  "inputKind": "fhir",
- "context": "openfhir/core/src/test/resources/news2/NEWS2_Context_Mapping.context.yaml",
- "modelsDir": "repos/openfhir/core/src/test/resources/news2",
- "opt": "openfhir/core/src/test/resources/news2/NEWS2 Encounter Parent.opt",
- "input": "openfhir/core/src/test/resources/news2/exampleBundle.json",
+ "context": "fixtures/stage/core/news2/NEWS2_Context_Mapping.context.yaml",
+ "modelsDir": "fixtures/stage/core/news2",
+ "opt": "fixtures/stage/core/news2/NEWS2 Encounter Parent.opt",
+ "input": "fixtures/golden/core/nfhir_core_src_test_resources_news2_NEWS2_Context_Mapping_context_yaml/toopenehr/000/input.json",
  "grammar": "FHIRConnect/v0.0.1",
  "mapMicros": 100209,
  "setupMs": 23,
- "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)"
+ "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)",
+ "upstream": {
+  "modelsDir": "repos/openfhir/core/src/test/resources/news2",
+  "opt": "openfhir/core/src/test/resources/news2/NEWS2 Encounter Parent.opt",
+  "context": "openfhir/core/src/test/resources/news2/NEWS2_Context_Mapping.context.yaml",
+  "input": "openfhir/core/src/test/resources/news2/exampleBundle.json"
+ }
 }
