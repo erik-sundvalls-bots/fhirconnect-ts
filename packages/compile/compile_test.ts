@@ -4,7 +4,7 @@ import type { MappingFile } from "@fhirconnect/model";
 import type { OpenEhrTemplateIndex, TemplateNode } from "@fhirconnect/openehr";
 import { compile } from "./mod.ts";
 import { combos, coverage, mappingFiles } from "./corpus.ts";
-import { indexOptXml } from "@fhirconnect/openehr";
+import { indexOptXml, pathMatches } from "@fhirconnect/openehr";
 
 // ---------- oracle corpus -------------------------------------------------------------------
 
@@ -19,13 +19,14 @@ Deno.test("every oracle (context, OPT) combination compiles or fails with the pi
   for (const c of cs) got.push(await coverage(c, compile as never));
   assertEquals(got.length, 36);
   assertEquals(got.filter((g) => g.compiled).length, 32);
-  assertEquals(got.reduce((n, g) => n + g.rules, 0), 5329);
+  assertEquals(got.reduce((n, g) => n + g.rules, 0), 5328);
   const sum = got.reduce((a, g) => ({
     node: a.node + g.paths.node,
     attribute: a.attribute + g.paths.attribute,
+    "name-mismatch": a["name-mismatch"] + g.paths["name-mismatch"],
     none: a.none + g.paths.none,
-  }), { node: 0, attribute: 0, none: 0 });
-  assertEquals(sum, { node: 2821, attribute: 341, none: 1617 });
+  }), { node: 0, attribute: 0, "name-mismatch": 0, none: 0 });
+  assertEquals(sum, { node: 2862, attribute: 341, "name-mismatch": 137, none: 1438 });
   // the four contexts that cannot compile reference mappings that are not in their corpus
   assertEquals(got.filter((g) => !g.compiled).map((g) => g.context), [
     "eps-patient-summary",
@@ -83,7 +84,11 @@ function fakeIndex(paths: Record<string, string | undefined>): OpenEhrTemplateIn
   for (const [path, nodeId] of Object.entries(paths)) {
     nodes.set(path, { path, rmType: "X", nodeId, occurrences: { min: 0, max: 1 } });
   }
-  return { templateId: "T", nodes, resolve: (p) => nodes.has(p) ? [nodes.get(p)!] : [] };
+  return {
+    templateId: "T",
+    nodes,
+    resolve: (p, axis = "child") => [...nodes.values()].filter((n) => pathMatches(p, n.path, axis)),
+  };
 }
 const A = "openEHR-EHR-OBSERVATION.a.v1";
 const ROOT = `/content[${A}]`;
@@ -344,4 +349,77 @@ Deno.test("extensions of the context resolve nearest-folder like models do (D03)
   const r = compile({ files }, "C", idx(), { resolution: "first-wins" });
   assert(r.program!.rules.some((x) => x.name === "right"), "y/e.yml extension is applied");
   assert(!r.program!.rules.some((x) => x.name === "wrong"));
+});
+
+Deno.test("D33: // is a descendant; pathAxis descendant also walks / that way", () => {
+  const deep = `${ROOT}/data[at0001]/events[at0002]/data[at0003]/items[at0002]`;
+  const index = fakeIndex({
+    "/": "openEHR-EHR-COMPOSITION.c.v1",
+    [ROOT]: A,
+    [`${ROOT}/data[at0001]`]: "at0001",
+    [`${ROOT}/data[at0001]/events[at0002]`]: "at0002",
+    [`${ROOT}/data[at0001]/events[at0002]/data[at0003]`]: "at0003",
+    [deep]: "at0002",
+  });
+  const files = load({
+    "m.yml": model(
+      "M",
+      `  - name: desc\n    with: { fhir: "$resource.x", openehr: "$archetype//items[at0002]" }\n  - name: skip\n    with: { fhir: "$resource.y", openehr: "$archetype/data[at0003]/items[at0002]" }\n  - name: shorthand\n    with: { fhir: "$resource.z", openehr: "$composition/content[${A}, 'IgnoredAtRuntime']" }\n`,
+    ),
+    "c.yml": ctx("C", `  archetypes: [M]\n  start: M\n`),
+  });
+  const child = compile({ files }, "C", index);
+  assertEquals(
+    (child.program!.rules.find((r) => r.name === "desc")!.openehrResolution as { kind: string })
+      .kind,
+    "node",
+  );
+  assertEquals(
+    (child.program!.rules.find((r) => r.name === "skip")!.openehrResolution as { kind: string })
+      .kind,
+    "none",
+  );
+  const desc = compile({ files }, "C", index, { pathAxis: "descendant" });
+  assertEquals(
+    (desc.program!.rules.find((r) => r.name === "skip")!.openehrResolution as {
+      kind: string;
+      nodes: { path: string }[];
+    }).nodes[0].path,
+    deep,
+  );
+});
+
+Deno.test("name shorthand and name-mismatch, D32 skip omits the rule and its children", () => {
+  const namedRoot = `/content[${A} and name/value='Systolic']`;
+  const index = fakeIndex({
+    "/": "openEHR-EHR-COMPOSITION.c.v1",
+    [namedRoot]: A,
+    [`${namedRoot}/data[at0001]`]: "at0001",
+  });
+  const files = load({
+    "m.yml": model(
+      "M",
+      `  - name: ok\n    with: { fhir: "$resource.a", openehr: "$composition/content[${A}, 'Systolic']/data[at0001]" }\n  - name: badname\n    with: { fhir: "$resource.b", openehr: "$composition/content[${A} and name/value='Diastolic']" }\n  - name: pruned\n    with: { fhir: "$resource.c", openehr: "$archetype/data[at0099]" }\n    followedBy:\n      mappings:\n        - name: child\n          with: { fhir: "$fhirRoot.x" }\n`,
+    ),
+    "c.yml": ctx("C", `  archetypes: [M]\n  start: M\n`),
+  });
+  const keep = compile({ files }, "C", index);
+  assertEquals(
+    (keep.program!.rules.find((r) => r.name === "ok")!.openehrResolution as { kind: string }).kind,
+    "node",
+  );
+  const mismatch = keep.program!.rules.find((r) => r.name === "badname")!.openehrResolution as {
+    kind: string;
+    wantedName: string;
+  };
+  assertEquals([mismatch.kind, mismatch.wantedName], ["name-mismatch", "Diastolic"]);
+  assert(keep.program!.rules.some((r) => r.name === "child"));
+  const skip = compile({ files }, "C", index, { missingTemplateNode: "skip" });
+  assertEquals(skip.program!.rules.map((r) => r.name).includes("pruned"), false);
+  assertEquals(skip.program!.rules.map((r) => r.name).includes("child"), false);
+  assert(
+    skip.diagnostics.some((d) =>
+      d.code === "fc-compile-openehr-path-skipped" && d.divergence === "D32"
+    ),
+  );
 });

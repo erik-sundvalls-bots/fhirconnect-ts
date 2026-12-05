@@ -76,17 +76,130 @@ export function parseSegment(s: string): Seg {
 
 /** Node id (or archetype id) part of a predicate: `at0001 and name/value='X'` -> `at0001`. */
 export function predicateId(pred: string): string {
-  const m = /^\s*([^\s,\]]+)/.exec(pred);
-  return m ? m[1] : pred;
+  return parsePredicate(pred).id ?? pred;
 }
 
-function segmentMatches(pattern: Seg, node: Seg): boolean {
+/**
+ * Predicate of a path segment: `at0001`, `at0001 and name/value='X'`, or the openFHIR shorthand
+ * `at0001, 'X'` / `CLUSTER.x.v1, "X"`.
+ */
+export function parsePredicate(pred: string): { id?: string; name?: string } {
+  const m = /^\s*([^\s,]+)\s*(?:(?:\band\s+name\/value\s*=\s*|,\s*)(?:'([^']*)'|"([^"]*)"))?\s*$/
+    .exec(pred);
+  if (!m) throw new Error(`Unsupported path predicate [${pred}]`);
+  return { id: m[1], name: m[2] ?? m[3] };
+}
+
+export function segmentMatches(pattern: Seg, node: Seg): boolean {
   if (pattern.attr !== node.attr) return false;
   if (pattern.pred === undefined) return true;
-  if (node.pred === undefined) return false;
-  if (pattern.pred === node.pred) return true;
-  // `[at0001]` also denotes the name-constrained variants `[at0001 and name/value='X']`
-  return !/\sand\s/.test(pattern.pred) && predicateId(node.pred) === pattern.pred.trim();
+  const p = parsePredicate(pattern.pred);
+  const n = node.pred === undefined ? {} : parsePredicate(node.pred);
+  if (p.id && n.id && p.id !== n.id) return false;
+  if (p.id && !n.id && node.pred !== undefined) return false;
+  // A name in the pattern is a runtime filter when the template does not constrain the name.
+  // When the template does constrain it, the names must match.
+  if (p.name && n.name && p.name !== n.name) return false;
+  if (p.id && !n.id && node.pred === undefined) return true; // unconstrained node, id-only path
+  if (p.id && (n.id === p.id || node.pred === undefined)) return true;
+  return pattern.pred === node.pred;
+}
+
+/** One step of a path. `descendant` is true for a `//` axis (`a//b` → b is a descendant of a). */
+export interface AxisSeg {
+  descendant: boolean;
+  seg: Seg;
+}
+
+/** Split a path into axis steps, preserving `//`. Leading `//` is an absolute descendant from the root. */
+export function splitAxes(path: string): AxisSeg[] {
+  const raw = splitSegmentsKeepEmpty(path);
+  const out: AxisSeg[] = [];
+  let descendant = path.startsWith("//");
+  for (const s of raw) {
+    if (s === "") {
+      descendant = true;
+      continue;
+    }
+    out.push({ descendant, seg: parseSegment(s) });
+    descendant = false;
+  }
+  return out;
+}
+
+function splitSegmentsKeepEmpty(path: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let quote = "";
+  let cur = "";
+  for (const ch of path) {
+    if (quote) {
+      if (ch === quote) quote = "";
+    } else if (ch === "'" || ch === '"') quote = ch;
+    else if (ch === "[") depth++;
+    else if (ch === "]") depth--;
+    else if (ch === "/" && depth === 0) {
+      out.push(cur);
+      cur = "";
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur) out.push(cur);
+  // "/a/b" → ["", "a", "b"]; we drop a single leading empty (the root slash) but keep "//" empties after that
+  if (out[0] === "" && path.startsWith("/") && !path.startsWith("//")) out.shift();
+  else if (out[0] === "" && path.startsWith("//")) out.shift(); // leading // is recorded via path.startsWith
+  return out;
+}
+
+/**
+ * Does `nodePath` denote the same node as `pattern`?
+ * `axis`: `child` (default, openEHR path semantics: `/` is a child, `//` a descendant);
+ * `descendant` (openFHIR: every segment is a shallowest-descendant match, D33).
+ */
+export function pathMatches(
+  pattern: string,
+  nodePath: string,
+  axis: "child" | "descendant" = "child",
+): boolean {
+  const pat = splitAxes(pattern);
+  const node = splitSegments(nodePath).map(parseSegment);
+  let i = 0;
+  const relative = !pattern.startsWith("/");
+  if (relative) {
+    // suffix match of the remaining pattern, first step may be a descendant
+  }
+  for (const step of pat) {
+    const desc = axis === "descendant" || step.descendant;
+    if (desc) {
+      let found = -1;
+      for (let j = relative ? 0 : i; j < node.length; j++) {
+        if (segmentMatches(step.seg, node[j])) {
+          found = j;
+          break;
+        }
+      }
+      if (found < 0) return false;
+      i = found + 1;
+    } else {
+      if (relative && i === 0) {
+        // first step of a relative path may start anywhere, then children follow
+        let found = -1;
+        for (let j = 0; j < node.length; j++) {
+          if (segmentMatches(step.seg, node[j])) {
+            found = j;
+            break;
+          }
+        }
+        if (found < 0) return false;
+        i = found + 1;
+      } else {
+        if (i >= node.length || !segmentMatches(step.seg, node[i])) return false;
+        i++;
+      }
+    }
+  }
+  return i === node.length;
 }
 
 class Index implements OpenEhrTemplateIndex {
@@ -99,25 +212,17 @@ class Index implements OpenEhrTemplateIndex {
     for (const p of nodes.keys()) this.#segs.set(p, splitSegments(p).map(parseSegment));
   }
 
-  resolve(path: ArchetypePath): TemplateNode[] {
-    const hit = this.nodes.get(path);
+  resolve(path: ArchetypePath, axis: "child" | "descendant" = "child"): TemplateNode[] {
+    const cacheKey = axis + ":" + path;
+    const hit = axis === "child" ? this.nodes.get(path) : undefined;
     if (hit) return [hit];
-    const cached = this.#cache.get(path);
+    const cached = this.#cache.get(cacheKey);
     if (cached) return cached;
-    const relative = !path.startsWith("/") || path.startsWith("//");
-    const pattern = splitSegments(path).map(parseSegment);
     const out: TemplateNode[] = [];
     for (const [p, node] of this.nodes) {
-      const segs = this.#segs.get(p)!;
-      if (relative) {
-        if (segs.length < pattern.length) continue;
-        const off = segs.length - pattern.length;
-        if (pattern.every((s, i) => segmentMatches(s, segs[off + i]))) out.push(node);
-      } else if (
-        segs.length === pattern.length && pattern.every((s, i) => segmentMatches(s, segs[i]))
-      ) out.push(node);
+      if (pathMatches(path, p, axis)) out.push(node);
     }
-    this.#cache.set(path, out);
+    this.#cache.set(cacheKey, out);
     return out;
   }
 }
