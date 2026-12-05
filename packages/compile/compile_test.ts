@@ -303,7 +303,7 @@ Deno.test("slotArchetype descends into the slot; direction filter value is carri
 });
 
 Deno.test("context cycles are errors (openFHIR slotcontext_cyclic)", async () => {
-  const all = await mappingFiles("core", "slotcontext_cyclic");
+  const all = await mappingFiles("fixtures/mappings/openfhir-core/slotcontext_cyclic");
   assertEquals(all.map((f) => f.name).sort(), [
     "COMPOSITION.health_summary.v1",
     "SECTION.adhoc.v1",

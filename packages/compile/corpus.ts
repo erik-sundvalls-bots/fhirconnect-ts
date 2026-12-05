@@ -41,8 +41,7 @@ export async function combos(): Promise<Combo[]> {
   );
 }
 
-const strip = (c: Combo, p: string) =>
-  c.corpus === "lib" ? p.replace(/^FHIRconnect-mapping-lib\//, "") : p.replace(/^openfhir\//, "");
+const repo = new URL("../../", import.meta.url);
 
 async function files(dir: URL, prefix = ""): Promise<{ rel: string; url: URL }[]> {
   const res: { rel: string; url: URL }[] = [];
@@ -54,20 +53,16 @@ async function files(dir: URL, prefix = ""): Promise<{ rel: string; url: URL }[]
 }
 
 const cache = new Map<string, MappingFile[]>();
-export async function mappingFiles(corpus: "lib" | "core", sub: string): Promise<MappingFile[]> {
-  const key = `${corpus}/${sub}`;
-  let v = cache.get(key);
+/** All mapping files under a repo-relative directory (`fixtures/mappings/...` or `fixtures/stage/...`). */
+export async function mappingFiles(dir: string): Promise<MappingFile[]> {
+  let v = cache.get(dir);
   if (!v) {
-    const base = corpus === "lib" ? "mappings/lib/" : "mappings/openfhir-core/";
     v = [];
-    for (const f of await files(new URL(`${base}${sub ? sub + "/" : ""}`, root), "")) {
-      const r = parseMappingFile(
-        `${base}${sub ? sub + "/" : ""}${f.rel}`,
-        await Deno.readTextFile(f.url),
-      );
+    for (const f of await files(new URL(`${dir}/`, repo))) {
+      const r = parseMappingFile(`${dir}/${f.rel}`, await Deno.readTextFile(f.url));
       if (r.file) v.push(r.file);
     }
-    cache.set(key, v);
+    cache.set(dir, v);
   }
   return v;
 }
@@ -79,30 +74,16 @@ export interface Loaded {
 }
 
 export async function load(c: Combo): Promise<Loaded> {
-  const sub = c.corpus === "lib"
-    ? ""
-    : c.modelsDir.replace(/^repos\/openfhir\/core\/src\/test\/resources\/?/, "");
-  const all = await mappingFiles(c.corpus, sub);
-  const ctxRel = strip(c, c.contextPath).replace(/^core\/src\/test\/resources\//, "");
-  const ctxFull = (c.corpus === "lib" ? "mappings/lib/" : "mappings/openfhir-core/") + ctxRel;
-  const ctx = all.find((f) => f.source.path === ctxFull);
-  if (!ctx) throw new Error(`context ${ctxFull} not found in set ${c.corpus}/${sub}`);
+  const all = await mappingFiles(c.modelsDir);
+  const ctx = all.find((f) =>
+    f.source.path === `${c.modelsDir}/${c.contextPath.slice(c.modelsDir.length + 1)}` ||
+    f.source.path === c.contextPath
+  );
+  if (!ctx) throw new Error(`context ${c.contextPath} not found in ${c.modelsDir}`);
   // another context file with the same name must not make the lookup ambiguous
   const filtered = all.filter((f) => f.kind !== "context" || f.name !== ctx.name || f === ctx);
-  const optSrc = strip(c, c.optPath);
-  const manifest: { file: string; sources: { path: string }[] }[] = JSON.parse(
-    await Deno.readTextFile(new URL("opt/manifest.json", root)),
-  );
-  const entry = manifest.find((m) => m.sources.some((s) => s.path === optSrc));
-  if (!entry) throw new Error(`OPT ${optSrc} not in fixtures/opt`);
-  const stream = (await Deno.open(new URL(`opt/${entry.file}`, root))).readable.pipeThrough(
-    new DecompressionStream("gzip"),
-  );
-  return {
-    files: filtered,
-    contextName: ctx.name,
-    index: indexOptXml(await new Response(stream).text()),
-  };
+  const xml = await Deno.readTextFile(new URL(c.optPath, repo));
+  return { files: filtered, contextName: ctx.name, index: indexOptXml(xml) };
 }
 
 export interface Coverage {
