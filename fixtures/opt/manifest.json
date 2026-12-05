@@ -1,0 +1,357 @@
+[
+ {
+  "file": "00070f99d0-KDS_Diagnose.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/kds/diagnose/KDS_Diagnose.opt"
+   }
+  ]
+ },
+ {
+  "file": "0f0e159650-KDS_Vitalstatus.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/kds/vitalstatus/KDS_Vitalstatus.opt"
+   }
+  ]
+ },
+ {
+  "file": "10b9199c4b-DataHub-AllergyIntolerance-2017.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/allergies/DataHub-AllergyIntolerance-2017.opt"
+   }
+  ]
+ },
+ {
+  "file": "163efa1019-KDS_Laborbericht.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/SevKohler/FHIRconnect-mapping-lib",
+    "commit": "2ba7cf5dc9c37d135e06571ae0a8e58b702b3471",
+    "path": "projects/org.highmed/KDS/resources/openehr/templates/KDS_Laborbericht.opt"
+   }
+  ]
+ },
+ {
+  "file": "21ce722c27-KDS_Diagnose.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/SevKohler/FHIRconnect-mapping-lib",
+    "commit": "2ba7cf5dc9c37d135e06571ae0a8e58b702b3471",
+    "path": "projects/org.highmed/KDS/resources/openehr/templates/KDS_Diagnose.opt"
+   }
+  ]
+ },
+ {
+  "file": "2b1b661b0e-Growth_chart.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/growth_chart/Growth chart.opt"
+   }
+  ]
+ },
+ {
+  "file": "3888ac83cb-KDS_Todesursache.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/SevKohler/FHIRconnect-mapping-lib",
+    "commit": "2ba7cf5dc9c37d135e06571ae0a8e58b702b3471",
+    "path": "projects/org.highmed/KDS/resources/openehr/templates/KDS_Todesursache.opt"
+   }
+  ]
+ },
+ {
+  "file": "45da327891-KDS_Laborauftrag.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/kds/laborauftrag/KDS_Laborauftrag.opt"
+   }
+  ]
+ },
+ {
+  "file": "4fdb2eb7fe-Studienteilnahme.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/SevKohler/FHIRconnect-mapping-lib",
+    "commit": "2ba7cf5dc9c37d135e06571ae0a8e58b702b3471",
+    "path": "projects/org.highmed/KDS/resources/openehr/templates/Studienteilnahme.opt"
+   },
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/kds/studienteilnahme/Studienteilnahme.opt"
+   }
+  ]
+ },
+ {
+  "file": "5bad2ef56b-KDS_Fall_einfach.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/kds/fall/KDS_Fall_einfach.opt"
+   }
+  ]
+ },
+ {
+  "file": "658e67c098-KDS_Laborbericht.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/kds/laborbericht/KDS_Laborbericht.opt"
+   }
+  ]
+ },
+ {
+  "file": "68870c21f3-KDS_Vitalstatus.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/SevKohler/FHIRconnect-mapping-lib",
+    "commit": "2ba7cf5dc9c37d135e06571ae0a8e58b702b3471",
+    "path": "projects/org.highmed/KDS/resources/openehr/templates/KDS_Vitalstatus.opt"
+   }
+  ]
+ },
+ {
+  "file": "6ee1d0e652-NEWS2_Encounter_Parent.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/news2/NEWS2 Encounter Parent.opt"
+   }
+  ]
+ },
+ {
+  "file": "7ce1b70d86-KDS_Laborauftrag.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/SevKohler/FHIRconnect-mapping-lib",
+    "commit": "2ba7cf5dc9c37d135e06571ae0a8e58b702b3471",
+    "path": "projects/org.highmed/KDS/resources/openehr/templates/KDS_Laborauftrag.opt"
+   }
+  ]
+ },
+ {
+  "file": "7d0ab9f23d-KDS_Person_Pseudonymisiert.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/kds/person/KDS_Person_Pseudonymisiert.opt"
+   }
+  ]
+ },
+ {
+  "file": "8fa9ea68a5-KDS_Person.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/SevKohler/FHIRconnect-mapping-lib",
+    "commit": "2ba7cf5dc9c37d135e06571ae0a8e58b702b3471",
+    "path": "projects/org.highmed/KDS/resources/openehr/templates/KDS_Person.opt"
+   }
+  ]
+ },
+ {
+  "file": "96a9b0d850-International_Patient_Summary.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/SevKohler/FHIRconnect-mapping-lib",
+    "commit": "2ba7cf5dc9c37d135e06571ae0a8e58b702b3471",
+    "path": "projects/org.openehr/IPS/resources/openehr/templates/International Patient Summary.opt"
+   }
+  ]
+ },
+ {
+  "file": "a194b52536-interoplab_acp.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/interoplab/interoplab_acp.opt"
+   }
+  ]
+ },
+ {
+  "file": "a3da1a1c33-KDS_Todesursache.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/kds/todesursache/KDS_Todesursache.opt"
+   }
+  ]
+ },
+ {
+  "file": "ae038ffb84-IPS_-_Allergies_and_Intolerances.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/SevKohler/FHIRconnect-mapping-lib",
+    "commit": "2ba7cf5dc9c37d135e06571ae0a8e58b702b3471",
+    "path": "projects/org.openehr/IPS/resources/openehr/templates/IPS - Allergies and Intolerances.opt"
+   }
+  ]
+ },
+ {
+  "file": "b54cbc52af-International_Patient_Summary.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/ips/International Patient Summary.opt"
+   }
+  ]
+ },
+ {
+  "file": "b7aa0b6985-medication_order.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/medication_order/medication order.opt"
+   }
+  ]
+ },
+ {
+  "file": "be813588e1-EPS_Patient_Summary.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/eps/EPS Patient Summary.opt"
+   }
+  ]
+ },
+ {
+  "file": "cf3acfd024-Blood_Pressure.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/manual_multipath/Blood Pressure.opt"
+   }
+  ]
+ },
+ {
+  "file": "d49f4dbf9f-KDS_Medikationseintrag.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/kds/medikationseintrag/KDS_Medikationseintrag.opt"
+   }
+  ]
+ },
+ {
+  "file": "d8e6054586-KDS_Person.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/kds/person/KDS_Person.opt"
+   }
+  ]
+ },
+ {
+  "file": "dcc92a562e-KDS_Prozedur.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/kds/procedure/KDS_Prozedur.opt"
+   }
+  ]
+ },
+ {
+  "file": "ddee39b911-KDS_Person_Pseudonymisiert.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/SevKohler/FHIRconnect-mapping-lib",
+    "commit": "2ba7cf5dc9c37d135e06571ae0a8e58b702b3471",
+    "path": "projects/org.highmed/KDS/resources/openehr/templates/KDS_Person_Pseudonymisiert.opt"
+   }
+  ]
+ },
+ {
+  "file": "e1d6538db3-KDS_Fall_einfach.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/SevKohler/FHIRconnect-mapping-lib",
+    "commit": "2ba7cf5dc9c37d135e06571ae0a8e58b702b3471",
+    "path": "projects/org.highmed/KDS/resources/openehr/templates/KDS_Fall_einfach.opt"
+   }
+  ]
+ },
+ {
+  "file": "eb57bf758e-KDS_Prozedur.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/SevKohler/FHIRconnect-mapping-lib",
+    "commit": "2ba7cf5dc9c37d135e06571ae0a8e58b702b3471",
+    "path": "projects/org.highmed/KDS/resources/openehr/templates/KDS_Prozedur.opt"
+   }
+  ]
+ },
+ {
+  "file": "ed9b322c50-ProblemList.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/problemlist/ProblemList.opt"
+   }
+  ]
+ },
+ {
+  "file": "f17bae8c52-KDS_Medikamentenverabreichungen.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/SevKohler/FHIRconnect-mapping-lib",
+    "commit": "2ba7cf5dc9c37d135e06571ae0a8e58b702b3471",
+    "path": "projects/org.highmed/KDS/resources/openehr/templates/KDS_Medikamentenverabreichungen.opt"
+   }
+  ]
+ },
+ {
+  "file": "f7e2924b39-KDS_Medikationseintrag.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/SevKohler/FHIRconnect-mapping-lib",
+    "commit": "2ba7cf5dc9c37d135e06571ae0a8e58b702b3471",
+    "path": "projects/org.highmed/KDS/resources/openehr/templates/KDS_Medikationseintrag.opt"
+   }
+  ]
+ },
+ {
+  "file": "f88b3aab5b-KDS_Medikamentenverabreichungen.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/openFHIR/openfhir",
+    "commit": "554a83b5bbf22ebdcfa21a710caed064fb5ac35d",
+    "path": "core/src/test/resources/kds/medikationsverabreichung/KDS_Medikamentenverabreichungen.opt"
+   }
+  ]
+ },
+ {
+  "file": "fcb4d90f63-EHDS_-_Laboratory_report.opt.gz",
+  "sources": [
+   {
+    "repo": "https://github.com/SevKohler/FHIRconnect-mapping-lib",
+    "commit": "2ba7cf5dc9c37d135e06571ae0a8e58b702b3471",
+    "path": "projects/org.openehr/EEHRxF/lab/resources/openehr/templates/EHDS - Laboratory report.opt"
+   }
+  ]
+ }
+]
