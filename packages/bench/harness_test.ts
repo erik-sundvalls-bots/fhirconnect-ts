@@ -30,28 +30,33 @@ Deno.test("toRepoPath rewrites upstream paths to fixtures/stage/…", () => {
   assertEquals(toRepoPath("fixtures/stage/core/kds/core"), "fixtures/stage/core/kds/core");
 });
 
-Deno.test("golden replay: KDS Vitalstatus to-FHIR is non-zero, the rest stay unimplemented", async () => {
+Deno.test("golden replay of fhirconnect-ts pins current engine coverage (spec)", async () => {
   const adapter = createFhirconnectAdapter({ profile: "spec", root });
   const report = await runGoldenReplay(root, adapter, "openfhir-compat");
   assertEquals(report.crashed, 0);
   assertEquals(report.n, 561);
-  const vs = report.cases.filter((c) =>
-    c.direction === "tofhir" && /vitalstatus/i.test(c.contextLabel)
-  );
-  assert(vs.length >= 11, `expected core+lib Vitalstatus tofhir pairs, got ${vs.length}`);
-  assert(vs.every((c) => !c.error), vs.find((c) => c.error)?.error);
-  assert(vs.every((c) => c.f1 > 0), "Vitalstatus to-FHIR F1 should be non-zero");
-  const other = report.cases.filter((c) => !vs.includes(c));
-  assert(other.every((c) => c.error?.includes("fc-not-implemented")));
-  assert(report.meanF1 > 0);
+  assertEquals(report.byContext.length, 34);
+  // pinned against `deno task bench -- --golden-only` (engine profile spec, semdiff openfhir-compat)
+  assertEquals(report.meanF1, 0.291);
+  assertEquals(report.meanRecall, 0.218);
+  assertEquals(report.meanPrecision, 0.894);
+  assertEquals(report.failed, 407);
+  const mean = (xs: number[]) =>
+    Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 1000) / 1000;
+  const toFhir = report.cases.filter((c) => c.direction === "tofhir");
+  const toOpenEhr = report.cases.filter((c) => c.direction === "toopenehr");
+  assertEquals(toFhir.length, 192);
+  assertEquals(toOpenEhr.length, 369);
+  assertEquals(mean(toFhir.map((c) => c.f1)), 0.345);
+  assertEquals(mean(toOpenEhr.map((c) => c.f1)), 0.263);
+  assertEquals(report.byContext.filter((c) => c.meanF1 > 0.95).length, 1);
 });
 
-Deno.test("round-trip of stubs reports 0% F1 and does not crash", async () => {
+Deno.test("round-trip of fhirconnect-ts does not crash the harness", async () => {
   const adapter = createFhirconnectAdapter({ profile: "spec", root });
   const report = await runRoundTrip(root, adapter, "roundtrip");
   assertEquals(report.crashed, 0);
   assertEquals(report.n, 561);
-  assertEquals(report.meanF1, 0);
   assertEquals(report.kind, "roundtrip");
 });
 
@@ -66,7 +71,6 @@ Deno.test("report markdown and JSON include per-context rows", async () => {
   });
   assert(md.includes("Golden replay"));
   assert(md.includes("| context |"));
-  assert(md.includes("0.0%"));
   const json = slim({
     generatedAt: "2026-12-05T00:00:00Z",
     adapter: adapter.name,
