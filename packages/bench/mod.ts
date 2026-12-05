@@ -27,6 +27,7 @@ export {
   createDotnetAdapter,
   createFhirconnectAdapter,
   createOpenfhirAdapter,
+  createSliceAdapter,
 } from "./adapters/mod.ts";
 export type {
   AdapterDiagnostic,

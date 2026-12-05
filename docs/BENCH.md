@@ -63,6 +63,7 @@ must not throw out to the runner; missing binaries become `error`.
 
 | name | how | when it runs |
 | --- | --- | --- |
+| `slice` | in-process WP8 toOpenEhr vertical slice (`packages/engine/toopenehr`); `toopenehr` only | `deno task bench -- --adapter slice --direction toopenehr` |
 | `fhirconnect-ts` | in-process `toFhir` / `toOpenEhr` | default, CI |
 | `openfhir` | `oracle/run.sh` + a one-job JSON file (absolute paths) | local box with the openFHIR build under `$FC_WORK` |
 | `dotnet` | `dotnet run --project $DOTNET_FHIRCONNECT_PROJECT -- transform --direction to-fhir\|to-openehr --mapping … --input … --output …` | local checkout of [GinoCanessa/dotnet-fhirconnect](https://github.com/GinoCanessa/dotnet-fhirconnect) (MIT) |
@@ -139,3 +140,43 @@ openFHIR and the mapping library).
 
 NHS England IPS examples were also mentioned in the research note; verify that
 repository's licence before any copy.
+
+## WP8 vertical slice (FHIR -> openEHR), measured 2026-12-05
+
+`packages/engine/toopenehr` is a separate module (it does not touch the files WP7 owns). It reads
+the FHIR resource with fhirpath.js (`packages/fhir`), converts leaves with the `packages/datatypes`
+codecs and builds the composition with the WP4 `CompositionBuilder`; `finish()` runs the strict
+canonical deserializer, and a failure is an `fc-openehr-invalid` error diagnostic.
+
+Until WP2 lands, `rules.ts` reads the WP1-parsed mapping files directly (marked `TODO(WP2)`): only
+plain `$resource.<path>` <-> `$archetype|$composition/<path>` rules whose target is a template
+ELEMENT are executed. Every other rule is reported as an `fc-slice-unsupported-rule` info
+diagnostic. Same-named extensions are resolved nearest-folder (D03).
+
+`deno task bench -- --adapter slice --direction toopenehr` (golden replay, `openfhir-compat`):
+
+| context | cases | mean recall | mean precision | mean F1 |
+| --- | ---: | ---: | ---: | ---: |
+| KDS Vitalstatus (the slice target) | 16 | 99.1 % | 96.6 % | 97.8 % |
+| all 369 `toopenehr` pairs | 369 | 17.7 % | 95.4 % | 24.5 % |
+
+The other contexts only get the plain rules (no slots, `followedBy`, `manual`, references, links,
+conditions), so their recall is low by construction; that column is the work list for WP8.
+The P3 gate (>= 99 % F1 on all goldens) is not met; the slice target is 97.8 %.
+
+Remaining differences on Vitalstatus, none a slice bug:
+
+- **WP4 builder, nested `template_id`**: the builder writes `archetype_details.template_id` on
+  every archetype root; the RM (and the oracle) only set it on the COMPOSITION. One extra leaf per
+  case. WP4's own test asserts the current behaviour, so it is left for a WP4 follow-up.
+- **D08 date padding**: for `DV_DATE_TIME` from a FHIR `date`, the oracle writes
+  `2023-09-14T00:00:00`; the codec keeps `2023-09-14` (valid partial `DV_DATE_TIME`, lexical
+  default). 6 of 16 cases.
+- **D31 (new) `CODE_PHRASE.preferred_term`**: the `DV_CODED_TEXT` codec copies `Coding.display`
+  into `preferred_term`, openFHIR does not. Ignored only in the `openfhir-compat` bench profile.
+- **FHIR `code` terminology**: the spec requires the mapping to name the terminology; openFHIR
+  derives `ValueSet/$expand?url=<binding>` from the element binding. The `spec` profile fails
+  loudly (`fc-datatype-missing-hint`); `openfhir-compat` supplies it for `Observation.status`.
+- `context.start_time` is wall-clock in the oracle and is ignored in the compat profile.
+- No `toopenehr` golden pairs exist for the v0.0.1 blood-pressure contexts (their goldens are
+  `tofhir` only), so Vitalstatus is the only measurable slice in this direction today.
