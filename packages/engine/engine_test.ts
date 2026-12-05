@@ -86,6 +86,9 @@ Deno.test("every D01–D30 option exists on SPEC_DEFAULTS with its spec default"
   assertEquals(defaultsFor("spec"), SPEC_DEFAULTS);
   assertEquals(defaultsFor("openfhir-compat"), OPENFHIR_COMPAT);
   assertEquals(defaultsFor(), SPEC_DEFAULTS);
+  // D35: skip only in openfhir-compat (measured: one Laborauftrag F1 up, no regressions). D36 pathAxis stays child in both.
+  assertEquals(SPEC_DEFAULTS.missingTemplateNode, "keep");
+  assertEquals(OPENFHIR_COMPAT.missingTemplateNode, "skip");
 });
 
 Deno.test("toFhir / toOpenEhr fail loudly without a compiled program", () => {

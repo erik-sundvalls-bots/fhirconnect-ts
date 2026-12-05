@@ -197,3 +197,5 @@ Remaining differences on Vitalstatus, none a slice bug:
   `tofhir` only), so Vitalstatus is the only measurable slice in this direction today.
 
 **D37 in the bench.** The `openfhir-compat` engine profile sets `unresolvedName: 'skip'` (`spec` keeps `error`), so the four contexts with dangling mapping names compile in the adapter. Golden replay, `openfhir-compat`: failed 407 → 401 of 561, mean F1 0.312 → 0.314.
+
+**D35 / D36 measured on golden replay** (`openfhir-compat` engine profile, 561 jobs, baseline mean F1 0.317501, failed 401). `missingTemplateNode: 'skip'` (D35) raises one KDS Laborauftrag `tofhir` case from F1 0.6531 to 0.6667 (precision 0.8889 → 0.9412, same recall; 18 → 17 actual leaves) and no other case changes (mean F1 0.317525). Adopted in `openfhir-compat` only; `spec` stays `keep`. `pathAxis: 'descendant'` (D36) matches the baseline on every case, so both profiles keep `child`.
