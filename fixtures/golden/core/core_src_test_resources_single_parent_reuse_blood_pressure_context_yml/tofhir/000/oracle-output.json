@@ -1,0 +1,34 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "fullUrl": "#74ac088a-6d54-40cd-82a0-1be4c5766f1d",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#74ac088a-6d54-40cd-82a0-1be4c5766f1d",
+      "bodySite": {
+        "coding": [ {
+          "system": "local",
+          "code": "at0025",
+          "display": "Right arm"
+        } ],
+        "text": "THIS IS LOCATION OF MEASUREMENT"
+      },
+      "method": {
+        "coding": [ {
+          "system": "local",
+          "code": "at1000",
+          "display": "Standing"
+        }, {
+          "system": "local",
+          "code": "at1000",
+          "display": "Standing"
+        }, {
+          "system": "local",
+          "code": "at1000",
+          "display": "Standing"
+        } ]
+      }
+    }
+  } ]
+}

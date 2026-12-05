@@ -1,0 +1,119 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "MedicationAdministration",
+      "meta": {
+        "profile": [ "https://www.medizininformatik-initiative.de/fhir/core/modul-medikation/StructureDefinition/MedicationAdministration" ]
+      },
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/MedicationAdministrations",
+        "value": "MA_0000011"
+      } ],
+      "status": "completed",
+      "category": {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/medication-admin-category",
+          "code": "inpatient",
+          "display": "Inpatient"
+        } ]
+      },
+      "medicationReference": {
+        "reference": "urn:uuid:40ee2f75-5a2d-40e8-9354-bba2b6b74380"
+      },
+      "context": {
+        "reference": "urn:uuid:e6bee5ed-daea-45f0-9a90-0fb95c7eb929"
+      },
+      "effectiveDateTime": "2023-07-11T09:00:00+02:00",
+      "request": {
+        "reference": "urn:uuid:8fbde6cf-9655-47ec-b8c4-962e07b13f8e"
+      },
+      "dosage": {
+        "text": "Leuprorelin 3,75mg s.c.",
+        "route": {
+          "coding": [ {
+            "system": "http://standardterms.edqm.eu",
+            "code": "20066000",
+            "display": "Subcutaneous use"
+          } ],
+          "text": "Subcutaneous use"
+        },
+        "dose": {
+          "value": 3.75,
+          "unit": "mg",
+          "system": "http://unitsofmeasure.org",
+          "code": "mg"
+        }
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:40ee2f75-5a2d-40e8-9354-bba2b6b74380",
+    "resource": {
+      "resourceType": "Medication",
+      "code": {
+        "coding": [ {
+          "system": "http://fhir.de/CodeSystem/bfarm/atc",
+          "version": "2024",
+          "code": "L02AE02",
+          "display": "Leuprorelin"
+        } ],
+        "text": "Leuprorelin"
+      },
+      "form": {
+        "coding": [ {
+          "system": "http://standardterms.edqm.eu",
+          "code": "11201000",
+          "display": "Solution for injection"
+        } ],
+        "text": "Solution for injection"
+      },
+      "ingredient": [ {
+        "itemCodeableConcept": {
+          "coding": [ {
+            "system": "http://fhir.de/CodeSystem/ask",
+            "code": "34837",
+            "display": "34837"
+          } ]
+        },
+        "strength": {
+          "numerator": {
+            "value": 3.75,
+            "unit": "mg",
+            "system": "http://unitsofmeasure.org",
+            "code": "mg"
+          },
+          "denominator": {
+            "value": 1.0,
+            "unit": "ml",
+            "system": "http://unitsofmeasure.org",
+            "code": "ml"
+          }
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:e6bee5ed-daea-45f0-9a90-0fb95c7eb929",
+    "resource": {
+      "resourceType": "Encounter",
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "code": "VN"
+          } ]
+        },
+        "system": "https://www.charite.de/fhir/NamingSystem/Aufnahmenummern",
+        "value": "MII_0000006"
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:8fbde6cf-9655-47ec-b8c4-962e07b13f8e",
+    "resource": {
+      "resourceType": "MedicationRequest",
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/MedicationOrders",
+        "value": "MO_0000013"
+      } ]
+    }
+  } ]
+}

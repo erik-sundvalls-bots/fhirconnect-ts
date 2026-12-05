@@ -1,0 +1,123 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "MedicationStatement",
+      "meta": {
+        "profile": [ "https://www.medizininformatik-initiative.de/fhir/core/modul-medikation/StructureDefinition/MedicationStatement" ]
+      },
+      "identifier": [ {
+        "system": "https://www.charite.de/fhir/sid/MedicationStatements",
+        "value": "MS_0000010"
+      } ],
+      "status": "completed",
+      "category": {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/medication-statement-category",
+          "code": "inpatient",
+          "display": "inpatient"
+        } ]
+      },
+      "medicationReference": {
+        "reference": "urn:uuid:2bbb65e6-90eb-4505-9e1c-7ac5848a3e01"
+      },
+      "context": {
+        "reference": "urn:uuid:0365dc83-bdf4-4304-b133-38854a1f28d0"
+      },
+      "effectivePeriod": {
+        "start": "2022-04-25T09:00:00+02:00",
+        "end": "2022-04-27T07:00:00+02:00"
+      },
+      "dateAsserted": "2022-04-25T00:00:00",
+      "dosage": [ {
+        "route": {
+          "coding": [ {
+            "system": "http://standardterms.edqm.eu",
+            "code": "20045000",
+            "display": "Intravenous use"
+          } ],
+          "text": "Intravenous use"
+        }
+      }, {
+        "text": "5-FU 1000mg/m² IV über 46 Stunden",
+        "doseAndRate": [ {
+          "doseQuantity": {
+            "value": 1000.0,
+            "unit": "mg",
+            "system": "http://unitsofmeasure.org",
+            "code": "mg"
+          }
+        } ]
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:2bbb65e6-90eb-4505-9e1c-7ac5848a3e01",
+    "resource": {
+      "resourceType": "Medication",
+      "meta": {
+        "profile": [ "https://www.medizininformatik-initiative.de/fhir/core/modul-medikation/StructureDefinition/Medication" ]
+      },
+      "code": {
+        "coding": [ {
+          "system": "http://fhir.de/CodeSystem/bfarm/atc",
+          "version": "2024",
+          "code": "L01BC02",
+          "display": "Fluorouracil"
+        } ],
+        "text": "Fluorouracil"
+      },
+      "form": {
+        "coding": [ {
+          "system": "http://standardterms.edqm.eu",
+          "code": "11210000",
+          "display": "Solution for infusion"
+        } ],
+        "text": "Solution for infusion"
+      },
+      "ingredient": [ {
+        "extension": [ {
+          "url": "https://www.medizininformatik-initiative.de/fhir/core/modul-medikation/StructureDefinition/wirkstoffrelation",
+          "extension": [ {
+            "url": "ingredientReference",
+            "extension": [ {
+              "url": null
+            }, {
+              "url": null
+            } ]
+          }, {
+            "url": "ingredientUri"
+          } ]
+        } ],
+        "strength": {
+          "numerator": {
+            "value": 1000.0,
+            "unit": "mg",
+            "system": "http://unitsofmeasure.org",
+            "code": "mg"
+          },
+          "denominator": {
+            "value": 20.0,
+            "unit": "ml",
+            "system": "http://unitsofmeasure.org",
+            "code": "ml"
+          }
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "urn:uuid:0365dc83-bdf4-4304-b133-38854a1f28d0",
+    "resource": {
+      "resourceType": "Encounter",
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "code": "VN"
+          } ]
+        },
+        "system": "https://www.charite.de/fhir/NamingSystem/Aufnahmenummern",
+        "value": "MII_0000003"
+      } ]
+    }
+  } ]
+}

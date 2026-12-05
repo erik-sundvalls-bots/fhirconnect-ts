@@ -1,0 +1,7 @@
+node_modules/
+deno.lock
+*.log
+__pycache__/
+oracle/classes/
+oracle/out*/
+.size-report.json

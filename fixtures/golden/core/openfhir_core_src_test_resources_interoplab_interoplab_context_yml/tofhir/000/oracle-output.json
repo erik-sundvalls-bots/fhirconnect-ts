@@ -1,0 +1,178 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "fullUrl": "nl-core-BloodPressure-01",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "nl-core-BloodPressure-01",
+      "meta": {
+        "profile": [ "http://nictiz.nl/fhir/StructureDefinition/nl-core-BloodPressure" ]
+      },
+      "extension": [ {
+        "url": null,
+        "valueCodeableConcept": {
+          "coding": [ {
+            "system": "HoudingCodelijst",
+            "code": "10904000",
+            "display": "Staande positie"
+          } ],
+          "text": "Staande positie"
+        }
+      }, {
+        "url": null,
+        "valueCodeableConcept": {
+          "coding": [ {
+            "system": "HoudingCodelijst",
+            "code": "10904000",
+            "display": "Staande positie"
+          } ],
+          "text": "Staande positie"
+        }
+      }, {
+        "url": null,
+        "valueCodeableConcept": {
+          "coding": [ {
+            "system": "HoudingCodelijst",
+            "code": "10904000",
+            "display": "Staande positie"
+          } ],
+          "text": "Staande positie"
+        }
+      } ],
+      "category": [ {
+        "coding": [ {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "vital-signs",
+          "display": "Vital Signs"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "system": "http://loinc.org",
+          "code": "85354-9",
+          "display": "Blood pressure panel with all children optional"
+        } ]
+      },
+      "effectivePeriod": {
+        "start": "2022-02-03T04:05:06",
+        "end": "2022-02-04T22:05:06"
+      },
+      "bodySite": {
+        "coding": [ {
+          "system": "MeetLocatieCodelijst",
+          "code": "40983000",
+          "display": "Structuur van bovenarm"
+        } ],
+        "text": "Structuur van bovenarm"
+      },
+      "method": {
+        "coding": [ {
+          "system": "MeetmethodeCodelijst",
+          "code": "22762002",
+          "display": "non-invasief"
+        } ],
+        "text": "non-invasief"
+      },
+      "component": [ {
+        "code": {
+          "coding": [ {
+            "system": "http://loinc.org",
+            "code": "8480-6",
+            "display": "Systolic blood pressure"
+          }, {
+            "system": "http://loinc.org",
+            "code": "8462-6",
+            "display": "Diastolic blood pressure"
+          }, {
+            "system": "http://snomed.info/sct",
+            "code": "6797001",
+            "display": "gemiddelde bloeddruk (waarneembare entiteit)"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 500.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "system": "http://loinc.org",
+            "code": "8480-6",
+            "display": "Systolic blood pressure"
+          }, {
+            "system": "http://loinc.org",
+            "code": "8462-6",
+            "display": "Diastolic blood pressure"
+          }, {
+            "system": "http://snomed.info/sct",
+            "code": "6797001",
+            "display": "gemiddelde bloeddruk (waarneembare entiteit)"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 500.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "system": "http://loinc.org",
+            "code": "8480-6",
+            "display": "Systolic blood pressure"
+          }, {
+            "system": "http://loinc.org",
+            "code": "8462-6",
+            "display": "Diastolic blood pressure"
+          }, {
+            "system": "http://snomed.info/sct",
+            "code": "6797001",
+            "display": "gemiddelde bloeddruk (waarneembare entiteit)"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 500.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "system": "http://snomed.info/sct",
+            "code": "70665002",
+            "display": "Blood pressure cuff"
+          } ]
+        },
+        "valueCodeableConcept": {
+          "coding": [ {
+            "system": "ManchetTypeCodelijst",
+            "code": "STD",
+            "display": "Standaard"
+          } ],
+          "text": "Standaard"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "system": "http://snomed.info/sct",
+            "code": "85549003",
+            "display": "Korotkofftonen (waarneembare entiteit)"
+          } ]
+        },
+        "valueCodeableConcept": {
+          "coding": [ {
+            "system": "local",
+            "code": "at1011",
+            "display": "Phase IV"
+          } ],
+          "text": "Phase IV"
+        }
+      } ]
+    }
+  } ]
+}

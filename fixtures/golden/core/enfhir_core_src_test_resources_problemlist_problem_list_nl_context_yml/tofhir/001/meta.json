@@ -1,0 +1,13 @@
+{
+ "id": "core__openfhir_core_src_test_resources_problemlist_problem_list_nl_context_yml_____flat_textvalue",
+ "direction": "tofhir",
+ "inputKind": "flat",
+ "context": "openfhir/core/src/test/resources/problemlist/problem_list_nl.context.yml",
+ "modelsDir": "repos/openfhir/core/src/test/resources/problemlist",
+ "opt": "openfhir/core/src/test/resources/problemlist/ProblemList.opt",
+ "input": "openfhir/core/src/test/resources/problemlist/flat_textvalue.json",
+ "grammar": "FHIRConnect/v0.0.1",
+ "mapMicros": 81496,
+ "setupMs": 29,
+ "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)"
+}

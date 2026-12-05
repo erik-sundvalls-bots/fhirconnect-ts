@@ -1,0 +1,13 @@
+{
+ "id": "lib__projects_org_highmed_KDS_fall_KDS_fall_einfach_context_yaml__fhir__KDS_Fall_einfach_Bundle",
+ "direction": "toopenehr",
+ "inputKind": "fhir",
+ "context": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/fall/KDS_fall_einfach.context.yaml",
+ "modelsDir": "stage/lib",
+ "opt": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/resources/openehr/templates/KDS_Fall_einfach.opt",
+ "input": "FHIRconnect-mapping-lib/projects/org.highmed/KDS/resources/examples/fall/fhir/KDS_Fall_einfach.Bundle.json",
+ "grammar": "FHIRConnect/v1.0.0",
+ "mapMicros": 168345,
+ "setupMs": 198,
+ "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)"
+}

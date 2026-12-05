@@ -1,0 +1,44 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "fullUrl": "#ca40a5ce-8db8-428f-aa26-48d154d64096",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#ca40a5ce-8db8-428f-aa26-48d154d64096",
+      "code": {
+        "coding": [ {
+          "system": "local",
+          "code": "at0015",
+          "display": "Adult Thigh"
+        } ],
+        "text": "Adult Thigh"
+      },
+      "bodySite": {
+        "coding": [ {
+          "system": "local",
+          "code": "at0025",
+          "display": "Right arm"
+        } ]
+      },
+      "method": {
+        "coding": [ {
+          "system": "local",
+          "code": "at1036",
+          "display": "Auscultation"
+        } ],
+        "text": "Auscultation"
+      },
+      "component": [ {
+        "code": {
+          "coding": [ {
+            "system": "local",
+            "code": "at1036",
+            "display": "Auscultation"
+          } ],
+          "text": "Auscultation"
+        }
+      } ]
+    }
+  } ]
+}

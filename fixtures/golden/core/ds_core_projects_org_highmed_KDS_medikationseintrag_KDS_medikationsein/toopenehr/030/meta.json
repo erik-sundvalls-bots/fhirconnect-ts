@@ -1,0 +1,13 @@
+{
+ "id": "core__openfhir_core_src_test_resources_kds_core_projects_org_highmed_KDS_medikationseintrag_KDS_medikationsein__toOpenEHR_input__KDS_Medikationseintrag_v1-Fhir-Bundle-input",
+ "direction": "toopenehr",
+ "inputKind": "fhir",
+ "context": "openfhir/core/src/test/resources/kds/core/projects/org.highmed/KDS/medikationseintrag/KDS_medikationseintrag.context.yaml",
+ "modelsDir": "repos/openfhir/core/src/test/resources/kds/core",
+ "opt": "openfhir/core/src/test/resources/kds/medikationseintrag/KDS_Medikationseintrag.opt",
+ "input": "openfhir/core/src/test/resources/kds/medikationseintrag/toOpenEHR/input/KDS_Medikationseintrag_v1-Fhir-Bundle-input.json",
+ "grammar": "FHIRConnect/v1.0.0",
+ "mapMicros": 158442,
+ "setupMs": 44,
+ "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)"
+}

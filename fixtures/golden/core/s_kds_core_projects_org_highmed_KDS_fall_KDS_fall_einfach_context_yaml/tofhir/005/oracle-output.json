@@ -1,0 +1,117 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "Encounter",
+      "identifier": [ {
+        "type": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+            "code": "VN"
+          } ]
+        },
+        "system": "https://www.charite.de/fhir/NamingSystem/Aufnahmenummern",
+        "value": "MII_0000003"
+      } ],
+      "status": "finished",
+      "class": {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+        "code": "IMP",
+        "display": "IMP"
+      },
+      "type": [ {
+        "coding": [ {
+          "system": "http://fhir.de/CodeSystem/kontaktebene",
+          "code": "einrichtungskontakt",
+          "display": "einrichtungskontakt"
+        }, {
+          "system": "http://fhir.de/CodeSystem/kontaktart-de",
+          "code": "normalstationaer",
+          "display": "normalstationaer"
+        } ]
+      } ],
+      "serviceType": {
+        "coding": [ {
+          "system": "http://fhir.de/CodeSystem/dkgev/Fachabteilungsschluessel",
+          "code": "0100",
+          "display": "0100"
+        } ]
+      },
+      "period": {
+        "start": "2022-04-02T00:00:00",
+        "end": "2022-04-22T00:00:00"
+      },
+      "diagnosis": [ {
+        "condition": {
+          "reference": "urn:uuid:14908123-e1a2-44b6-8d2c-725109f72410"
+        },
+        "use": {
+          "coding": [ {
+            "system": "http://terminology.hl7.org/CodeSystem/diagnosis-role",
+            "code": "AD",
+            "display": "Admission diagnosis"
+          } ]
+        }
+      } ],
+      "hospitalization": {
+        "admitSource": {
+          "coding": [ {
+            "system": "http://fhir.de/CodeSystem/dgkev/Aufnahmeanlass",
+            "code": "E",
+            "display": "Einweisung durch einen Arzt"
+          } ]
+        },
+        "dischargeDisposition": {
+          "extension": [ {
+            "url": "http://fhir.de/StructureDefinition/Entlassungsgrund",
+            "extension": [ {
+              "url": "ErsteUndZweiteStelle",
+              "valueCoding": {
+                "system": "http://fhir.de/CodeSystem/dkgev/EntlassungsgrundErsteUndZweiteStelle",
+                "code": "02",
+                "display": "Behandlung regulär beendet, nachstationäre Behandlung vorgesehen"
+              }
+            } ]
+          } ]
+        }
+      }
+    }
+  }, {
+    "fullUrl": "urn:uuid:14908123-e1a2-44b6-8d2c-725109f72410",
+    "resource": {
+      "resourceType": "Condition",
+      "code": {
+        "coding": [ {
+          "system": "http://fhir.de/CodeSystem/bfarm/icd-10-gm",
+          "version": "2022",
+          "code": "C21.8",
+          "display": "C21.8"
+        }, {
+          "system": "http://fhir.de/CodeSystem/bfarm/alpha-id",
+          "version": "2022",
+          "code": "I29975",
+          "display": "Bösartige anorektale Neubildung"
+        }, {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "447886005",
+          "display": "Adenocarcinoma of anorectum (disorder)"
+        } ],
+        "text": "C21.8"
+      },
+      "bodySite": [ {
+        "coding": [ {
+          "system": "http://snomed.info/sct",
+          "version": "20230731",
+          "code": "281088000",
+          "display": "Structure of anus and/or rectum (body structure)"
+        } ],
+        "text": "Structure of anus and/or rectum (body structure)"
+      } ],
+      "note": [ {
+        "text": "Bösartige anorektale Neubildung"
+      } ]
+    }
+  } ]
+}

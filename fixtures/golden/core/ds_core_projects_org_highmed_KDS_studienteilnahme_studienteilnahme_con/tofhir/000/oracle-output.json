@@ -1,0 +1,16 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "resource": {
+      "resourceType": "Consent",
+      "dateTime": "2020-02-03T04:05:06",
+      "provision": {
+        "period": {
+          "start": "2020-02-03T04:05:06",
+          "end": "2024-02-03T04:05:06"
+        }
+      }
+    }
+  } ]
+}

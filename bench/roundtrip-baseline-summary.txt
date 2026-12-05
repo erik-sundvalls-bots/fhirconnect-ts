@@ -1,0 +1,22 @@
+round-trips completed 165 of 172
+mean leaf recall (orig composition leaves recovered after openEHR->FHIR->openEHR): 0.903 median 0.963
+mean precision: 0.991
+  ('core', 'KDS_Todesursache.context.yaml') n=3 mean recall 1.000
+  ('core', 'KDS_Vitalstatus.context.yaml') n=8 mean recall 1.000
+  ('core', 'KDS_fall_einfach.context.yaml') n=10 mean recall 0.877
+  ('core', 'KDS_laborauftrag.context.yaml') n=11 mean recall 1.000
+  ('core', 'KDS_laborbericht.context.yaml') n=11 mean recall 0.980
+  ('core', 'KDS_medikationseintrag.context.yaml') n=28 mean recall 0.930
+  ('core', 'KDS_medikationsverabreichung.context.yaml') n=23 mean recall 0.991
+  ('core', 'growth-chart.context.yml') n=1 mean recall 0.333
+  ('core', 'person.context.yaml') n=11 mean recall 0.995
+  ('core', 'procedure.context.yaml') n=24 mean recall 0.960
+  ('core', 'pseudo_person.context.yaml') n=11 mean recall 0.285
+  ('core', 'studienteilnahme.context.yaml') n=11 mean recall 0.920
+  ('lib', 'KDS_Todesursache.context.yaml') n=3 mean recall 0.812
+  ('lib', 'KDS_fall_einfach.context.yaml') n=2 mean recall 0.769
+  ('lib', 'KDS_laborbericht.context.yaml') n=1 mean recall 0.784
+  ('lib', 'KDS_medikationseintrag.context.yaml') n=2 mean recall 0.921
+  ('lib', 'KDS_medikationsverabreichung.context.yaml') n=1 mean recall 0.892
+  ('lib', 'procedure.context.yaml') n=2 mean recall 0.809
+  ('lib', 'studienteilnahme.context.yaml') n=2 mean recall 0.920

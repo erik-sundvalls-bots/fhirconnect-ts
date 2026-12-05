@@ -1,0 +1,13 @@
+{
+ "id": "core__openfhir_core_src_test_resources_ips_slotcontext_projects_org_openehr_IPS_IPS_context_yml_____ips_flat",
+ "direction": "tofhir",
+ "inputKind": "flat",
+ "context": "openfhir/core/src/test/resources/ips_slotcontext/projects/org.openehr/IPS/IPS.context.yml",
+ "modelsDir": "repos/openfhir/core/src/test/resources/ips_slotcontext",
+ "opt": "openfhir/core/src/test/resources/ips/International Patient Summary.opt",
+ "input": "openfhir/core/src/test/resources/ips/ips.flat.json",
+ "grammar": "FHIRConnect/v1.0.0",
+ "mapMicros": 726713,
+ "setupMs": 299,
+ "oracle": "openFHIR core 3.1.0-SNAPSHOT develop@554a83b (in-process, JDK21, TZ=Europe/Ljubljana)"
+}

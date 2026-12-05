@@ -1,0 +1,278 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [ {
+    "fullUrl": "#99e52b0b-a40b-4ffd-817e-7234e11eec67",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#99e52b0b-a40b-4ffd-817e-7234e11eec67",
+      "status": "final",
+      "category": [ {
+        "coding": [ {
+          "code": "survey"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "1104051000000101"
+        } ]
+      },
+      "effectiveDateTime": "2026-12-05T10:17:14.41049284+01:00",
+      "valueQuantity": {
+        "value": 9
+      },
+      "component": [ {
+        "code": {
+          "coding": [ {
+            "code": "1104301000000104"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 3,
+          "unit": "≥25",
+          "code": "at0064"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "code": "1104311000000102"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 2,
+          "unit": "92-93",
+          "code": "at0032"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "code": "1104331000000105"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 0,
+          "unit": "Air",
+          "code": "at0036"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "code": "1104341000000101"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 2,
+          "unit": "91-100",
+          "code": "at0016"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "code": "1104361000000100"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 0,
+          "unit": "Alert",
+          "code": "at0024"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "code": "1104371000000107"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 3,
+          "unit": "≤35.0",
+          "code": "at0039"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "code": "1104351000000103"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 1,
+          "unit": "41-50",
+          "code": "at0012"
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "#c4f3a91d-4505-4fd7-a67a-6a1b54c5952d",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#c4f3a91d-4505-4fd7-a67a-6a1b54c5952d",
+      "status": "final",
+      "category": [ {
+        "coding": [ {
+          "code": "survey"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "1104441000000107"
+        } ]
+      },
+      "valueCodeableConcept": {
+        "coding": [ {
+          "system": "local",
+          "code": "at0015",
+          "display": "Confusion"
+        } ],
+        "text": "Confusion"
+      }
+    }
+  }, {
+    "fullUrl": "#3df99619-0475-4345-a799-aa7bd2d3a272",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#3df99619-0475-4345-a799-aa7bd2d3a272",
+      "status": "final",
+      "category": [ {
+        "coding": [ {
+          "code": "vital-signs"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "75367002"
+        } ]
+      },
+      "bodySite": {
+        "coding": [ {
+          "system": "local",
+          "code": "at0028",
+          "display": "Left thigh"
+        } ],
+        "text": "Left thigh"
+      },
+      "method": {
+        "text": "P1DT3H15M"
+      },
+      "component": [ {
+        "code": {
+          "coding": [ {
+            "code": "72313002"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 335.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      }, {
+        "code": {
+          "coding": [ {
+            "code": "1091811000000102"
+          } ]
+        },
+        "valueQuantity": {
+          "value": 175.0,
+          "unit": "mm[Hg]",
+          "system": "http://unitsofmeasure.org",
+          "code": "mm[Hg]"
+        }
+      } ]
+    }
+  }, {
+    "fullUrl": "#af3760f6-a52b-4897-96e6-e9dae488776c",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#af3760f6-a52b-4897-96e6-e9dae488776c",
+      "status": "final",
+      "category": [ {
+        "coding": [ {
+          "code": "vital-signs"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "276885007"
+        } ]
+      },
+      "valueQuantity": {
+        "value": 2.1,
+        "unit": "Cel",
+        "system": "http://unitsofmeasure.org",
+        "code": "Cel"
+      }
+    }
+  }, {
+    "fullUrl": "#37c4778d-4c34-4901-929f-82ced3c260bb",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#37c4778d-4c34-4901-929f-82ced3c260bb",
+      "status": "final",
+      "category": [ {
+        "coding": [ {
+          "code": "vital-signs"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "364075005"
+        } ]
+      },
+      "valueQuantity": {
+        "value": 120.0,
+        "unit": "/min",
+        "system": "http://unitsofmeasure.org",
+        "code": "/min"
+      }
+    }
+  }, {
+    "fullUrl": "#5afb019a-c937-41ff-9054-784e746d6aa7",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#5afb019a-c937-41ff-9054-784e746d6aa7",
+      "status": "final",
+      "category": [ {
+        "coding": [ {
+          "code": "vital-signs"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "86290005"
+        } ]
+      },
+      "valueQuantity": {
+        "value": 183.0,
+        "unit": "/min",
+        "system": "http://unitsofmeasure.org",
+        "code": "/min"
+      }
+    }
+  }, {
+    "fullUrl": "#159cc2a3-2ff7-461c-87c1-9415b008a1f0",
+    "resource": {
+      "resourceType": "Observation",
+      "id": "#159cc2a3-2ff7-461c-87c1-9415b008a1f0",
+      "status": "final",
+      "category": [ {
+        "coding": [ {
+          "code": "vital-signs"
+        } ]
+      } ],
+      "code": {
+        "coding": [ {
+          "code": "103228002"
+        } ]
+      },
+      "valueQuantity": {
+        "extension": [ {
+          "url": "http://openfhir.org/StructureDefinition/proportion-kind",
+          "valueString": "2"
+        } ],
+        "value": 37.6,
+        "unit": "percent",
+        "system": "http://unitsofmeasure.org",
+        "code": "%"
+      }
+    }
+  } ]
+}

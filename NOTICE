@@ -1,0 +1,24 @@
+fhirconnect-ts
+Copyright 2026 Erik Sundvall and contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes or is derived from the following third-party work:
+
+* FHIRconnect specification and mapping library (Apache-2.0),
+  https://github.com/SevKohler/FHIRconnect-spec  (spec, commit 5046a6d)
+  https://github.com/SevKohler/FHIRconnect-mapping-lib (commit 2ba7cf5)
+  Mapping files and example FHIR/openEHR data used as test fixtures.
+
+* openFHIR (Apache-2.0), https://github.com/openFHIR/openfhir (commit 554a83b)
+  Its test resources (mappings, templates, example data) are used as inputs, and
+  its engine output is stored under fixtures/golden as "oracle output" for
+  differential testing. Parts of openFHIR may be ported later; any such file
+  will carry an attribution header.
+
+* ehrtslib (Apache-2.0), https://github.com/ErikSundvall/ehrtslib and
+  fhirpath.js (MIT), https://github.com/HL7/fhirpath.js are runtime dependencies,
+  not bundled in this repository.
+
+Code or test fixtures from projects under non-open-source licences (for example
+BUSL-1.1) are NOT included and must not be copied into this repository.
