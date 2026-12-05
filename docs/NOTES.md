@@ -145,6 +145,13 @@ From external research C; each row needs confirmation against the spec data-type
 | R10 | `DV_URI` / `DV_EHR_URI` / `DV_IDENTIFIER` | internal `ehr://` links; issuer vs `system`/`assigner` |
 | R11 | structure | `ELEMENT.null_flavour`/`null_reason`, `feeder_audit`, nested `CLUSTER`/slots, ordering of repeated nodes, `HISTORY`/`EVENT` kind (point vs interval), `ISM_TRANSITION`, `PARTICIPATION`, `LINK` |
 
+
+## 6c. Spec data-type table findings (WP6) — [observed]
+
+- **NULL_FLAVOUR codes 253 vs 271.** The FHIRconnect `NULL_FLAVOUR.adoc` table labels every `253` row "unknown", and also has a default row `unknown` / 271 plus a default row `unknown` / 253 described as "no information" for FHIR `unknown`. The openEHR terminology (null_flavours) names **253 "no information"** and **271 "unknown"**. fhirconnect-ts uses the terminology names. FHIR `unknown` maps to 271; the other data-absent-reason codes that the table maps to 253 become "no information". A round trip of FHIR `unknown` is therefore 271, not 253.
+
+- **DV_IDENTIFIER gaps (R10).** The spec table maps `assigner`↔`assigner`, `value`↔`id`, and `type.coding` (first)↔`type`. It has no counterpart for openEHR `issuer` or for FHIR `Identifier.system`, `use`, or `period`. Codecs report these as `fc-datatype-lossy` (R10) and do not invent a `system` from `issuer`.
+
 ## 7. ehrtslib: facts for consuming it
 
 - Repo `ErikSundvall/ehrtslib` `34c2434`, v0.20.0 (tag `v0.20`, released 2026-11-26). **Not on JSR/npm** (jsr.io/@ehrtslib/ehrtslib 404; npm `ehrtslib` not found). Consumption options (docs/library-package.md): (a) git tag via CDN `https://cdn.jsdelivr.net/gh/ErikSundvall/ehrtslib@v0.20/mod.ts` — **[observed]** works in Deno (`EHRTSLIB_VERSION 0.20.0`), also browser-friendly; (b) source zip from GitHub Release; (c) single-file ESM bundles `ehrtslib-<v>*.min.js`; (d) git submodule/vendor. Exports: `.` (`mod.ts`: namespaces `rm`, `am`, `base`, `parser`, `serialization`, `validation`, `generation`, `meta`, `term`, `lang`), `./full`, `./contribution-builder`, ...

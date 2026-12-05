@@ -3,6 +3,7 @@ import type { Codec, CodecCtx } from "./types.ts";
 import {
   clean,
   codePhrase,
+  ctxStr,
   diag,
   failWith,
   isRec,
@@ -16,10 +17,22 @@ import {
 
 const TEXT_ONLY_ATTRS = ["hyperlink", "formatting", "language", "encoding"];
 
+/** Opt-in carrier for TERM_MAPPING.match when `termMappingMatch` is on (D27). */
+export const TERM_MAPPING_MATCH_EXTENSION =
+  "https://github.com/erik-sundvalls-bots/fhirconnect-ts/StructureDefinition/term-mapping-match";
+
 function dropped(o: Rec, keys: string[], ctx: CodecCtx, cls: string) {
   return keys.filter((k) => o[k] !== undefined && o[k] !== null).map((k) =>
     lossy(ctx, cls, `\`${k}\``)
   );
+}
+function userSelectedLoss(ctx: CodecCtx, present: boolean) {
+  return present && !ctx.userSelected ? [lossy(ctx, "D27", "`userSelected`", "info", "D27")] : [];
+}
+
+function carryUserSelected(src: Rec, dst: Rec, ctx: CodecCtx): Rec {
+  if (ctx.userSelected && src.userSelected !== undefined) dst.userSelected = src.userSelected;
+  return dst;
 }
 
 // ---- CODE_PHRASE <-> Coding -------------------------------------------------------------------
@@ -47,17 +60,18 @@ export const codePhraseCoding: Codec<Rec, Rec> = {
   fhirType: "Coding",
   toFhir(o, ctx) {
     if (!isRec(o)) return notObject(ctx, "CODE_PHRASE");
-    return ok(codePhraseToCoding(o), dropped(o, TEXT_ONLY_ATTRS, ctx, "R02"));
+    return ok(
+      carryUserSelected(o, codePhraseToCoding(o), ctx),
+      dropped(o, TEXT_ONLY_ATTRS, ctx, "R02"),
+    );
   },
   toOpenEhr(f, ctx) {
     if (!isRec(f)) return notObject(ctx, "Coding");
     if (str(f.code) === undefined) {
       return failWith("fc-datatype-invalid", "Coding without `code`", ctx);
     }
-    const diags = f.userSelected !== undefined
-      ? [lossy(ctx, "D27", "`userSelected`", "info", "D27")]
-      : [];
-    return ok(codingToCodePhrase(f, str(f.display)), diags);
+    const diags = userSelectedLoss(ctx, f.userSelected !== undefined);
+    return ok(carryUserSelected(f, codingToCodePhrase(f, str(f.display)), ctx), diags);
   },
 };
 
@@ -125,27 +139,41 @@ export const termMappingCoding: Codec<Rec, Rec> = {
     }
     const diags = [];
     const match = str(o.match);
+    const coding = carryUserSelected(o.target, codePhraseToCoding(o.target), ctx);
     if (match !== undefined && match !== "=") {
-      diags.push(
-        lossy(
-          ctx,
-          "D27",
-          `match \`${match}\` (FHIR Coding only expresses \`=\`)`,
-          "warning",
-          "D27",
-        ),
-      );
+      if (ctx.termMappingMatch) {
+        coding.extension = [{ url: TERM_MAPPING_MATCH_EXTENSION, valueCode: match }];
+      } else {
+        diags.push(
+          lossy(
+            ctx,
+            "D27",
+            `match \`${match}\` (FHIR Coding only expresses \`=\`)`,
+            "warning",
+            "D27",
+          ),
+        );
+      }
     }
     if (o.purpose !== undefined) diags.push(lossy(ctx, "R02", "`purpose`"));
-    return ok(codePhraseToCoding(o.target), diags);
+    return ok(coding, diags);
   },
   toOpenEhr(f, ctx) {
     if (!isRec(f)) return notObject(ctx, "Coding");
     if (str(f.code) === undefined) {
       return failWith("fc-datatype-invalid", "Coding without `code`", ctx);
     }
-    // `match` is hard coded to `=` by the spec
-    return ok({ _type: "TERM_MAPPING", match: "=", target: codingToCodePhrase(f, str(f.display)) });
+    let match = "=";
+    if (ctx.termMappingMatch && Array.isArray(f.extension)) {
+      const e = f.extension.find((x) => isRec(x) && x.url === TERM_MAPPING_MATCH_EXTENSION);
+      if (isRec(e) && str(e.valueCode) !== undefined) match = e.valueCode as string;
+    }
+    const diags = userSelectedLoss(ctx, f.userSelected !== undefined);
+    return ok({
+      _type: "TERM_MAPPING",
+      match,
+      target: carryUserSelected(f, codingToCodePhrase(f, str(f.display)), ctx),
+    }, diags);
   },
 };
 
@@ -199,10 +227,7 @@ export const textCoding: Codec<Rec, Rec> = {
     const out: Rec = { _type: "DV_TEXT", value: display };
     const m = mappingsFromCodings([f], ctx);
     if (m.length) out.mappings = m;
-    return ok(
-      out,
-      f.userSelected !== undefined ? [lossy(ctx, "D27", "`userSelected`", "info", "D27")] : [],
-    );
+    return ok(out, userSelectedLoss(ctx, f.userSelected !== undefined));
   },
 };
 
@@ -235,12 +260,7 @@ export const textCodeableConcept: Codec<Rec, Rec> = {
     const out: Rec = { _type: "DV_TEXT", value };
     const m = mappingsFromCodings(codings, ctx);
     if (m.length) out.mappings = m;
-    return ok(
-      out,
-      codings.some((c) => c.userSelected !== undefined)
-        ? [lossy(ctx, "D27", "`userSelected`", "info", "D27")]
-        : [],
-    );
+    return ok(out, userSelectedLoss(ctx, codings.some((c) => c.userSelected !== undefined)));
   },
 };
 
@@ -248,10 +268,10 @@ export const textCodeableConcept: Codec<Rec, Rec> = {
 
 /**
  * Pick the coding that becomes `defining_code`: the first one whose system equals
- * `hints.terminology` if given (spec: same terminology on both sides), otherwise the first coding.
+ * `terminology` if given (spec: same terminology on both sides), otherwise the first coding.
  */
 function pickDefining(codings: Rec[], ctx: CodecCtx): number {
-  const want = ctx.hints?.terminology;
+  const want = ctxStr(ctx, "terminology");
   if (want) {
     const i = codings.findIndex((c) => str(c.system) === want);
     if (i >= 0) return i;
@@ -267,7 +287,7 @@ export const codedTextCodeableConcept: Codec<Rec, Rec> = {
       return failWith("fc-datatype-invalid", "DV_CODED_TEXT without defining_code", ctx);
     }
     const diags = dropped(o, TEXT_ONLY_ATTRS, ctx, "R02");
-    const coding = [codePhraseToCoding(o.defining_code)];
+    const coding = [carryUserSelected(o.defining_code, codePhraseToCoding(o.defining_code), ctx)];
     for (const m of Array.isArray(o.mappings) ? o.mappings.filter(isRec) : []) {
       const r = termMappingCoding.toFhir(m, ctx);
       diags.push(...r.diagnostics);
@@ -303,9 +323,7 @@ export const codedTextCodeableConcept: Codec<Rec, Rec> = {
         ),
       );
     }
-    if (codings.some((c) => c.userSelected !== undefined)) {
-      diags.push(lossy(ctx, "D27", "`userSelected`", "info", "D27"));
-    }
+    diags.push(...userSelectedLoss(ctx, codings.some((c) => c.userSelected !== undefined)));
     const out: Rec = {
       _type: "DV_CODED_TEXT",
       value,
@@ -329,7 +347,11 @@ export const codedTextCoding: Codec<Rec, Rec> = {
       diags.push(lossy(ctx, "R02", "term mappings (Coding holds one coding)"));
     }
     return ok(
-      codePhraseToCoding(o.defining_code, str(o.value) ?? str(o.defining_code.preferred_term)),
+      carryUserSelected(
+        o.defining_code,
+        codePhraseToCoding(o.defining_code, str(o.value) ?? str(o.defining_code.preferred_term)),
+        ctx,
+      ),
       diags,
     );
   },
@@ -348,18 +370,16 @@ export const codedTextCoding: Codec<Rec, Rec> = {
         ),
       ]
       : [];
-    if (f.userSelected !== undefined) {
-      diags.push(lossy(ctx, "D27", "`userSelected`", "info", "D27"));
-    }
+    diags.push(...userSelectedLoss(ctx, f.userSelected !== undefined));
     return ok({
       _type: "DV_CODED_TEXT",
       value: display ?? code,
-      defining_code: codingToCodePhrase(f),
+      defining_code: carryUserSelected(f, codingToCodePhrase(f), ctx),
     }, diags);
   },
 };
 
-/** FHIR `code`: bound to one terminology, which the mapping names with `hints.terminology`. */
+/** FHIR `code`: bound to one terminology, which the mapping names with `terminology`. */
 export const codedTextCode: Codec<Rec, string> = {
   openehrType: "DV_CODED_TEXT",
   fhirType: "code",
@@ -382,11 +402,11 @@ export const codedTextCode: Codec<Rec, string> = {
     if (typeof f !== "string") {
       return failWith("fc-datatype-invalid", "expected a code string", ctx);
     }
-    const t = ctx.hints?.terminology;
+    const t = ctxStr(ctx, "terminology");
     if (!t) {
       return failWith(
         "fc-datatype-missing-hint",
-        "FHIR `code` -> DV_CODED_TEXT needs `hints.terminology` (terminology id)",
+        "FHIR `code` -> DV_CODED_TEXT needs `terminology` (terminology id)",
         ctx,
       );
     }

@@ -10,7 +10,7 @@ import type { CodecCtx } from "./types.ts";
 const ctx: CodecCtx = {
   dateTimeNormalisation: "lexical",
   proportionExtensions: true,
-  hints: { proportionType: "ratio" },
+  proportionType: "ratio",
 };
 const root = new URL("../../fixtures/golden/", import.meta.url);
 

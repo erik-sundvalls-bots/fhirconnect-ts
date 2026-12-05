@@ -7,6 +7,8 @@ import { dateDate, dateTimeDateTime } from "./temporal.ts";
 import {
   clean,
   codePhrase,
+  ctxOrdinal,
+  ctxStr,
   diag,
   failWith,
   isRec,
@@ -85,18 +87,18 @@ const TEMPORAL = {
 
 /**
  * DV_INTERVAL<DV_DATE_TIME|DV_DATE> <-> Period. D28: the spec does not define this pairing, so it is
- * refused unless the mapping names the interval's element type with `hints.intervalOf`.
+ * refused unless the mapping names the interval's element type with `intervalOf`.
  */
 export const intervalPeriod: Codec<Rec, Rec> = {
   openehrType: "DV_INTERVAL",
   fhirType: "Period",
   toFhir(o, ctx) {
     if (!isRec(o)) return notObject(ctx, "DV_INTERVAL");
-    const of = ctx.hints?.intervalOf as keyof typeof TEMPORAL | undefined;
+    const of = ctxStr(ctx, "intervalOf") as keyof typeof TEMPORAL | undefined;
     if (!of || !(of in TEMPORAL)) {
       return failWith(
         "fc-datatype-refused",
-        "DV_INTERVAL -> Period is unspecified (D28): name the element type with hints.intervalOf (DV_DATE_TIME or DV_DATE)",
+        "DV_INTERVAL -> Period is unspecified (D28): name the element type with intervalOf (DV_DATE_TIME or DV_DATE)",
         ctx,
         "D28",
       );
@@ -117,11 +119,11 @@ export const intervalPeriod: Codec<Rec, Rec> = {
   },
   toOpenEhr(f, ctx) {
     if (!isRec(f)) return notObject(ctx, "Period");
-    const of = ctx.hints?.intervalOf as keyof typeof TEMPORAL | undefined;
+    const of = ctxStr(ctx, "intervalOf") as keyof typeof TEMPORAL | undefined;
     if (!of || !(of in TEMPORAL)) {
       return failWith(
         "fc-datatype-refused",
-        "Period -> DV_INTERVAL is unspecified (D28): name the element type with hints.intervalOf (DV_DATE_TIME or DV_DATE)",
+        "Period -> DV_INTERVAL is unspecified (D28): name the element type with intervalOf (DV_DATE_TIME or DV_DATE)",
         ctx,
         "D28",
       );
@@ -165,7 +167,7 @@ function ordinalCodec(type: "DV_ORDINAL" | "DV_SCALE"): Codec<Rec, Rec> {
         lossy(
           ctx,
           "R04",
-          "`value` (kept by the archetype, restore it with hints.ordinalValue)",
+          "`value` (kept by the archetype, restore it with ordinalValue)",
           "info",
         ),
       );
@@ -184,15 +186,14 @@ function ordinalCodec(type: "DV_ORDINAL" | "DV_SCALE"): Codec<Rec, Rec> {
     toOpenEhr(f, ctx) {
       const r = codedTextCodeableConcept.toOpenEhr(f, ctx);
       if (!r.ok) return r;
-      const raw = ctx.hints?.ordinalValue;
-      const value = raw === undefined ? undefined : Number(raw);
+      const value = ctxOrdinal(ctx);
       if (
         value === undefined || !Number.isFinite(value) ||
         (type === "DV_ORDINAL" && !Number.isInteger(value))
       ) {
         return failWith(
           "fc-datatype-missing-hint",
-          `${type}.value is not in FHIR: give it with hints.ordinalValue (spec: a manual mapping)`,
+          `${type}.value is not in FHIR: give it with ordinalValue (spec: a manual mapping)`,
           ctx,
           undefined,
           r.diagnostics,
@@ -315,11 +316,11 @@ export const parsableAttachment: Codec<Rec, Rec> = {
     }
     const diags: Diagnostic[] = [];
     // spec: contentType is derived from the formalism; the mapping may name it explicitly
-    const ct = ctx.hints?.contentType ?? (o.formalism.includes("/") ? o.formalism : undefined);
+    const ct = ctxStr(ctx, "contentType") ?? (o.formalism.includes("/") ? o.formalism : undefined);
     if (ct === undefined) {
       return failWith(
         "fc-datatype-missing-hint",
-        `formalism \`${o.formalism}\` is not a media type: give it with hints.contentType`,
+        `formalism \`${o.formalism}\` is not a media type: give it with contentType`,
         ctx,
       );
     }
@@ -350,7 +351,7 @@ export const parsableAttachment: Codec<Rec, Rec> = {
     for (const k of ["url", "hash", "size", "creation", "title"]) {
       if (f[k] !== undefined) diags.push(lossy(ctx, "R09", `Attachment.${k}`));
     }
-    const out: Rec = { _type: "DV_PARSABLE", value, formalism: ctx.hints?.formalism ?? ct };
+    const out: Rec = { _type: "DV_PARSABLE", value, formalism: ctxStr(ctx, "formalism") ?? ct };
     if (str(f.language)) out.language = codePhrase("ISO_639-1", f.language as string);
     return ok(out, diags);
   },
