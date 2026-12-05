@@ -38,3 +38,17 @@ export type {
   EngineAdapter,
   MatrixReport,
 } from "./types.ts";
+
+export {
+  buildMatrixDocument,
+  pairwiseCell,
+  renderMatrixMarkdown,
+  runAdapterOnJobs,
+  vsSpec,
+  writeMatrixReports,
+} from "./matrix.ts";
+export type { AdapterRun, ImplVsSpec, MatrixDocument, PairCell } from "./matrix.ts";
+export { classifyLeaf, tagDivergences } from "./dids.ts";
+export type { DivergenceId, TaggedDivergence } from "./dids.ts";
+export { probeAdapters } from "./probe.ts";
+export type { AdapterAvailability } from "./probe.ts";

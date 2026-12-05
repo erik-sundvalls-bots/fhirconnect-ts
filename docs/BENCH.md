@@ -7,6 +7,7 @@ Markdown + JSON report.
 ```sh
 deno task bench              # fhirconnect-ts adapter (default CI path, no JVM)
 deno task bench:stage        # copy mappings/OPTs from $FC_WORK and rewrite meta.json
+deno task bench:matrix       # pairwise impl×impl F1 + vs-oracle D-ids, cold/warm, RSS
 ```
 
 Reports land in `bench-out/bench-report.md` and `bench-out/bench-report.json`
@@ -21,10 +22,14 @@ spec|openfhir-compat|roundtrip`, `--golden-only`, `--roundtrip-only`, `--root`,
 2. **Round trip.** `tofhir` fixtures run openEHR→FHIR→openEHR; `toopenehr`
    fixtures run FHIR→openEHR→FHIR. The recovered document is compared to the
    original input with the `roundtrip` ignore profile.
-3. **Impl × impl** (optional). The same jobs can be replayed with
-   `--adapter openfhir` (local `oracle/run.sh`) or `--adapter dotnet` (the MIT
-   pre-alpha CLI; vital status only). Pairwise F1 is then just two reports
-   compared offline; a programmatic pairwise runner can be added later.
+3. **Impl × impl matrix.** `deno task bench:matrix` probes available adapters
+   (fhirconnect-ts always; openFHIR when a JDK and `oracle/run.sh` plus classes
+   are present; dotnet when the CLI and project are present), runs them on the
+   same golden inputs, and writes `bench-out/matrix/matrix.md` and `matrix.json`.
+   The report is a pairwise mean-F1 grid (spec profile, jobs both completed),
+   per-impl vs-oracle scores with D-id tags where a leaf is distinctive (D08,
+   D09, D10, D12, D13, D15, D16), and cold/warm wall time plus RSS high-water
+   per adapter. Flags: `--root`, `--out`, `--limit N`, `--only fhirconnect-ts,openfhir,dotnet`.
 
 The openFHIR self-round-trip bar from NOTES §3.3 is stored in
 `packages/bench/thresholds.ts` and is only ever raised: **mean recall 90.3 %,
