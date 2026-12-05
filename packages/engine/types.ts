@@ -84,6 +84,8 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    */
   unknownContextParams?: "reject" | "ignore";
   hooks?: Hooks;
+  /** Template index of the composition (from `openEhrModel.index`); needed for path-aware reading. */
+  template?: OpenEhrTemplateIndex;
 }
 
 export interface ToFhirResult {

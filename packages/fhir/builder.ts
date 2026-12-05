@@ -192,8 +192,9 @@ export class Builder implements FhirBuilder {
   }
 
   private walk(h: Handle, path: string, occ: number[]): Handle {
-    if (h.leaf) throw new FhirError("fc-fhir-path", `cannot navigate below a primitive: ${path}`);
     const segs = parsePath(path);
+    if (segs.length === 0) return h; // same node (keeps primitive leaf handles)
+    if (h.leaf) throw new FhirError("fc-fhir-path", `cannot navigate below a primitive: ${path}`);
     let obj = h.obj!;
     let ctx = h.ctx!;
     let leaf: Leaf | undefined;

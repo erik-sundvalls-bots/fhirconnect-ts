@@ -188,3 +188,19 @@ From external research C; each row needs confirmation against the spec data-type
 - 75 of 636 oracle jobs still error (see `golden/ERRORS.tsv`): includes inputs from the wrong template (pseudo-person), mappings referencing absent template nodes, FLAT parts the template lacks.
 - Oracle outputs capture openFHIR's *quirks* (e.g. `#uuid` ids, `territory=DE`); goldens are labelled `oracle-output`, never "expected".
 - `Provenance` absence on `/openfhir/tofhir` and Provenance presence on `/$tofhir`: verified on one template only.
+
+
+## WP7 engine notes (openEHR -> FHIR slice)
+
+- **D08 is direction-dependent.** Oracle (openFHIR) keeps date/time *lexical* on to-FHIR even though the
+  `openfhir-compat` profile says `dateTimeNormalisation: "normalised"`; normalisation (UTC/`Z`) is only observed
+  on to-openEHR. The golden slice tests therefore override the compat profile to `"lexical"` for to-FHIR.
+  TODO: split the profile field per direction.
+- **D32 (compat only):** openFHIR invents `Coding.display = DV_CODED_TEXT.value`.
+- **D33 (observed, compat):** `onset.as(Period).start|end` rules are deferred; the Period is dropped when another
+  type (e.g. `dateTime`) already filled the same choice element. Candidate for spec behaviour: emit Period only.
+- **Manual selection by openEHR value:** manual items carrying `openehr` conditions are selected on
+  `terminology_id` + `code_string` only; the `value` (display text) condition is ignored (oracle input carries
+  localised text, e.g. "Festgestellt" vs "Established").
+- `fhirCondition` on a rule *with* `manual` is currently not evaluated as a filter (TODO with slice stamping).
+- WP6 `terminologyOf` now trims the terminology name before `(version)` (was producing `...icd-10 ` with a trailing space).
