@@ -1,12 +1,14 @@
 /**
  * Vertical slice: KDS Vitalstatus openEHR -> FHIR against the openFHIR oracle pairs
  * (fixtures/golden/<set>/<vitalstatus>/tofhir), mappings from fixtures/stage (WP9), semantic diff
- * from packages/bench. WP2 compiler is still the internal `miniCompile` adapter (TODO).
+ * from packages/bench. compiled with the WP2 compiler against the real OPT.
  */
 import { assert, assertEquals } from "@std/assert";
 import { type MappingFile, parseMappingFile } from "@fhirconnect/model";
 import { diff } from "../bench/semdiff.ts";
-import { initEngine, miniCompile, toFhir } from "./mod.ts";
+import { compile } from "@fhirconnect/compile";
+import { indexOptXml } from "@fhirconnect/openehr";
+import { initEngine, toFhir } from "./mod.ts";
 
 const ROOT = new URL("../../fixtures/", import.meta.url);
 
@@ -40,6 +42,7 @@ const SETS = [
     base: "core/kds/core",
     project: "projects/org.highmed/KDS/vitalstatus",
     golden: "core",
+    opt: "core/kds/vitalstatus/KDS_Vitalstatus.opt",
     pairs: 8,
   },
   {
@@ -47,6 +50,7 @@ const SETS = [
     base: "lib",
     project: "projects/org.highmed/KDS/vitalstatus",
     golden: "lib",
+    opt: "lib/projects/org.highmed/KDS/resources/openehr/templates/KDS_Vitalstatus.opt",
     pairs: 3,
   },
 ];
@@ -56,22 +60,14 @@ await initEngine({ resourceTypes: ["Observation"] });
 for (const set of SETS) {
   Deno.test(`slice: KDS Vitalstatus openEHR -> FHIR vs oracle (${set.name})`, async () => {
     const files = await load(set.base, [set.project, ...MODELS]);
-    const { program, diagnostics } = miniCompile(
-      files,
-      "KDS_Vitalstatus.context",
-      "KDS_Vitalstatus",
-    );
+    const index = indexOptXml(await Deno.readTextFile(new URL(`stage/${set.opt}`, ROOT)));
+    const { program, diagnostics } = compile({ files }, "KDS_Vitalstatus.context", index);
     assert(program, JSON.stringify(diagnostics));
-    const unsupported = [
-      ...new Set(
-        diagnostics.filter((d) => d.code === "fc-engine-unsupported-rule").map((d) => d.mapping),
-      ),
-    ];
-    console.log(`${set.name}: unsupported rules (reported, not silently dropped):`, unsupported);
 
     const golden = new URL(`golden/${set.golden}/`, ROOT);
     const dir = [...Deno.readDirSync(golden)].find((e) => e.name.includes("vitalstatus"))!.name;
     const base = new URL(`${dir}/tofhir/`, golden);
+    const seen = new Map<string, number>();
     const f1c: number[] = [], f1s: number[] = [];
     for (const e of Deno.readDirSync(base)) {
       const input = JSON.parse(await Deno.readTextFile(new URL(`${e.name}/input.json`, base)));
@@ -97,10 +93,13 @@ for (const set of SETS) {
       assertEquals(spec.missing.map((m) => m[0]), [
         "/entry[]/resource/valueCodeableConcept/coding[]/display",
       ], e.name);
+      const codes = toFhir(input, program!, { idStrategy: "none" }).diagnostics.map((d) => d.code);
+      for (const c of codes) seen.set(c, (seen.get(c) ?? 0) + 1);
       f1c.push(compat.f1);
       f1s.push(spec.f1);
     }
     assertEquals(f1c.length, set.pairs);
+    console.log(`${set.name}: executor diagnostics`, Object.fromEntries(seen));
     console.log(`${set.name}: F1 openfhir-compat`, f1c, "spec", f1s.map((x) => x.toFixed(3)));
   });
 }
