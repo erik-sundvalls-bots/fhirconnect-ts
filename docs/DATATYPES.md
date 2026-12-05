@@ -1,0 +1,48 @@
+# Datatype codecs (`packages/datatypes`)
+
+One `Codec` per (openEHR RM type, FHIR R4 type) pair, both directions, looked up with
+`defaultRegistry.get("DV_QUANTITY", "Quantity")`. Inputs and outputs are plain canonical JSON
+(openEHR JSON with or without `_type`, FHIR JSON). Codecs never throw on data problems: they return
+`{ ok, value, diagnostics }`. A missing pair is `undefined` (the engine fails loudly, like
+`fc-unpaired-types`).
+
+| openEHR | FHIR | Notes |
+|---|---|---|
+| `DV_TEXT` | `string`, `Coding`, `CodeableConcept` | codings <-> `mappings` |
+| `DV_CODED_TEXT` | `CodeableConcept`, `Coding`, `code` | `defining_code` = coding with `hints.terminology`, else first; rest -> `mappings`; `code` needs `hints.terminology` |
+| `CODE_PHRASE` | `Coding`, `string` (`system::code`) | |
+| `TERM_MAPPING` | `Coding` | `match` is `=` |
+| `STRING` | `Coding` | `system::code` |
+| `DV_QUANTITY` | `Quantity`, `integer`, `decimal` | primitives: units `"1"`; comparator <-> `magnitude_status` |
+| `DV_COUNT` | `integer`, `Quantity`, `Count` | |
+| `DV_BOOLEAN` | `boolean` | |
+| `DV_PROPORTION` | `Ratio` | percent only by default (D09); other kinds need `proportionExtensions`; FHIR -> openEHR needs `hints.proportionType` |
+| `DV_DATE`, `DV_TIME`, `DV_DATE_TIME` | `date`, `time`, `dateTime`/`instant` | lexical by default, `normalised` = UTC (D08) |
+| `DV_DURATION` | `Duration` | UCUM `a mo wk d h min s` (+ `ms` from FHIR); composites normalised (R06) |
+| `DV_IDENTIFIER` | `Identifier` | `type` <-> first coding `system::code`; `assigner` <-> `assigner` |
+| `DV_URI`, `DV_EHR_URI` | `url`/`uri`, `Reference` | `DV_EHR_URI` is string-level only; link resolution is the engine's |
+| `PARTY_IDENTIFIED` | `Reference` | `name` <-> `display`, first identifier <-> `identifier`; demographics resolution is the engine's |
+| `DV_INTERVAL` | `Range` (quantity), `Period` | `Period` refused unless `hints.intervalOf` names `DV_DATE_TIME`/`DV_DATE` (D28) |
+| `DV_ORDINAL`, `DV_SCALE` | `CodeableConcept` | `value` is not in FHIR: `hints.ordinalValue` restores it (R04); `DV_SCALE` has no spec mapping (info diagnostic) |
+| `DV_MULTIMEDIA`, `DV_PARSABLE` | `Attachment` | `hash` only for SHA-1; `DV_PARSABLE` needs a media type formalism or `hints.contentType` |
+| `NULL_FLAVOUR` (`{null_flavour, null_reason}`) | `code` (data-absent-reason) | spec table; matching `null_reason` wins |
+
+Diagnostic codes: `fc-datatype-lossy` (round-trip loss class in `message`, R01-R11), `-refused`
+(D09, D28), `-invalid`, `-unpairable`, `-missing-hint`, `-defaulted`, `-inconsistent`,
+`-timezone-missing`, `-unspecified`.
+
+## Spec findings
+
+- The NULL_FLAVOUR table labels the code `253` rows "unknown"; the openEHR terminology names 253
+  "no information" and 271 "unknown". The codecs use the terminology names, and map FHIR `unknown`
+  to 271 and the other absent reasons to 253.
+- `DV_DATE_TIME -> Period` (spec table) does not say which end an openEHR value fills; not
+  implemented (no codec registered).
+- `DV_IDENTIFIER.issuer` and FHIR `Identifier.system/use/period` have no counterpart in the spec
+  table, so they are reported as lossy (R10), not invented.
+
+## Not done yet
+
+`PARTICIPATION`, `PARTY_SELF/RELATED`, `EVENT`/`HISTORY` (needs the engine; `HISTORY` is WIP in the
+spec), `Timing`, FHIR `Range` <-> `normal_range` placement, `DV_QUANTITY` precision from lexical
+decimals, `R08` (needs the template), `instant` <-> `DV_DATE_TIME` in `normalised` mode for partials.
