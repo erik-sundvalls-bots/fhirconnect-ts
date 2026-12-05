@@ -1,0 +1,745 @@
+import type { ConditionSpec, Diagnostic, MappingFile, MappingRule } from "@fhirconnect/model";
+import type { OpenEhrTemplateIndex, TemplateNode } from "@fhirconnect/openehr";
+import type {
+  Compile,
+  CompiledProgram,
+  CompiledRule,
+  CompileOptions,
+  FhirVersion,
+  MappingSet,
+} from "./types.ts";
+
+/** How an openEHR path met the template index. */
+export interface PathResolution {
+  /** `node`: found as written; `attribute`: found up to a trailing RM attribute (`remainder`); `none`: not found. */
+  kind: "node" | "attribute" | "none";
+  nodes: { path: string; rmType: string }[];
+  remainder?: string;
+  /** Set when the index could not parse the path. */
+  error?: string;
+}
+
+interface Scope {
+  archetypeRoot?: string;
+  openehr?: string;
+  fhir?: string;
+  resource: string;
+  parentId?: string;
+  model: MappingFile;
+  /** Unique per place a model is entered (slot parent id, model name, root index). */
+  instance: string;
+  direction: CompiledRule["direction"];
+}
+
+interface LooseSpec {
+  mappings?: MappingRule[];
+  extension?: string;
+  extends?: string;
+  unidirectional?: string;
+  openEhrConfig?: { archetype?: string };
+  fhirConfig?: { structureDefinition?: string };
+}
+const looseSpec = (f: MappingFile): LooseSpec => ((f.ast as { spec?: LooseSpec }).spec ?? {});
+
+const VERSIONS: FhirVersion[] = ["R4", "R4B", "R5"];
+
+function deepFreeze<T>(o: T): T {
+  if (o && typeof o === "object" && !Object.isFrozen(o)) {
+    Object.freeze(o);
+    for (const v of Object.values(o as object)) deepFreeze(v);
+  }
+  return o;
+}
+
+const join = (base: string, rest: string) =>
+  base === "/" || base === ""
+    ? `/${rest.replace(/^\//, "")}`
+    : `${base}/${rest.replace(/^\//, "")}`;
+
+export const compile: Compile = (set: MappingSet, contextName, template, opts = {}) => {
+  const c = new Compiler(set, template, opts);
+  return c.run(contextName);
+};
+
+class Compiler {
+  diagnostics: Diagnostic[] = [];
+  rules: CompiledRule[] = [];
+  #byName = new Map<string, MappingFile[]>();
+  #fhirVersion: FhirVersion = "R4";
+  #rootsCache = new Map<string, TemplateNode[]>();
+  #seenIds = new Set<string>();
+
+  constructor(
+    set: MappingSet,
+    private idx: OpenEhrTemplateIndex,
+    private opts: CompileOptions,
+  ) {
+    for (const f of set.files) this.#byName.set(f.name, [...(this.#byName.get(f.name) ?? []), f]);
+  }
+
+  diag(
+    severity: Diagnostic["severity"],
+    code: string,
+    message: string,
+    file?: MappingFile,
+    yamlPath?: string,
+    extra: Partial<Diagnostic> = {},
+  ) {
+    const p = file && yamlPath !== undefined ? file.locate?.(yamlPath) : undefined;
+    this.diagnostics.push({
+      severity,
+      code,
+      message,
+      ...(file ? { file: file.source.path } : {}),
+      ...(yamlPath !== undefined ? { yamlPath } : {}),
+      ...(p ? { line: p.line, column: p.column } : {}),
+      ...extra,
+    });
+  }
+
+  /** Registry lookup by `metadata.name` (D03): strict = ambiguity is an error; first-wins = nearest folder, then declaration order. */
+  lookup(
+    name: string,
+    kinds: MappingFile["kind"][],
+    from: MappingFile,
+    where: string,
+  ): MappingFile | undefined {
+    let all = (this.#byName.get(name) ?? []).filter((f) => kinds.includes(f.kind));
+    if (all.length === 0 && kinds.includes("model")) {
+      // Grammar v0.0.1 files refer to models by archetype id (`openEHR-EHR-OBSERVATION.height.v2`).
+      all = [...this.#byName.values()].flat().filter((f) =>
+        f.kind === "model" && looseSpec(f).openEhrConfig?.archetype === name
+      );
+      if (all.length > 0) {
+        this.diag(
+          "info",
+          "fc-compile-name-by-archetype-id",
+          `${JSON.stringify(name)} resolved through openEhrConfig.archetype`,
+          from,
+          where,
+        );
+      }
+    }
+    if (all.length === 0) {
+      this.diag(
+        "error",
+        "fc-compile-unresolved-name",
+        `${kinds.join("/")} mapping ${JSON.stringify(name)} is not in the set`,
+        from,
+        where,
+      );
+      return undefined;
+    }
+    if (all.length === 1) return all[0];
+    const strict = (this.opts.resolution ?? "strict") === "strict";
+    this.diag(
+      strict ? "error" : "warning",
+      "fc-compile-ambiguous-name",
+      `${JSON.stringify(name)} is defined in ${all.length} files (${
+        all.map((f) => f.source.path).join(", ")
+      })`,
+      from,
+      where,
+      { divergence: "D03" },
+    );
+    if (strict) return undefined;
+    const dir = (p: string) => p.split("/").slice(0, -1);
+    const common = (a: string[], b: string[]) => {
+      let i = 0;
+      while (i < a.length && i < b.length && a[i] === b[i]) i++;
+      return i;
+    };
+    const fromDir = dir(from.source.path);
+    return all.map((f, i) => ({ f, i, s: common(dir(f.source.path), fromDir) }))
+      .sort((a, b) => b.s - a.s || a.i - b.i)[0].f;
+  }
+
+  run(contextName: string): { program?: CompiledProgram; diagnostics: Diagnostic[] } {
+    const ctxs = (this.#byName.get(contextName) ?? []).filter((f) => f.kind === "context");
+    if (ctxs.length === 0) {
+      this.diag(
+        "error",
+        "fc-compile-context-not-found",
+        `context ${JSON.stringify(contextName)} is not in the set`,
+      );
+      return { diagnostics: this.diagnostics };
+    }
+    if (ctxs.length > 1) {
+      this.diag(
+        "error",
+        "fc-compile-ambiguous-name",
+        `context ${JSON.stringify(contextName)} is defined ${ctxs.length} times`,
+        ctxs[0],
+        "/metadata/name",
+        { divergence: "D03" },
+      );
+      return { diagnostics: this.diagnostics };
+    }
+    const ctx = ctxs[0];
+    if (ctx.ast.kind !== "context") throw new Error("unreachable");
+    const spec = ctx.ast.spec?.version;
+    if (spec && !(VERSIONS as string[]).includes(spec)) {
+      this.diag(
+        "warning",
+        "fc-compile-fhir-version",
+        `FHIR version ${spec} is not supported, compiling as R4`,
+        ctx,
+        "/spec/version",
+      );
+    } else if (spec) this.#fhirVersion = spec as FhirVersion;
+    if (this.opts.fhirVersion) this.#fhirVersion = this.opts.fhirVersion;
+    const tid = ctx.ast.context.template?.id;
+    if (tid && tid !== this.idx.templateId) {
+      this.diag(
+        "warning",
+        "fc-compile-template-mismatch",
+        `context names template ${JSON.stringify(tid)} but the index is ${
+          JSON.stringify(this.idx.templateId)
+        }`,
+        ctx,
+        "/context/template/id",
+      );
+    }
+    this.checkContextGraph(ctx, [contextName]);
+    this.compileContext(ctx, [contextName], undefined, undefined, undefined);
+    if (this.diagnostics.some((d) => d.severity === "error")) {
+      return { diagnostics: this.diagnostics };
+    }
+    const program = deepFreeze({
+      templateId: this.idx.templateId,
+      contextName,
+      fhirVersion: this.#fhirVersion,
+      rules: this.rules,
+      toJSON() {
+        return JSON.parse(
+          JSON.stringify({
+            templateId: this.templateId,
+            contextName,
+            fhirVersion: this.fhirVersion,
+            rules: this.rules,
+          }),
+        );
+      },
+    }) as CompiledProgram;
+    return { program, diagnostics: this.diagnostics };
+  }
+
+  /** The `contexts` lists form a graph; a cycle (a -> b -> a) is an error (openFHIR `slotcontext_cyclic`). */
+  checkContextGraph(ctx: MappingFile, chain: string[]) {
+    if (ctx.ast.kind !== "context") return;
+    for (const [i, n] of (ctx.ast.context.contexts ?? []).entries()) {
+      const sub = this.lookup(String(n), ["context"], ctx, `/context/contexts/${i}`);
+      if (!sub) continue;
+      if (chain.includes(sub.name)) {
+        this.diag(
+          "error",
+          "fc-compile-slot-cycle",
+          `context cycle: ${[...chain, sub.name].join(" -> ")}`,
+          ctx,
+          `/context/contexts/${i}`,
+        );
+      } else this.checkContextGraph(sub, [...chain, sub.name]);
+    }
+  }
+
+  compileContext(
+    ctx: MappingFile,
+    chain: string[],
+    within: string | undefined,
+    fhirBase: string | undefined,
+    parentId: string | undefined,
+  ) {
+    if (ctx.ast.kind !== "context") return;
+    const c = ctx.ast.context;
+    for (const key of ["archetypes", "extensions", "operational"] as const) {
+      for (const [i, n] of (c[key] ?? []).entries()) {
+        this.lookup(
+          String(n),
+          key === "extensions"
+            ? ["extension", "operational"]
+            : key === "operational"
+            ? ["operational"]
+            : ["model"],
+          ctx,
+          `/context/${key}/${i}`,
+        );
+      }
+    }
+    if (!c.start) {
+      this.diag("error", "fc-compile-no-start", "context has no `start`", ctx, "/context");
+      return;
+    }
+    const exts = (c.extensions ?? []).map((n) =>
+      this.lookup(String(n), ["extension"], ctx, "/context/extensions")
+    ).filter((f): f is MappingFile => !!f);
+    const ordered = (this.opts.extensionOrder ?? "declaration") === "name"
+      ? [...exts].sort((a, b) => a.name.localeCompare(b.name))
+      : exts;
+    const start = this.lookup(c.start, ["model"], ctx, "/context/start");
+    if (start) this.compileModel(start, ordered, ctx, chain, within, fhirBase, parentId);
+    for (const [i, n] of (c.operational ?? []).entries()) {
+      const op = this.lookup(String(n), ["operational"], ctx, `/context/operational/${i}`);
+      if (op) this.compileModel(op, ordered, ctx, chain, undefined, undefined, undefined);
+    }
+  }
+
+  roots(archetype: string, within?: string): TemplateNode[] {
+    let all = this.#rootsCache.get(archetype);
+    if (!all) {
+      all = [...this.idx.nodes.values()].filter((n) => n.nodeId === archetype);
+      this.#rootsCache.set(archetype, all);
+    }
+    if (within === undefined || within === "/") return all;
+    return all.filter((n) => n.path === within || n.path.startsWith(within + "/"));
+  }
+
+  compileModel(
+    model: MappingFile,
+    extensions: MappingFile[],
+    ctx: MappingFile,
+    chain: string[],
+    within: string | undefined,
+    fhirBase: string | undefined,
+    parentId: string | undefined,
+  ) {
+    if (model.ast.kind === "context") return;
+    const merged = this.merge(model, extensions);
+    const spec = looseSpec(model);
+    const structure = spec.fhirConfig?.structureDefinition;
+    const resource = fhirBase ?? (structure ? structure.split("/").pop()! : "");
+    const arch = spec.openEhrConfig?.archetype;
+    const direction = spec.unidirectional as CompiledRule["direction"] | undefined;
+    const roots: (string | undefined)[] = arch
+      ? this.roots(arch, within).map((n) => n.path)
+      : [undefined];
+    if (arch && roots.length === 0) {
+      this.diag(
+        "warning",
+        "fc-compile-archetype-not-in-template",
+        `archetype ${arch} (model ${model.name}) is not used in template ${this.idx.templateId}`,
+        model,
+        "/spec/openEhrConfig/archetype",
+      );
+      return;
+    }
+    roots.forEach((root, i) => {
+      const tag = roots.length > 1 ? `@${i}` : "";
+      const key = `${model.name}|${root ?? ""}`;
+      if (this.#active.has(key)) {
+        this.diag(
+          "warning",
+          "fc-compile-slot-cycle",
+          `model ${model.name} would enter itself at ${root ?? "(no root)"}`,
+          model,
+          "/metadata/name",
+        );
+        return;
+      }
+      this.#active.add(key);
+      this.walk(
+        merged,
+        {
+          archetypeRoot: root,
+          resource,
+          model,
+          instance: `${parentId ? parentId + ">" : ""}${model.name}${tag}`,
+          direction: direction ?? "both",
+          ...(fhirBase ? { fhir: fhirBase } : {}),
+          ...(parentId ? { parentId } : {}),
+        },
+        ctx,
+        chain,
+        tag,
+      );
+      this.#active.delete(key);
+    });
+  }
+  #active = new Set<string>();
+
+  #origin = new WeakMap<MappingRule, { file: MappingFile; path: string }>();
+
+  /** Copy of a rule tree that remembers where each rule came from (extension rules keep their own file/path). */
+  clone(rule: MappingRule, file: MappingFile, path: string): MappingRule {
+    const copy: MappingRule = {
+      ...rule,
+      ...(rule.followedBy
+        ? {
+          followedBy: {
+            mappings: rule.followedBy.mappings.map((c, j) =>
+              this.clone(c, file, `${path}/followedBy/mappings/${j}`)
+            ),
+          },
+        }
+        : {}),
+    };
+    const ref = rule.reference as { resourceType?: string; mappings?: MappingRule[] } | undefined;
+    if (ref?.mappings) {
+      copy.reference = {
+        ...ref,
+        mappings: ref.mappings.map((c, j) =>
+          this.clone(c, file, `${path}/reference/mappings/${j}`)
+        ),
+      };
+    }
+    this.#origin.set(copy, { file, path });
+    return copy;
+  }
+
+  /** Locate a rule by name anywhere in the tree; returns its containing array and index. */
+  find(list: MappingRule[], name: string): { arr: MappingRule[]; i: number } | undefined {
+    for (const [i, r] of list.entries()) {
+      if (r.name === name) return { arr: list, i };
+      const inner = r.followedBy ? this.find(r.followedBy.mappings, name) : undefined;
+      if (inner) return inner;
+    }
+    return undefined;
+  }
+
+  /** Apply the extensions of a context to a model: add / append / overwrite (D06 order is the caller's). */
+  merge(model: MappingFile, extensions: MappingFile[]): MappingRule[] {
+    const own: MappingRule[] = looseSpec(model).mappings ?? [];
+    const base: MappingRule[] = own.map((rule, i) => this.clone(rule, model, `/mappings/${i}`));
+    for (const ext of extensions) {
+      if (ext.ast.kind !== "extension" || ext.ast.spec.extends !== model.name) continue;
+      (looseSpec(ext).mappings ?? []).forEach((rule, i) => {
+        const path = `/mappings/${i}`;
+        const verb = rule.extension || looseSpec(ext).extension || "add";
+        if (verb === "add") {
+          const at = base.findIndex((b) => b.name === rule.name);
+          if (at >= 0) base[at] = this.clone(rule, ext, path); // add may overwrite a prior method of the same name
+          else base.push(this.clone(rule, ext, path));
+        } else if (verb === "overwrite") {
+          const hit = this.find(base, rule.name) ?? this.dotted(base, rule.name);
+          if (!hit) {
+            this.diag(
+              "error",
+              "fc-compile-extension-target-missing",
+              `overwrite: no rule named ${JSON.stringify(rule.name)} in ${model.name}`,
+              ext,
+              path,
+              { mapping: rule.name },
+            );
+          } else hit.arr[hit.i] = this.clone(rule, ext, path);
+        } else if (verb === "append") {
+          const target = this.appendTarget(base, rule.appendTo ?? "");
+          if (!target) {
+            this.diag(
+              "error",
+              "fc-compile-extension-target-missing",
+              `append: no rule ${JSON.stringify(rule.appendTo)} in ${model.name}`,
+              ext,
+              path,
+              { mapping: rule.name },
+            );
+          } else {
+            const add = (rule.followedBy?.mappings ?? []).map((r, j) =>
+              this.clone(r, ext, `${path}/followedBy/mappings/${j}`)
+            );
+            target.followedBy = { mappings: [...(target.followedBy?.mappings ?? []), ...add] };
+          }
+        } else {
+          this.diag(
+            "error",
+            "fc-compile-extension-verb",
+            `unknown extension method ${JSON.stringify(verb)}`,
+            ext,
+            path,
+            { mapping: rule.name },
+          );
+        }
+      });
+    }
+    return base;
+  }
+
+  /** `parent.child` names: walk followedBy chains by name. */
+  dotted(base: MappingRule[], name: string): { arr: MappingRule[]; i: number } | undefined {
+    let level = base;
+    let hit: { arr: MappingRule[]; i: number } | undefined;
+    for (const seg of name.split(".")) {
+      const i = level.findIndex((r) => r.name === seg);
+      if (i < 0) return undefined;
+      hit = { arr: level, i };
+      level = level[i].followedBy?.mappings ?? [];
+    }
+    return hit;
+  }
+
+  /** `appendTo: parent.child` walks followedBy chains; a plain name is searched anywhere. */
+  appendTarget(base: MappingRule[], appendTo: string): MappingRule | undefined {
+    let level = base;
+    let hit: MappingRule | undefined;
+    for (const seg of appendTo.split(".")) {
+      hit = level.find((r) => r.name === seg);
+      if (!hit) break;
+      level = hit.followedBy?.mappings ?? [];
+    }
+    if (hit) return hit;
+    const f = this.find(base, appendTo);
+    return f?.arr[f.i];
+  }
+
+  openPath(raw: string | undefined, scope: Scope): string | undefined {
+    if (raw === undefined) return undefined;
+    if (raw.startsWith("$archetype")) {
+      return scope.archetypeRoot === undefined
+        ? undefined
+        : join(scope.archetypeRoot, raw.slice("$archetype".length));
+    }
+    if (raw.startsWith("$composition")) return join("/", raw.slice("$composition".length));
+    if (raw.startsWith("$openehrRoot")) {
+      const base = scope.openehr ?? scope.archetypeRoot;
+      return base === undefined ? undefined : join(base, raw.slice("$openehrRoot".length));
+    }
+    if (raw.startsWith("$")) return undefined; // $reference etc.
+    const base = scope.openehr ?? scope.archetypeRoot;
+    return base === undefined ? raw : join(base, raw);
+  }
+
+  fhirPath(raw: string | undefined, scope: Scope): string | undefined {
+    if (raw === undefined) return undefined;
+    if (raw.startsWith("$resource")) return scope.resource + raw.slice("$resource".length);
+    if (raw.startsWith("$fhirRoot")) {
+      return (scope.fhir ?? scope.resource) + raw.slice("$fhirRoot".length);
+    }
+    if (raw.startsWith("$")) return raw;
+    const base = scope.fhir ?? scope.resource;
+    return base ? `${base}.${raw}` : raw;
+  }
+
+  #resolve(abs: string): TemplateNode[] | undefined {
+    try {
+      return this.idx.resolve(abs);
+    } catch (e) {
+      // The index rejects paths it cannot parse; report it as a typed diagnostic (see resolvePath).
+      this.#lastError = e instanceof Error ? e.message : String(e);
+      return undefined;
+    }
+  }
+  #lastError = "";
+
+  resolvePath(abs: string): PathResolution {
+    const hits = this.#resolve(abs);
+    if (hits === undefined) return { kind: "none", nodes: [], error: this.#lastError };
+
+    if (hits.length > 0) {
+      return { kind: "node", nodes: hits.map((n) => ({ path: n.path, rmType: n.rmType })) };
+    }
+    // Trailing predicate-free segments are RM attributes the template does not constrain.
+    const segs = abs.split("/").filter(Boolean);
+    const tail: string[] = [];
+    while (segs.length > 0 && !segs[segs.length - 1].includes("[")) tail.unshift(segs.pop()!);
+    if (tail.length > 0) {
+      const prefix = segs.length ? "/" + segs.join("/") : "/";
+      const p = this.#resolve(prefix) ?? [];
+      if (p.length > 0) {
+        return {
+          kind: "attribute",
+          nodes: p.map((n) => ({ path: n.path, rmType: n.rmType })),
+          remainder: tail.join("/"),
+        };
+      }
+    }
+    return { kind: "none", nodes: [] };
+  }
+
+  walk(
+    items: MappingRule[],
+    scope: Scope,
+    ctx: MappingFile,
+    chain: string[],
+    tag: string,
+    parent?: string,
+  ) {
+    for (const rule of items) {
+      const o = this.#origin.get(rule);
+      if (!o) throw new Error(`fc-compile-internal: rule ${rule.name} has no origin`);
+      const { file, path } = o;
+      const id = `${scope.instance}:${file === scope.model ? "" : file.name}${path}`;
+      if (this.#seenIds.has(id)) {
+        this.diag(
+          "warning",
+          "fc-compile-duplicate-rule-id",
+          `rule id ${id} produced twice`,
+          file,
+          path,
+        );
+      }
+      this.#seenIds.add(id);
+      const openAbs = this.openPath(rule.with?.openehr, scope);
+      const fhirAbs = this.fhirPath(rule.with?.fhir, scope);
+      let res: PathResolution | undefined;
+      if (rule.with?.openehr !== undefined && !rule.with.openehr.startsWith("$reference")) {
+        if (openAbs === undefined) {
+          this.diag(
+            "warning",
+            "fc-compile-openehr-path-unresolved",
+            `no base for openEHR path ${rule.with.openehr}`,
+            file,
+            `${path}/with/openehr`,
+            { mapping: rule.name },
+          );
+          res = { kind: "none", nodes: [] };
+        } else {
+          res = this.resolvePath(openAbs);
+          if (res.kind === "none") {
+            this.diag(
+              "warning",
+              res.error
+                ? "fc-compile-openehr-path-malformed"
+                : "fc-compile-openehr-path-unresolved",
+              res.error
+                ? `index cannot parse openEHR path ${openAbs}: ${res.error}`
+                : `openEHR path ${openAbs} is not in template ${this.idx.templateId}`,
+              file,
+              `${path}/with/openehr`,
+              { mapping: rule.name },
+            );
+          }
+        }
+      }
+      const conds = (["fhirCondition", "openehrCondition"] as const).flatMap((k) => {
+        const v = rule[k];
+        const list = v === undefined ? [] : Array.isArray(v) ? v : [v];
+        return list.map((cs: ConditionSpec, j) => ({
+          k,
+          cs,
+          at: Array.isArray(v) ? `${path}/${k}/${j}` : `${path}/${k}`,
+        }));
+      });
+      const condResolutions: { path: string; resolution: PathResolution }[] = [];
+      for (const { k, cs, at } of conds) {
+        if (k !== "openehrCondition" || !cs.targetRoot) continue;
+        const abs = this.openPath(cs.targetRoot, scope);
+        if (abs === undefined) continue;
+        const r = this.resolvePath(abs);
+        condResolutions.push({ path: abs, resolution: r });
+        if (r.kind === "none") {
+          this.diag(
+            "warning",
+            r.error ? "fc-compile-openehr-path-malformed" : "fc-compile-openehr-path-unresolved",
+            r.error
+              ? `index cannot parse openEHR condition root ${abs}: ${r.error}`
+              : `openEHR condition root ${abs} is not in template ${this.idx.templateId}`,
+            file,
+            `${at}/targetRoot`,
+            { mapping: rule.name },
+          );
+        }
+      }
+      const out: CompiledRule = {
+        id,
+        origin: { file: file.source.path, yamlPath: path },
+        direction: (rule.unidirectional as CompiledRule["direction"] | undefined) ??
+          scope.direction,
+        openehrPath: openAbs ?? scope.openehr ?? "",
+        fhirPath: fhirAbs ?? scope.fhir ?? "",
+        name: rule.name,
+        model: scope.model.name,
+        ...(parent ?? scope.parentId ? { parent: parent ?? scope.parentId } : {}),
+        ...(rule.type ? { type: rule.type } : {}),
+        ...(res ? { openehrResolution: res } : {}),
+        ...(rule.fhirCondition ? { fhirCondition: rule.fhirCondition } : {}),
+        ...(rule.openehrCondition ? { openehrCondition: rule.openehrCondition } : {}),
+        ...(condResolutions.length ? { conditionResolutions: condResolutions } : {}),
+        ...(rule.manual ? { manual: rule.manual } : {}),
+        ...(rule.mappingCode ? { mappingCode: rule.mappingCode } : {}),
+        ...(rule.participationsFunction
+          ? { participationsFunction: rule.participationsFunction }
+          : {}),
+        ...(rule.link ? { link: rule.link } : {}),
+        ...(rule.with?.value !== undefined ? { value: rule.with.value } : {}),
+        ...(rule.with?.type ? { withType: rule.with.type } : {}),
+        ...(rule.slotArchetype ? { slotArchetype: rule.slotArchetype } : {}),
+        ...(rule.slotContext ? { slotContext: rule.slotContext } : {}),
+        ...(rule.reference
+          ? { referenceResourceType: (rule.reference as { resourceType?: string }).resourceType }
+          : {}),
+        ...(rule.mappingCode === undefined && rule.hierarchy ? { hierarchy: rule.hierarchy } : {}),
+      };
+      this.rules.push(out);
+      const child: Scope = {
+        ...scope,
+        openehr: openAbs ?? scope.openehr,
+        fhir: fhirAbs ?? scope.fhir,
+      };
+      const kids: MappingRule[] = [
+        ...(rule.followedBy?.mappings ?? []),
+        ...((rule.reference as { mappings?: MappingRule[] } | undefined)?.mappings ?? []),
+      ];
+      if (kids.length) this.walk(kids, { ...child, parentId: id }, ctx, chain, tag, id);
+      if (rule.slotArchetype) {
+        const sm = this.lookup(rule.slotArchetype, ["model"], file, `${path}/slotArchetype`);
+        if (sm) {
+          const within = res?.kind === "node" && res.nodes[0].path
+            ? res.nodes[0].path
+            : scope.archetypeRoot;
+          const exts = this.extensionsOf(ctx);
+          this.compileModel(
+            sm,
+            exts,
+            ctx,
+            chain,
+            within,
+            fhirAbs ?? scope.fhir ?? scope.resource,
+            id,
+          );
+        }
+      }
+      if (rule.slotContext) {
+        const sub = this.lookup(rule.slotContext, ["context"], file, `${path}/slotContext`);
+        if (sub) {
+          const declared = ctx.ast.kind === "context" &&
+            (ctx.ast.context.contexts ?? []).includes(sub.name);
+          if (!declared && !chain.includes(sub.name)) {
+            this.diag(
+              "warning",
+              "fc-compile-slot-context-undeclared",
+              `slotContext ${
+                JSON.stringify(sub.name)
+              } is not listed under \`contexts\` of ${ctx.name}`,
+              file,
+              `${path}/slotContext`,
+              { mapping: rule.name },
+            );
+          }
+          if (chain.includes(sub.name)) {
+            this.diag(
+              "error",
+              "fc-compile-slot-cycle",
+              `slotContext cycle: ${[...chain, sub.name].join(" -> ")}`,
+              file,
+              `${path}/slotContext`,
+              { mapping: rule.name },
+            );
+          } else {
+            const within = res?.kind === "node" ? res.nodes[0].path : scope.archetypeRoot;
+            this.compileContext(
+              sub,
+              [...chain, sub.name],
+              within,
+              fhirAbs ?? scope.fhir ?? scope.resource,
+              id,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  #ctxExt = new Map<MappingFile, MappingFile[]>();
+  extensionsOf(ctx: MappingFile): MappingFile[] {
+    let v = this.#ctxExt.get(ctx);
+    if (!v) {
+      const names = ctx.ast.kind === "context" ? ctx.ast.context.extensions ?? [] : [];
+      v = names.flatMap((n) =>
+        (this.#byName.get(String(n)) ?? []).filter((f) => f.kind === "extension").slice(0, 1)
+      );
+      if ((this.opts.extensionOrder ?? "declaration") === "name") {
+        v = [...v].sort((a, b) => a.name.localeCompare(b.name));
+      }
+      this.#ctxExt.set(ctx, v);
+    }
+    return v;
+  }
+}
