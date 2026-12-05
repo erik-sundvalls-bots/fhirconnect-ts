@@ -1,0 +1,120 @@
+# Handoff for Erik (week of 2026-12-07)
+
+Written 2026-12-05, Europe/Stockholm, for you to decide where next week's effort goes, and for any agent (including Google Antigravity) working from this repo alone. The living plan and divergence table stay in [PLAN.md](PLAN.md) and [NOTES.md](NOTES.md). This file is a snapshot of what actually landed.
+
+**Re-checked 11:13 Europe/Stockholm.** `main` includes PRs [#1](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/1)–[#20](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/20) (this handoff is #13). If anything merged after that, trust GitHub over this file.
+
+Repo: [erik-sundvalls-bots/fhirconnect-ts](https://github.com/erik-sundvalls-bots/fhirconnect-ts) (Apache-2.0). Nothing has been published to npm or JSR.
+
+## Status by work package
+
+| WP | On `main` | What's left |
+|---|---|---|
+| **WP0** scaffold | [#1](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/1) | Done. |
+| **WP1** mapping loader | [#5](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/5), [WP1.md](WP1.md) | 128 lib files load under `source-patched`. Keep the published-schema "27 invalid" pin up to date. **D31** = tolerant YAML `"value"#comment`. |
+| **WP2** compiler | [#11](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/11), follow-up [#17](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/17), D-id cleanup [#19](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/19) | **32/36** oracle (context, OPT) combos compile. Unresolved openEHR paths were reduced **1617 → 1438** (`//` and name predicates). The four failing contexts (person, IPS, lab, NEWS2 and similar) are still mostly dangling or ambiguous names. Still to do: openFHIR merger snapshots, compile-time `manual`/`hierarchy`, D07 caret, and the unresolved-name failures. Options: **D35** `missingTemplateNode`, **D36** `pathAxis`. |
+| **WP3** template index + canonical JSON | [#3](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/3) | Implied `_type` is a deserializer config, not an ehrtslib change. Still open: FLAT dialect, browser terminology hook, `{ webTemplate }` input, and [ehrtslib #341](https://github.com/ErikSundvall/ehrtslib/issues/341) (strict mode vs untagged `DV_TEXT`). |
+| **WP4** openEHR source + builder | [#8](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/8) | In use by the executors. |
+| **WP5** FHIR model | [#6](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/6) | R4 element tables, fhirpath.js reader, creation-path builder. |
+| **WP6** datatype codecs | [#4](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/4), [DATATYPES.md](DATATYPES.md); CodecCtx fields in [#9](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/9) | Not yet: `PARTICIPATION`, `PARTY_SELF`/`PARTY_RELATED`, `EVENT`/`HISTORY`, Timing. |
+| **WP7** `toFhir` | [#10](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/10), [#15](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/15) | Wired on `main`. KDS Vitalstatus and KDS Todesursache pin at F1 **1.0** in `openfhir-compat`. Full-corpus `tofhir` is still **0.345**. Biggest gaps: `fhirCondition`/`openehrCondition`, `reference` + `link` + Bundle `urn:uuid`, hierarchy split (one Observation per event), FLAT inputs. **D32**: invent `Coding.display` from `DV_CODED_TEXT.value` only in `openfhir-compat`. **D33**: Period on a choice element may be deferred/dropped. |
+| **WP8** `toOpenEhr` | [#12](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/12), wired in [#18](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/18) | KDS Vitalstatus `toopenehr` **F1 99.1 %** in `openfhir-compat` (P3 gate for that slice). Full-corpus `toopenehr` is still **0.263**. Same rule gaps as WP7. **D34**: our codec writes `preferred_term` from `Coding.display`; ignored only in the compat bench profile. |
+| **WP9** bench harness | [#7](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/7), pairwise matrix [#14](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/14), D10 tag fix [#16](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/16), real adapter [#20](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/20), [BENCH.md](BENCH.md) | `deno task bench` runs the real engine in-process, no JVM. openFHIR and .NET adapters exist for a box with those binaries. No FerroBRIDGE adapter (BUSL). Atlas and extra corpora are evaluated, not staged. |
+| **Profiles** | [#9](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/9), uniqueness of D-ids in [#19](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/19) | `SPEC_DEFAULTS` / `OPENFHIR_COMPAT` cover D01–D30 plus later rows in NOTES. |
+| **WP10** conformance + REST | options exist; no handler yet | Per-D tests (spec vs compat), `$tofhir` / `$toopenehr` Parameters handler, D30 unknown context params. |
+| **WP11** CLI, browser bundle, docs | not started | After the executors are broader. Still no npm/JSR publish. |
+| **WP12** R4B/R5, FLAT, LINKED, … | not started | Phase 2. FLAT input is already a WP7/WP8 gap. |
+
+Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/2).
+
+## Tests and bench numbers (on `main`, 11:13)
+
+- After WP2 (#11) landed, `deno task test` was **107 passed**. Later PRs added more; re-run `deno task ci` after you pull.
+- **Goldens:** 561 committed oracle pairs (192 `tofhir`, 369 `toopenehr`) plus spec REST examples. These are openFHIR outputs, not the spec.
+- **Full-corpus bench, 561 jobs, 0 crashes,** fhirconnect-ts engine, semdiff `openfhir-compat` ignore profile:
+  - engine profile **`spec`**: mean F1 **0.291** (`tofhir` 0.345, `toopenehr` 0.263).
+  - engine profile **`openfhir-compat`**: mean F1 **0.312**. Two contexts are already above 0.95: **lib Todesursache 1.0**, **lib Vitalstatus 1.0**. KDS Vitalstatus `toopenehr` is **99.1 %** in compat (#18).
+- **openFHIR self-run** on the same 561 jobs: **96.2 %** F1, 561/561, warm **~140 ms/job**. fhirconnect-ts is **~0.2 ms/job**.
+- **openFHIR self-round-trip bar** (NOTES §3.3, `packages/bench/thresholds.ts`, only ever raised): mean recall **90.3 %**, median **96.3 %**, mean precision **99.1 %**, on 165/172 canonical compositions.
+- Plan gates still ahead: P2/P3 ≥ 99 % F1 in `openfhir-compat` on the *full* `tofhir` / `toopenehr` golden sets (currently 0.345 / 0.263).
+
+## Critical path
+
+The compiler and both executors are on `main`. Next week is about **raising full-corpus F1**, not about unblocking stubs.
+
+Order that pays off first:
+
+1. Engine rule coverage: `fhirCondition` / `openehrCondition`, `reference` + `link` + Bundle `urn:uuid`, hierarchy split, FLAT inputs.
+2. Compiler: the remaining unresolved / ambiguous names that take down person, IPS, lab, NEWS2 (32/36 contexts already compile).
+3. Then WP10 (conformance + REST) and WP11 (CLI / browser demo).
+
+## Decisions for you
+
+1. **openFHIR Atlas credentials.** [sandbox.open-fhir.com/atlas](https://sandbox.open-fhir.com/atlas/) has a public OpenAPI document (`/$tofhir`, `/$toopenehr`), but every conversion call returns 401. With a demo account it becomes a second oracle. Without one, we stay on the local JVM `oracle/run.sh`. Details: [BENCH.md](BENCH.md).
+2. **[ehrtslib #341](https://github.com/ErikSundvall/ehrtslib/issues/341)** (your issue, still `needs-triage`). Strict `JsonConfigurableDeserializer` rejects an untagged concrete slot that has subtypes (e.g. `COMPOSITION.name`: `DV_TEXT`). The public corpus happens not to hit it, so fhirconnect-ts is not blocked. A reference branch is on `erik-sundvalls-bots/ehrtslib:ref/lean-canonical-implied-type`. Do you want a proper PR into `ErikSundvall/ehrtslib`?
+3. **FerroBRIDGE / BUSL.** Standing rule: observe behaviour only, never copy code or fixtures. Confirm we keep that, even if it means FerroBRIDGE stays out of the CI matrix.
+4. **D-ids are now unique** (#19 added a test). Current assignments: **D31** YAML `#` comments, **D32** invent `Coding.display`, **D33** Period deferral on a choice, **D34** `preferred_term`, **D35** `missingTemplateNode`, **D36** `pathAxis`. New divergences get the next free id and a NOTES row.
+5. **Publishing.** Still no npm/JSR, as agreed. WP11 can do a dry-run only.
+6. **Extra corpora.** IPS / EU lab / Synthea etc. are licence-checked in BENCH.md and not staged. RSO Zuid-Limburg has no licence and must not be copied. Say if you want any of the CC0/Apache candidates added later.
+
+## Suggested split for next week
+
+### Good for Antigravity (repo-only, no JVM)
+
+These can be done from a clone of `main` plus the golden fixtures already in git. Paste the brief below. Prefer **one WP per agent**, branch off latest `main`, rebase before the PR.
+
+| Order | WP | Why it is self-contained |
+|---|---|---|
+| First | **WP7 / WP8 next slices** | Raise full-corpus F1. Start with conditions, then `reference`/`link`/Bundle ids, then hierarchy split, then FLAT if cheap. Score with `deno task bench` against `fixtures/golden`. No need to regenerate the oracle. |
+| Parallel | **WP2 leftovers** | Unresolved/ambiguous names (person, IPS, lab, NEWS2); merger snapshots; compile-time `manual`/`hierarchy`. Fixtures already staged. |
+| Parallel | **WP6 remainders** | `PARTICIPATION`, `PARTY_*`, `EVENT`/`HISTORY`; same pattern as #4. |
+| After F1 moves | **WP10** | Options already named; add per-D tests and a thin REST Parameters handler. |
+| After a broader slice is stable | **WP11** (CLI + brief docs + browser demo, no publish) | Uses public fixtures only. |
+| Optional, your call | **ehrtslib #341** on the bot fork, PR to you for upstream | Isolated TypeScript, existing reference branch. |
+
+### Keep on a Grok Bot box (needs local binaries)
+
+- Regenerate goldens (`bench --regen` / `oracle/run.sh`) against openFHIR (`openfhir@554a83b`).
+- impl×impl runs: fhirconnect-ts vs local openFHIR (already 96.2 % self-F1, ~140 ms/job) vs the .NET CLI.
+- Behaviour-only FerroBRIDGE runs, if you want them (output stays off-repo).
+- Atlas, if you supply credentials.
+- Large optional corpora (Synthea), nightly only.
+
+### Ready-to-paste brief (one WP at a time)
+
+Copy the block, replace the `WP?` line, and give the agent a fresh branch off `main`.
+
+```
+You are working in https://github.com/erik-sundvalls-bots/fhirconnect-ts (Apache-2.0).
+Read docs/HANDOFF.md, then docs/PLAN.md for your WP row (fixtures + definition of done)
+and the frozen interface in packages/<your-package>/types.ts. Do not change another
+package's types.ts unless the brief says to.
+
+WP = <WP7 next slice | WP8 next slice | WP2 leftovers | WP6 remainders | WP10 | WP11>
+
+Rules:
+- GitHub only as erik-sundvalls-bots. One branch, one PR onto main, rebase before opening.
+- Do not merge unless Erik or the brief explicitly says to squash-merge after CI is green.
+- Licence: Apache-2.0 only. You may port from openFHIR (Apache-2.0) with NOTICE attribution.
+  Never copy code, identifiers, or fixtures from FerroBRIDGE or any BUSL source.
+  Use only public test data already in fixtures/ or listed as licensed in docs/BENCH.md.
+  Do not touch RSO Zuid-Limburg material.
+- Tests fail loudly: no skips, no loosened F1 thresholds, no swallowed errors.
+- Do not publish to npm or JSR.
+- Docs stay brief and use neutral examples (no vendor product names).
+- Keep the bundle lean. Prefer Grok Bot credits if you dispatch further workers.
+
+Done means: PLAN.md DoD for that WP, deno task ci green, a short PR body that names
+any new divergence ids (D31–D36 are already taken; see docs/NOTES.md and docs/HANDOFF.md).
+```
+
+For a **WP7 next slice**, add: implement `fhirCondition`/`openehrCondition`, then `reference`/`link` and Bundle `urn:uuid` ids, then hierarchy split (one Observation per event); keep exact F1 assertions against `fixtures/golden`. For **WP8**, add: the same rule coverage in the other direction; outputs should pass ehrtslib `TemplateValidator`. For **WP2 leftovers**, add: drive unresolved paths below 1438 and get the remaining 4/36 contexts compiling, or pin each failure to a typed diagnostic and a NOTES row. For **WP6 remainders**, add: docs/DATATYPES.md and the spec data-type tables; emit `fc-datatype-lossy` for R-class losses.
+
+## How to run what is already here
+
+```sh
+deno task ci          # fmt, lint, typecheck, tests, golden:check, size
+deno task bench       # in-process fhirconnect-ts engine, no JVM
+```
+
+Mappings and OPTs used by the harness live in `fixtures/stage/` (rewritten from the Apache-2.0 pins in NOTICE). Regenerating them or the oracle needs `$FC_WORK` and the Java stack, which is box work, not Antigravity work.

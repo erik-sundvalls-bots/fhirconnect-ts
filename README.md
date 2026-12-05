@@ -5,10 +5,11 @@ v1.0.0 YAML mappings in both directions: openEHR Composition to FHIR R4 and back
 and in browsers, and is built on [ehrtslib](https://github.com/ErikSundvall/ehrtslib) and
 [fhirpath.js](https://github.com/HL7/fhirpath.js). Licence: Apache-2.0.
 
-**Status: scaffolding (WP0).** The public interfaces are frozen in `packages/*/types.ts`; the engine
-functions are stubs that throw `fc-not-implemented`. See [docs/PLAN.md](docs/PLAN.md) for the phased
-plan and work packages, and [docs/NOTES.md](docs/NOTES.md) for the research behind it
-(implementations compared, spec divergences, test corpora).
+**Status:** WP0–WP9 are on `main`: compiler, datatype codecs, `toFhir()` / `toOpenEhr()`, and the
+in-process bench adapter. Full-corpus F1 is still low (see [docs/HANDOFF.md](docs/HANDOFF.md) for
+the 2026-12-05 snapshot, open decisions, and a suggested split for next week). The phased plan is in
+[docs/PLAN.md](docs/PLAN.md); the research and divergence table are in
+[docs/NOTES.md](docs/NOTES.md).
 
 ## Intended API
 
