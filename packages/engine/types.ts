@@ -125,7 +125,7 @@ export type ToOpenEhr = (
   options?: EngineOptions,
 ) => ToOpenEhrResult;
 
-/** Keys of every D01–D30 option (plus the inherited parse/compile knobs they use). */
+/** Keys of every D01–D31 and D37 option (plus the inherited parse/compile knobs they use). */
 export type EngineProfileKeys =
   | "profile"
   | "schema"
@@ -157,7 +157,8 @@ export type EngineProfileKeys =
   | "codedText"
   | "bundleSplit"
   | "unknownContextParams"
-  | "tolerantComments";
+  | "tolerantComments"
+  | "unresolvedName";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -226,6 +227,8 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   unknownContextParams: "reject",
   // D31 (WP1): inherited ParseOptions knob; default matches the loader.
   tolerantComments: true,
+  // D37 (WP2)
+  unresolvedName: "error",
 };
 
 /**
@@ -265,6 +268,7 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   bundleSplit: "profile",
   unknownContextParams: "ignore",
   tolerantComments: true,
+  unresolvedName: "skip",
 };
 
 /** Profile constants for `options.profile`. */

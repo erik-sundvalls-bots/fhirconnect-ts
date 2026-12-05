@@ -101,6 +101,7 @@ export function createFhirconnectAdapter(
       resolution: "first-wins",
       extensionOrder: d.extensionOrder,
       caretSemantics: d.caretSemantics,
+      unresolvedName: d.unresolvedName,
     });
     if (!c.program) {
       const e = c.diagnostics.find((x) => x.severity === "error");
