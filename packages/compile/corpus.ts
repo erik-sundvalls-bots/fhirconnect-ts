@@ -104,14 +104,18 @@ export async function coverage(
     set: { files: MappingFile[] },
     ctx: string,
     idx: OpenEhrTemplateIndex,
-    o: { resolution: "first-wins" },
+    o: { resolution: "first-wins"; unresolvedName?: "error" | "skip" },
   ) => {
     program?: { rules: ReadonlyArray<Record<string, unknown>> };
     diagnostics: { severity: string; code: string; message: string }[];
   },
+  extra: { unresolvedName?: "error" | "skip" } = {},
 ): Promise<Coverage> {
   const l = await load(c);
-  const r = compile({ files: l.files }, l.contextName, l.index, { resolution: "first-wins" });
+  const r = compile({ files: l.files }, l.contextName, l.index, {
+    resolution: "first-wins",
+    ...extra,
+  });
   const diagnostics: Record<string, number> = {};
   for (const d of r.diagnostics) {
     const k = `${d.severity} ${d.code}`;

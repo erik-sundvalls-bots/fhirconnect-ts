@@ -30,6 +30,13 @@ export interface CompileOptions {
    * `descendant` (openFHIR): every segment is a shallowest-descendant match; `//` is a no-op.
    */
   pathAxis?: "child" | "descendant";
+  /**
+   * D37: a mapping named by a context (`archetypes`, `extensions`, `contexts`, `start`) or by a
+   * `slotArchetype` / `slotContext` that is not in the set.
+   * `error` (spec default): `fc-compile-unresolved-name` is an error and no program is produced.
+   * `skip` (openFHIR): the reference is dropped with the warning `fc-compile-unresolved-name`.
+   */
+  unresolvedName?: "error" | "skip";
 }
 
 /**

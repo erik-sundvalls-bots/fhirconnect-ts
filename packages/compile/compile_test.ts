@@ -423,3 +423,31 @@ Deno.test("name shorthand and name-mismatch, D35 skip omits the rule and its chi
     ),
   );
 });
+
+Deno.test("D37 unresolvedName=skip: all 36 oracle combinations compile; dangling names are warnings", async () => {
+  const cs = await combos();
+  const got = [];
+  for (const c of cs) got.push(await coverage(c, compile as never, { unresolvedName: "skip" }));
+  assertEquals(got.filter((g) => g.compiled).length, 36);
+  assertEquals(got.flatMap((g) => g.errors), []);
+  const dangling = got.reduce(
+    (n, g) => n + (g.diagnostics["warning fc-compile-unresolved-name"] ?? 0),
+    0,
+  );
+  assertEquals(got.reduce((n, g) => n + g.rules, 0), 5745);
+  assertEquals(dangling, 10);
+  assertEquals(
+    got.reduce((a, g) => ({
+      node: a.node + g.paths.node,
+      attribute: a.attribute + g.paths.attribute,
+      "name-mismatch": a["name-mismatch"] + g.paths["name-mismatch"],
+      none: a.none + g.paths.none,
+    }), { node: 0, attribute: 0, "name-mismatch": 0, none: 0 }),
+    {
+      node: 3168,
+      attribute: 370,
+      "name-mismatch": 138,
+      none: 1505,
+    },
+  );
+});

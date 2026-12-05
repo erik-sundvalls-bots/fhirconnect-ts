@@ -129,6 +129,7 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D34 | `CODE_PHRASE.preferred_term` on toOpenEhr | optional; no obligation to copy `Coding.display` | openFHIR does not write `preferred_term` [obs] | (omitted: BUSL-licensed source; see local notes) | ? | n/a | our `DV_CODED_TEXT` codec copies `Coding.display` into `preferred_term`; ignored only in the `openfhir-compat` bench profile |
 | D35 | Rules whose openEHR path is not in the template | (silent in the prose) | warn and skip the mapping and its children (`HelpersCreator`, [observed]) | (omitted: BUSL) | ? | n/a | `missingTemplateNode: 'keep'` (default, warning + still emit) or `'skip'` (openFHIR) |
 | D36 | `/` vs `//` against the template | openEHR paths: `/` child, `//` descendant | every segment is a shallowest-descendant match; `//` is a no-op (`AqlToFlatPathConverter`, [observed]) | (omitted: BUSL) | ? | n/a | `pathAxis: 'child'` (default) or `'descendant'` (openFHIR) |
+| D37 | A context (or `slotArchetype`/`slotContext`) names a mapping that is not in the set | the context lists mapping names; a dangling name is an error (no resolver behaviour defined) | the reference is dropped, the rest compiles [observed: person, person_pseudo, EPS and EHDS lab corpora contain dangling names and still ran] | (omitted: BUSL) | ? | n/a | `unresolvedName: 'error'` (default) or `'skip'` (openFHIR; warning `fc-compile-unresolved-name`) |
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
