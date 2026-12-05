@@ -39,6 +39,16 @@ export function resourceTypeOf(program: CompiledProgram): string | undefined {
   return program.rules[0]?.fhirPath.split(".")[0];
 }
 
+/** Value at a `/`-separated path of a canonical record; objects with a `value` string yield it. */
+function jsonAt(v: unknown, path: string): string | undefined {
+  let cur: unknown = v;
+  for (const seg of path.split("/").filter(Boolean)) {
+    cur = cur && typeof cur === "object" ? (cur as Obj)[seg] : undefined;
+  }
+  if (cur && typeof cur === "object") cur = (cur as Obj).value;
+  return cur === undefined || cur === null ? undefined : String(cur);
+}
+
 export function runToFhir(
   fhir: FhirModelEx,
   composition: CanonicalJson,
@@ -66,8 +76,7 @@ export function runToFhir(
     dataPath,
   });
 
-  // TODO: the engine API does not carry the template index yet (CompositionSource ignores it).
-  const template: OpenEhrTemplateIndex = {
+  const template: OpenEhrTemplateIndex = options.template ?? {
     templateId: program.templateId,
     nodes: new Map(),
     resolve: () => [],
@@ -88,6 +97,8 @@ export function runToFhir(
       : fhirPath.startsWith(`${resourceType}.`)
       ? fhirPath.slice(resourceType.length + 1)
       : fhirPath;
+  const manualCount = new Map<string, number>();
+  const periods = new Map<string, Map<string, { r: Rule; target: string; all: OpenEhrValue[] }>>();
   const parents = new Set((program.rules as Rule[]).map((r) => r.parent).filter(Boolean));
   const unsupported = (r: Rule, why: string) =>
     diagnostics.push({
@@ -110,7 +121,7 @@ export function runToFhir(
       unsupported(r, "reference");
       continue;
     }
-    if (r.fhirCondition || r.openehrCondition) {
+    if ((r.fhirCondition && !r.manual) || r.openehrCondition) {
       unsupported(r, "condition");
       continue;
     }
@@ -120,12 +131,29 @@ export function runToFhir(
     }
     if (r.slotArchetype || r.withType === "NONE" || parents.has(r.id)) continue; // structural parents
     if (r.manual) {
-      const entries = r.manual.flatMap((m) => m.fhir ?? []);
-      if (entries.length === 0) continue; // openEHR-side manual values (to-openEHR only)
-      if (r.openehrPath && select(r.openehrPath).length === 0) continue;
+      if (!r.manual.some((m) => m.fhir?.length)) continue; // openEHR-side manual values (to-openEHR only)
+      const gateNodes = r.openehrPath ? select(r.openehrPath) : [];
+      if (r.openehrPath && gateNodes.length === 0) continue;
+      // manual items that carry openEHR values are selected by the actual openEHR value
+      const gateValue = gateNodes[0] ? canonicalValue(gateNodes[0]) : undefined;
+      const entries = r.manual.flatMap((m) => {
+        const conds = (m as { openehr?: { path: string; value: unknown }[] }).openehr ?? [];
+        if (
+          conds.length &&
+          !conds.every((c) => c.path === "value" || jsonAt(gateValue, c.path) === String(c.value))
+        ) {
+          return [];
+        }
+        return m.fhir ?? [];
+      });
+      if (entries.length === 0) continue;
+      // several manual rules on one repeating target append (distinct elements), D20-style merge only within a rule
+      const n = manualCount.get(target) ?? 0;
+      manualCount.set(target, n + 1);
       for (const e of entries) {
         try {
-          b.set(res, `${target}.${e.path}`, e.value as never);
+          const h = b.ensure(res, `${target}.${e.path}`, [0, n]);
+          b.set(h, "", e.value as never);
         } catch (err) {
           if (!(err instanceof FhirError)) throw err;
           diagnostics.push({
@@ -141,16 +169,34 @@ export function runToFhir(
     if (!r.openehrPath || !target) continue;
     const found = select(r.openehrPath);
     if (found.length === 0) continue;
-    if (found.length > 1) {
-      diagnostics.push({
-        severity: "warning",
-        code: "fc-engine-occurrence-first",
-        message: `${r.openehrPath} matched ${found.length} nodes; slice maps the first only (D14)`,
-        mapping: r.name,
-        divergence: "D14",
-      });
+    const all = options.occurrences === "first" ? found.slice(0, 1) : found; // D14
+    // D33 (observed): `x.as(Period)` parts are deferred; the Period is dropped when another type filled `x[x]`
+    const pm = /^(.*\.(?:as|ofType)\(Period\))\.(start|end)$/.exec(target);
+    if (pm) {
+      const g = periods.get(pm[1]) ?? new Map();
+      g.set(pm[2], { r, target, all });
+      periods.set(pm[1], g);
+      continue;
     }
-    const dv = canonicalValue(found[0]);
+    for (let occ = 0; occ < all.length; occ++) mapValue(r, target, all[occ], occ);
+  }
+  for (const [pbase, g] of periods) {
+    // D33 (observed): openFHIR drops the Period when another type already filled the same choice element
+    const choice = rel(pbase.replace(/\.(?:as|ofType)\(Period\)$/, ""));
+    const built = b.resources()[0] as Obj;
+    if (
+      Object.keys(built).some((k) =>
+        k.startsWith(choice) && k !== `${choice}Period` && k.length > choice.length
+      )
+    ) continue;
+    for (const { r, target, all } of g.values()) {
+      for (let occ = 0; occ < all.length; occ++) mapValue(r, target, all[occ], occ);
+    }
+  }
+  return { bundle: b.bundle("collection"), diagnostics };
+
+  function mapValue(r: Rule, target: string, node: OpenEhrValue, occ: number): void {
+    const dv = canonicalValue(node);
     const rm = dv?._type as string | undefined;
     if (!dv || !rm) {
       diagnostics.push({
@@ -159,13 +205,19 @@ export function runToFhir(
         message: `${r.openehrPath}: node has no typed value`,
         mapping: r.name,
       });
-      continue;
+      return;
     }
     let done = false;
-    for (const t of defaultRegistry.fhirTypesFor(rm)) {
-      const typed = `${target}.ofType(${t})`;
+    const pre = /^(.*)\.(?:as|ofType)\((\w+?)(?:Type)?\)$/.exec(target);
+    const fixed = pre ? pre[2][0].toLowerCase() + pre[2].slice(1) : undefined; // DateTimeType -> dateTime
+    const candidates = fixed
+      ? defaultRegistry.fhirTypesFor(rm).filter((t) => t.toLowerCase() === fixed.toLowerCase())
+      : defaultRegistry.fhirTypesFor(rm);
+    for (const t of candidates) {
+      let handle: ReturnType<typeof b.ensure> | undefined;
+      const typed = pre ? `${pre[1]}.ofType(${t})` : `${target}.ofType(${t})`;
       try {
-        b.ensure(res, typed);
+        handle = b.ensure(res, typed, [occ]);
       } catch (e) {
         if (e instanceof FhirError && e.code === "fc-fhir-choice-type") continue;
         if (e instanceof FhirError && e.code === "fc-fhir-unknown-element") {
@@ -191,7 +243,7 @@ export function runToFhir(
           v = structuredClone(v);
           for (const c of (v.coding as Obj[] | undefined) ?? []) c.display ??= dv.value;
         }
-        b.set(res, typed, v as never);
+        b.set(handle!, "", v as never);
       }
       done = true;
       break;
@@ -205,5 +257,4 @@ export function runToFhir(
       });
     }
   }
-  return { bundle: b.bundle("collection"), diagnostics };
 }

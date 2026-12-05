@@ -85,7 +85,7 @@ export function terminologyOf(cp: Rec): { name?: string; version?: string } {
   const tid = isRec(cp.terminology_id) ? str(cp.terminology_id.value) : undefined;
   if (tid === undefined) return {};
   const m = /^(.*?)\((.*)\)$/.exec(tid);
-  return m ? { name: m[1], version: m[2] } : { name: tid };
+  return m ? { name: m[1].trim(), version: m[2].trim() } : { name: tid };
 }
 
 /** Prefer a proper CodecCtx field; `hints` is only an escape hatch. */

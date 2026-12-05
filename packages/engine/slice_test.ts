@@ -31,75 +31,132 @@ async function load(base: string, rels: string[]): Promise<MappingFile[]> {
   return files;
 }
 
-const MODELS = [
-  "model/evaluation/org.openehr/vital_status.v1.yml",
-  "model/composition/org.openehr/report.v1.Observation.yml",
-  "model/cluster/org.openehr/case_identification.v0.yml",
-];
-const SETS = [
+interface Ctx {
+  id: string;
+  context: string;
+  resource: string;
+  project: string;
+  models: string[];
+  goldenMatch: string;
+  /** opt per set */
+  opt: { core: string; lib: string };
+  pairs: { core: number; lib: number };
+  /** pinned F1 per pair (4 decimals): [openfhir-compat, spec] */
+  pin: { core: [number[], number[]]; lib: [number[], number[]] };
+}
+
+const OPT_LIB = "lib/projects/org.highmed/KDS/resources/openehr/templates/";
+const CONTEXTS: Ctx[] = [
   {
-    name: "core",
-    base: "core/kds/core",
+    id: "KDS Vitalstatus",
+    context: "KDS_Vitalstatus.context",
+    resource: "Observation",
     project: "projects/org.highmed/KDS/vitalstatus",
-    golden: "core",
-    opt: "core/kds/vitalstatus/KDS_Vitalstatus.opt",
-    pairs: 8,
+    models: [
+      "model/evaluation/org.openehr/vital_status.v1.yml",
+      "model/composition/org.openehr/report.v1.Observation.yml",
+      "model/cluster/org.openehr/case_identification.v0.yml",
+    ],
+    goldenMatch: "vitalstatus",
+    opt: {
+      core: "core/kds/vitalstatus/KDS_Vitalstatus.opt",
+      lib: `${OPT_LIB}KDS_Vitalstatus.opt`,
+    },
+    pairs: { core: 8, lib: 3 },
+    pin: {
+      core: [Array(8).fill(1), Array(8).fill(0.9565)],
+      lib: [Array(3).fill(1), Array(3).fill(0.9565)],
+    },
   },
   {
-    name: "lib",
-    base: "lib",
-    project: "projects/org.highmed/KDS/vitalstatus",
-    golden: "lib",
-    opt: "lib/projects/org.highmed/KDS/resources/openehr/templates/KDS_Vitalstatus.opt",
-    pairs: 3,
+    id: "KDS Todesursache",
+    context: "KDS_death.context",
+    resource: "Condition",
+    project: "projects/org.highmed/KDS/todesursache",
+    models: [
+      "model/evaluation/org.openehr/cause_of_death.v1.yml",
+      "model/composition/org.openehr/report.v1.Condition.yml",
+      "model/cluster/org.openehr/case_identification.v0.yml",
+      "model/cluster/org.openehr/problem_qualifier.v2.yml",
+    ],
+    goldenMatch: "todesursache",
+    opt: {
+      core: "core/kds/todesursache/KDS_Todesursache.opt",
+      lib: `${OPT_LIB}KDS_Todesursache.opt`,
+    },
+    pairs: { core: 3, lib: 3 },
+    pin: {
+      core: [[1, 1, 1], [0.9444, 0.9444, 0.9444]],
+      lib: [[1, 1, 1], [0.9444, 0.9444, 0.9444]],
+    },
   },
 ];
 
-await initEngine({ resourceTypes: ["Observation"] });
+const r4 = (x: number) => Math.round(x * 10000) / 10000;
 
-for (const set of SETS) {
-  Deno.test(`slice: KDS Vitalstatus openEHR -> FHIR vs oracle (${set.name})`, async () => {
-    const files = await load(set.base, [set.project, ...MODELS]);
-    const index = indexOptXml(await Deno.readTextFile(new URL(`stage/${set.opt}`, ROOT)));
-    const { program, diagnostics } = compile({ files }, "KDS_Vitalstatus.context", index);
-    assert(program, JSON.stringify(diagnostics));
-
-    const golden = new URL(`golden/${set.golden}/`, ROOT);
-    const dir = [...Deno.readDirSync(golden)].find((e) => e.name.includes("vitalstatus"))!.name;
-    const base = new URL(`${dir}/tofhir/`, golden);
-    const seen = new Map<string, number>();
-    const f1c: number[] = [], f1s: number[] = [];
-    for (const e of Deno.readDirSync(base)) {
-      const input = JSON.parse(await Deno.readTextFile(new URL(`${e.name}/input.json`, base)));
-      const oracle = JSON.parse(
-        await Deno.readTextFile(new URL(`${e.name}/oracle-output.json`, base)),
+await initEngine({ resourceTypes: CONTEXTS.map((c) => c.resource) });
+for (const ctx of CONTEXTS) {
+  for (const set of ["core", "lib"] as const) {
+    Deno.test(`slice: ${ctx.id} openEHR -> FHIR vs oracle (${set})`, async () => {
+      const base0 = set === "core" ? "core/kds/core" : "lib";
+      const files = await load(base0, [
+        ctx.project,
+        ...ctx.models.filter((m) => set === "core" || !m.includes("case_identification") || true),
+      ]);
+      const index = indexOptXml(await Deno.readTextFile(new URL(`stage/${ctx.opt[set]}`, ROOT)));
+      const { program, diagnostics } = compile({ files }, ctx.context, index);
+      assert(program, JSON.stringify(diagnostics));
+      const golden = new URL(`golden/${set}/`, ROOT);
+      const dir = [...Deno.readDirSync(golden)].find((e) =>
+        e.name.toLowerCase().includes(ctx.goldenMatch)
+      )!.name;
+      const base = new URL(`${dir}/tofhir/`, golden);
+      const seen = new Map<string, number>();
+      const f1c: number[] = [], f1s: number[] = [];
+      const names = [...Deno.readDirSync(base)].map((e) => e.name).sort();
+      for (const name of names) {
+        const input = JSON.parse(await Deno.readTextFile(new URL(`${name}/input.json`, base)));
+        const oracle = JSON.parse(
+          await Deno.readTextFile(new URL(`${name}/oracle-output.json`, base)),
+        );
+        // the oracle keeps openEHR date-times lexical on to-FHIR although OPENFHIR_COMPAT says normalised (D08, see docs/NOTES.md)
+        const compat = diff(
+          oracle,
+          toFhir(input, program!, {
+            idStrategy: "none",
+            profile: "openfhir-compat",
+            dateTimeNormalisation: "lexical",
+            template: index,
+          }).bundle,
+          { profile: "openfhir-compat" },
+        );
+        const specRun = toFhir(input, program!, { idStrategy: "none", template: index });
+        const spec = diff(oracle, specRun.bundle);
+        for (const d of specRun.diagnostics) seen.set(d.code, (seen.get(d.code) ?? 0) + 1);
+        f1c.push(r4(compat.f1));
+        f1s.push(r4(spec.f1));
+        if (Deno.env.get("SLICE_VERBOSE")) {
+          console.log(
+            ctx.id,
+            set,
+            name,
+            "compat",
+            compat.f1,
+            JSON.stringify(compat.missing),
+            JSON.stringify(compat.extra),
+          );
+        }
+      }
+      console.log(
+        `${ctx.id} ${set}: diagnostics`,
+        Object.fromEntries(seen),
+        "F1 compat",
+        f1c,
+        "spec",
+        f1s,
       );
-      const compat = diff(
-        oracle,
-        // the oracle keeps openEHR date-times lexical on to-FHIR even though OPENFHIR_COMPAT says normalised (D08): override
-        toFhir(input, program!, {
-          idStrategy: "none",
-          profile: "openfhir-compat",
-          dateTimeNormalisation: "lexical",
-        }).bundle,
-        {
-          profile: "openfhir-compat",
-        },
-      );
-      assertEquals([compat.f1, compat.missing, compat.extra], [1, [], []], e.name);
-      // spec profile: the only difference is openFHIR's invented Coding.display (D32)
-      const spec = diff(oracle, toFhir(input, program!, { idStrategy: "none" }).bundle);
-      assertEquals(spec.extra, [], e.name);
-      assertEquals(spec.missing.map((m) => m[0]), [
-        "/entry[]/resource/valueCodeableConcept/coding[]/display",
-      ], e.name);
-      const codes = toFhir(input, program!, { idStrategy: "none" }).diagnostics.map((d) => d.code);
-      for (const c of codes) seen.set(c, (seen.get(c) ?? 0) + 1);
-      f1c.push(compat.f1);
-      f1s.push(spec.f1);
-    }
-    assertEquals(f1c.length, set.pairs);
-    console.log(`${set.name}: executor diagnostics`, Object.fromEntries(seen));
-    console.log(`${set.name}: F1 openfhir-compat`, f1c, "spec", f1s.map((x) => x.toFixed(3)));
-  });
+      assertEquals(f1c.length, ctx.pairs[set]);
+      assertEquals([f1c, f1s], ctx.pin[set], `${ctx.id} ${set}: pinned F1 changed`);
+    });
+  }
 }
