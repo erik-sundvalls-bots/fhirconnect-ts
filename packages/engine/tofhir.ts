@@ -110,12 +110,8 @@ export function runToFhir(
     const v = n.rmType === "ELEMENT" ? (n.value as { value?: unknown }).value : n.value;
     return v === undefined || v === null ? undefined : JSON.parse(ser.serialize(v as never));
   };
-  const rel = (fhirPath: string) =>
-    fhirPath === resourceType
-      ? ""
-      : fhirPath.startsWith(`${resourceType}.`)
-      ? fhirPath.slice(resourceType.length + 1)
-      : fhirPath;
+  const rel = (fhirPath: string, rt: string = resourceType) =>
+    fhirPath === rt ? "" : fhirPath.startsWith(`${rt}.`) ? fhirPath.slice(rt.length + 1) : fhirPath;
   const manualCount = new Map<string, number>();
   const periods = new Map<string, Map<string, { r: Rule; target: string; all: OpenEhrValue[] }>>();
   const parents = new Set((program.rules as Rule[]).map((r) => r.parent).filter(Boolean));
@@ -130,12 +126,49 @@ export function runToFhir(
     });
 
   const byId = new Map((program.rules as Rule[]).map((r) => [r.id, r]));
+  /** nearest ancestor `reference` rule: its resource owns the rule's FHIR paths */
+  const ownerOf = (r: Rule): Rule | undefined => {
+    for (
+      let p = r.parent ? byId.get(r.parent) : undefined;
+      p;
+      p = p.parent ? byId.get(p.parent) : undefined
+    ) {
+      if (p.referenceResourceType) return p;
+    }
+    return undefined;
+  };
+  const referenced = new Map<string, ReturnType<typeof b.create>>();
+  /** Resource handle a rule writes into; referenced resources are created (and linked) lazily. */
+  const handleFor = (r: Rule): ReturnType<typeof b.create> => {
+    const ref = ownerOf(r);
+    if (!ref) return res;
+    let h = referenced.get(ref.id);
+    if (!h) {
+      h = b.create(ref.referenceResourceType!);
+      referenced.set(ref.id, h);
+      const from = handleFor(ref);
+      try {
+        b.link(from, restamp(relOf(ref), stamps.get(ref.id) ?? []), h);
+      } catch (err) {
+        if (!(err instanceof FhirError)) throw err;
+        diagnostics.push({
+          severity: "warning",
+          code: "fc-engine-fhir-element",
+          message: `reference: ${err.message}`,
+          mapping: ref.name,
+        });
+      }
+    }
+    return h;
+  };
+  /** FHIR path of a rule relative to the resource it writes into */
+  const relOf = (r: Rule) => rel(r.fhirPath, ownerOf(r)?.referenceResourceType ?? resourceType);
   /** rule ids excluded by a failed openehrCondition (children inherit) */
   const skipped = new Set<string>();
   /** where() stamps per rule id, inherited by children: relative prefix -> prefix.where(...) */
   const stamps = new Map<string, { prefix: string; where: string }[]>();
   /** stamps whose root is not on the rule's own path: applied once the subtree wrote a value */
-  const pending: { id: string; root: string; attr: string; value: string }[] = [];
+  const pending: { id: string; root: string; attr: string; value: string; rule: Rule }[] = [];
   const wrote = new Set<string>();
   const markWrote = (r: Rule) => {
     for (let id: string | undefined = r.id; id && !wrote.has(id); id = byId.get(id)?.parent) {
@@ -152,7 +185,10 @@ export function runToFhir(
   };
   /** FHIR condition root -> path relative to the resource ("" = the resource itself) */
   const fhirRoot = (r: Rule, root: string): string => {
-    const scope = r.parent ? rel(byId.get(r.parent)?.fhirPath ?? resourceType) : "";
+    const parent = r.parent ? byId.get(r.parent) : undefined;
+    const scope = parent
+      ? (parent.referenceResourceType && ownerOf(r) === parent ? "" : relOf(parent))
+      : "";
     const m = /^\$(resource|fhirRoot)(?:\.(.*))?$/.exec(root);
     const base = m ? (m[1] === "resource" ? "" : scope) : scope;
     const tail = m ? m[2] ?? "" : root;
@@ -206,9 +242,11 @@ export function runToFhir(
           const where = stampWhere(c);
           if (!where) continue; // empty / not empty / not of: nothing to stamp when creating
           const root = fhirRoot(r, c.root);
-          const t = rel(r.fhirPath);
+          const t = relOf(r);
           if (t === root || t.startsWith(`${root}.`)) own.push({ prefix: root, where });
-          else pending.push({ id: r.id, root, attr: c.attributes[0], value: c.criteria[0] });
+          else {
+            pending.push({ id: r.id, root, attr: c.attributes[0], value: c.criteria[0], rule: r });
+          }
         }
         if (own.length) stamps.set(r.id, [...inherited, ...own]);
       } catch (e) {
@@ -218,15 +256,12 @@ export function runToFhir(
         continue;
       }
     }
-    const target = restamp(rel(r.fhirPath), stamps.get(r.id) ?? []);
+    const target = restamp(relOf(r), stamps.get(r.id) ?? []);
     if (r.link) {
       unsupported(r, "link");
       continue;
     }
-    if (r.referenceResourceType) {
-      unsupported(r, "reference");
-      continue;
-    }
+    if (r.referenceResourceType) continue; // structural: the referenced resource is created on first write
     if (r.hierarchy) {
       unsupported(r, "hierarchy");
       continue;
@@ -254,7 +289,7 @@ export function runToFhir(
       manualCount.set(target, n + 1);
       for (const e of entries) {
         try {
-          const h = b.ensure(res, `${target}.${e.path}`, [0, n]);
+          const h = b.ensure(handleFor(r), [target, e.path].filter(Boolean).join("."), [0, n]);
           b.set(h, "", e.value as never);
           markWrote(r);
         } catch (err) {
@@ -299,7 +334,8 @@ export function runToFhir(
   for (const p of pending) {
     if (!wrote.has(p.id)) continue;
     try {
-      b.set(b.ensure(res, [p.root, p.attr].filter(Boolean).join(".")), "", p.value as never);
+      const h = handleFor(p.rule);
+      b.set(b.ensure(h, [p.root, p.attr].filter(Boolean).join(".")), "", p.value as never);
     } catch (err) {
       if (!(err instanceof FhirError)) throw err;
       diagnostics.push({
@@ -334,7 +370,7 @@ export function runToFhir(
       let handle: ReturnType<typeof b.ensure> | undefined;
       const typed = pre ? `${pre[1]}.ofType(${t})` : `${target}.ofType(${t})`;
       try {
-        handle = b.ensure(res, typed, [occ]);
+        handle = b.ensure(handleFor(r), typed, [occ]);
       } catch (e) {
         if (e instanceof FhirError && e.code === "fc-fhir-choice-type") continue;
         if (e instanceof FhirError && e.code === "fc-fhir-unknown-element") {

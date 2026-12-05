@@ -726,11 +726,21 @@ class Compiler {
         openehr: openAbs ?? scope.openehr,
         fhir: fhirAbs ?? scope.fhir,
       };
-      const kids: MappingRule[] = [
-        ...(rule.followedBy?.mappings ?? []),
-        ...((rule.reference as { mappings?: MappingRule[] } | undefined)?.mappings ?? []),
-      ];
+      const kids: MappingRule[] = rule.followedBy?.mappings ?? [];
       if (kids.length) this.walk(kids, { ...child, parentId: id }, ctx, chain, tag, id);
+      // `reference.mappings` are rooted at the referenced resource ($resource / $fhirRoot = it)
+      const ref = rule.reference as { resourceType?: string; mappings?: MappingRule[] } | undefined;
+      if (ref?.mappings?.length) {
+        const rt = ref.resourceType ?? child.resource;
+        this.walk(
+          ref.mappings,
+          { ...child, resource: rt, fhir: rt, parentId: id },
+          ctx,
+          chain,
+          tag,
+          id,
+        );
+      }
       if (rule.slotArchetype) {
         const sm = this.lookup(rule.slotArchetype, ["model"], file, `${path}/slotArchetype`);
         if (sm) {
