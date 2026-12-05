@@ -127,3 +127,17 @@ Start immediately in parallel: **WP0 → (WP1, WP3, WP5, WP6a/b/c, WP9)**. WP2 n
 1. Create `erik-sundvalls-bots/fhirconnect-ts` (Apache-2.0) and fork `erik-sundvalls-bots/ehrtslib`; push WP0 scaffold from this folder's `smoke/deno.json` import map and `bench/`.
 2. Dispatch WP0, then fan out WP1/WP3/WP5/WP6/WP9 as parallel Grok Bot executors; WP3's `_type` inference first (smallest, unblocks everything).
 3. Import `golden/` (excluding BUSL-derived material: none currently committed there except the FerroBRIDGE linter *output* text — keep local) into `fixtures/`.
+
+## 7. Addendum (after external research cross-check, see RESEARCH-CROSSCHECK.md)
+
+New divergence rows D21-D30 and round-trip loss classes R01-R11 (NOTES section 6/6b) land in these work packages:
+
+| WP | Added scope |
+|---|---|
+| WP1 | D21 vendor spec schemas pinned to a commit with a SHA-256 check; D26 reject `alwaysBundled` and other legacy-only keys with a typed diagnostic, keep accepting `fhirConfig`/`openEhrConfig`/`type: NONE` |
+| WP2 | D23 `append` keeps all base-rule attributes (one regression test per attribute); D24 slot failure scope |
+| WP4 / WP5 | D22 interpret `meta.url` as the profile canonical URL, `pathSyntax` option |
+| WP6a/b/c | D27, D28 and R01-R10: typed `fc-datatype-lossy` diagnostics, carrier extensions opt-in |
+| WP7 / WP8 | D25 `followedBy` iteration, D29 cycle detection and Bundle splitting |
+| WP10 | D30 REST unknown-parameter handling; tests per new D-id |
+| WP9 | evaluate the openFHIR Atlas sandbox as an extra oracle; consider the RSO Zuid-Limburg corpus (check licence first) |
