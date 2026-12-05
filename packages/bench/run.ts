@@ -3,7 +3,8 @@
  * (default). Optional `--adapter openfhir|dotnet` runs an external engine.
  *
  *   deno run -A packages/bench/run.ts [--root DIR] [--out DIR]
- *     [--adapter fhirconnect-ts|openfhir|dotnet]
+ *     [--adapter fhirconnect-ts|slice|openfhir|dotnet]
+ *     [--direction tofhir|toopenehr] [--context SUBSTRING]  (golden replay filter)
  *     [--profile spec|openfhir-compat|roundtrip]
  *     [--golden-only] [--roundtrip-only]
  */
@@ -11,6 +12,7 @@ import { fromFileUrl, join, resolve } from "@std/path";
 import { createDotnetAdapter } from "./adapters/dotnet.ts";
 import { createFhirconnectAdapter } from "./adapters/fhirconnect.ts";
 import { createOpenfhirAdapter } from "./adapters/openfhir.ts";
+import { createSliceAdapter } from "./adapters/slice.ts";
 import { runGoldenReplay } from "./golden.ts";
 import { type BenchReport, writeReports } from "./report.ts";
 import { runRoundTrip } from "./roundtrip.ts";
@@ -38,6 +40,11 @@ function makeAdapter(name: string, root: string, args: string[]): EngineAdapter 
       return createFhirconnectAdapter({
         profile: arg(args, "--engine-profile", "spec") as "spec" | "openfhir-compat",
       });
+    case "slice":
+      return createSliceAdapter({
+        root,
+        profile: arg(args, "--engine-profile", "openfhir-compat") as "spec" | "openfhir-compat",
+      });
     case "openfhir":
     case "openfhir-inproc":
       return createOpenfhirAdapter({ root });
@@ -64,7 +71,16 @@ export async function main(args = Deno.args): Promise<number> {
     openfhirRoundtripBar: OPENFHIR_ROUNDTRIP_BAR,
   };
   if (!has(args, "--roundtrip-only")) {
-    report.golden = await runGoldenReplay(root, adapter, profile);
+    const dir = arg(args, "--direction");
+    const only = arg(args, "--context");
+    report.golden = await runGoldenReplay(
+      root,
+      adapter,
+      profile,
+      dir || only
+        ? (j) => (!dir || j.direction === dir) && (!only || j.context.includes(only))
+        : undefined,
+    );
   }
   if (!has(args, "--golden-only")) {
     report.roundtrip = await runRoundTrip(root, adapter, "roundtrip");

@@ -134,7 +134,7 @@
   "rules": 92,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-ambiguous-name": 2,
+   "warning fc-compile-ambiguous-name": 3,
    "warning fc-compile-openehr-path-unresolved": 4
   },
   "paths": {
@@ -151,7 +151,7 @@
   "rules": 44,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-ambiguous-name": 2,
+   "warning fc-compile-ambiguous-name": 3,
    "warning fc-compile-openehr-path-unresolved": 18,
    "warning fc-compile-archetype-not-in-template": 1
   },
@@ -222,8 +222,8 @@
    "fc-compile-unresolved-name: model mapping \"COMPOSITION.person.v1\" is not in the set"
   ],
   "diagnostics": {
-   "error fc-compile-unresolved-name": 3,
-   "warning fc-compile-ambiguous-name": 2,
+   "error fc-compile-unresolved-name": 4,
+   "warning fc-compile-ambiguous-name": 3,
    "warning fc-compile-openehr-path-unresolved": 2,
    "warning fc-compile-archetype-not-in-template": 2
   },
@@ -244,7 +244,7 @@
    "fc-compile-unresolved-name: extension/operational mapping \"KDS_person_data.v0\" is not in the set"
   ],
   "diagnostics": {
-   "error fc-compile-unresolved-name": 2,
+   "error fc-compile-unresolved-name": 3,
    "warning fc-compile-openehr-path-unresolved": 3,
    "warning fc-compile-archetype-not-in-template": 1
   },
@@ -259,15 +259,15 @@
   "corpus": "core",
   "template": "KDS_Prozedur",
   "compiled": true,
-  "rules": 45,
+  "rules": 54,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-ambiguous-name": 2,
+   "warning fc-compile-ambiguous-name": 3,
    "warning fc-compile-openehr-path-unresolved": 1
   },
   "paths": {
-   "node": 21,
-   "attribute": 21,
+   "node": 28,
+   "attribute": 22,
    "none": 1
   }
  },
@@ -290,14 +290,14 @@
   "corpus": "core",
   "template": "KDS_Todesursache",
   "compiled": true,
-  "rules": 24,
+  "rules": 32,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-ambiguous-name": 2
+   "warning fc-compile-ambiguous-name": 3
   },
   "paths": {
-   "node": 10,
-   "attribute": 12,
+   "node": 16,
+   "attribute": 13,
    "none": 0
   }
  },
@@ -306,14 +306,14 @@
   "corpus": "core",
   "template": "KDS_Vitalstatus",
   "compiled": true,
-  "rules": 32,
+  "rules": 41,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-ambiguous-name": 2
+   "warning fc-compile-ambiguous-name": 3
   },
   "paths": {
-   "node": 7,
-   "attribute": 21,
+   "node": 14,
+   "attribute": 22,
    "none": 0
   }
  },
@@ -430,7 +430,7 @@
   "rules": 87,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-ambiguous-name": 2,
+   "warning fc-compile-ambiguous-name": 3,
    "warning fc-compile-openehr-path-unresolved": 3
   },
   "paths": {
@@ -447,7 +447,7 @@
   "rules": 40,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-ambiguous-name": 2,
+   "warning fc-compile-ambiguous-name": 3,
    "warning fc-compile-openehr-path-unresolved": 18,
    "warning fc-compile-archetype-not-in-template": 1
   },
@@ -512,15 +512,15 @@
   "corpus": "lib",
   "template": "KDS_Prozedur",
   "compiled": true,
-  "rules": 48,
+  "rules": 55,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-ambiguous-name": 2,
+   "warning fc-compile-ambiguous-name": 3,
    "warning fc-compile-openehr-path-unresolved": 1
   },
   "paths": {
-   "node": 22,
-   "attribute": 23,
+   "node": 27,
+   "attribute": 24,
    "none": 1
   }
  },
@@ -543,14 +543,14 @@
   "corpus": "lib",
   "template": "KDS_Todesursache",
   "compiled": true,
-  "rules": 29,
+  "rules": 35,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-ambiguous-name": 2
+   "warning fc-compile-ambiguous-name": 3
   },
   "paths": {
-   "node": 12,
-   "attribute": 15,
+   "node": 16,
+   "attribute": 16,
    "none": 0
   }
  },
@@ -559,14 +559,14 @@
   "corpus": "lib",
   "template": "KDS_Vitalstatus",
   "compiled": true,
-  "rules": 37,
+  "rules": 44,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-ambiguous-name": 2
+   "warning fc-compile-ambiguous-name": 3
   },
   "paths": {
-   "node": 9,
-   "attribute": 24,
+   "node": 14,
+   "attribute": 25,
    "none": 0
   }
  },

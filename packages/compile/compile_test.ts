@@ -19,13 +19,13 @@ Deno.test("every oracle (context, OPT) combination compiles or fails with the pi
   for (const c of cs) got.push(await coverage(c, compile as never));
   assertEquals(got.length, 36);
   assertEquals(got.filter((g) => g.compiled).length, 32);
-  assertEquals(got.reduce((n, g) => n + g.rules, 0), 5283);
+  assertEquals(got.reduce((n, g) => n + g.rules, 0), 5329);
   const sum = got.reduce((a, g) => ({
     node: a.node + g.paths.node,
     attribute: a.attribute + g.paths.attribute,
     none: a.none + g.paths.none,
   }), { node: 0, attribute: 0, none: 0 });
-  assertEquals(sum, { node: 2787, attribute: 335, none: 1617 });
+  assertEquals(sum, { node: 2821, attribute: 341, none: 1617 });
   // the four contexts that cannot compile reference mappings that are not in their corpus
   assertEquals(got.filter((g) => !g.compiled).map((g) => g.context), [
     "eps-patient-summary",
@@ -328,4 +328,20 @@ Deno.test("context cycles are errors (openFHIR slotcontext_cyclic)", async () =>
     cyc[0].message.includes("a.context") && cyc[0].message.includes("b.context"),
     cyc[0].message,
   );
+});
+
+Deno.test("extensions of the context resolve nearest-folder like models do (D03), also inside slots", () => {
+  const files = load({
+    "x/e.yml": ext("E", "Other", `  - name: wrong\n    with: { fhir: "$resource.id" }\n`),
+    "y/e.yml": ext(
+      "E",
+      "M",
+      `  - name: right\n    extension: add\n    with: { fhir: "$resource.id", openehr: "$archetype/data[at0001]" }\n`,
+    ),
+    "y/m.yml": model("M", BASE),
+    "y/c.yml": ctx("C", `  archetypes: [M]\n  extensions: [E]\n  start: M\n`),
+  });
+  const r = compile({ files }, "C", idx(), { resolution: "first-wins" });
+  assert(r.program!.rules.some((x) => x.name === "right"), "y/e.yml extension is applied");
+  assert(!r.program!.rules.some((x) => x.name === "wrong"));
 });
