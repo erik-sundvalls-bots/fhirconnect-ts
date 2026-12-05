@@ -1,0 +1,3 @@
+packages/fhir/r4/tables/ and r4/index.ts are generated from the HL7 FHIR R4 (4.0.1)
+StructureDefinitions (profiles-resources.json, profiles-types.json), https://hl7.org/fhir/R4/,
+published under CC0 1.0. fhirpath.js (runtime dependency, not bundled) is licensed by HL7 under its own terms.

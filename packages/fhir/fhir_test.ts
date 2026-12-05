@@ -1,0 +1,157 @@
+import { assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { FhirError, loadFhirModel, parsePath, RESOURCE_TYPES, splitParentSteps } from "./mod.ts";
+
+const model = await loadFhirModel({ resourceTypes: ["Observation", "Patient", "Bundle"] });
+
+Deno.test("builder: choice types, slices by where(), extensions, discriminator stamping", () => {
+  const b = model.builder({ idStrategy: "none" });
+  const o = b.create("Observation", "http://example.org/StructureDefinition/bp");
+  b.set(o, "status", "final");
+  b.set(
+    o,
+    "component.where(code.coding.code = '8480-6' and code.coding.system = 'http://loinc.org').value.ofType(Quantity).value",
+    120,
+  );
+  b.set(o, "component.where(code.coding.code = '8480-6').value.ofType(Quantity).unit", "mm[Hg]");
+  b.set(o, "component.where(code.coding.code = '8462-4').value.ofType(Quantity).value", 80);
+  b.set(o, "effective.ofType(dateTime)", "2024-01-01T10:00:00+01:00");
+  b.set(o, "extension('http://example.org/ext').value.ofType(string)", "hello");
+  b.set(o, "category[0].coding[0].code", "vital-signs");
+  assertEquals(
+    b.resources()[0],
+    {
+      resourceType: "Observation",
+      meta: { profile: ["http://example.org/StructureDefinition/bp"] },
+      status: "final",
+      effectiveDateTime: "2024-01-01T10:00:00+01:00",
+      category: [{ coding: [{ code: "vital-signs" }] }],
+      extension: [{ url: "http://example.org/ext", valueString: "hello" }],
+      component: [
+        {
+          code: { coding: [{ code: "8480-6", system: "http://loinc.org" }] },
+          valueQuantity: { value: 120, unit: "mm[Hg]" },
+        },
+        { code: { coding: [{ code: "8462-4" }] }, valueQuantity: { value: 80 } },
+      ],
+    } as unknown as ReturnType<typeof b.resources>[0],
+  );
+});
+
+Deno.test("builder: explicit suffix form and occurrence", () => {
+  const b = model.builder({ idStrategy: "none" });
+  const o = b.create("Observation");
+  b.set(o, "valueQuantity.value", 1);
+  const n1 = b.ensure(o, "note", [0]);
+  b.set(n1, "text", "a");
+  const n2 = b.ensure(o, "note", [1]);
+  b.set(n2, "text", "b");
+  assertEquals(b.resources()[0].note, [{ text: "a" }, { text: "b" }]);
+  assertThrows(() => b.ensure(o, "note", [5]), FhirError, "fc-fhir-occurrence");
+});
+
+Deno.test("builder: fails loudly", () => {
+  const b = model.builder({ idStrategy: "none" });
+  const o = b.create("Observation");
+  assertThrows(() => b.set(o, "value.value", 1), FhirError, "fc-fhir-choice-ambiguous");
+  assertThrows(() => b.set(o, "bogus", "x"), FhirError, "fc-fhir-unknown-element");
+  assertThrows(() => b.set(o, "status", 5), FhirError, "fc-fhir-value-type");
+  assertThrows(() => b.set(o, "valueQuantity.value", "5"), FhirError, "fc-fhir-value-type");
+  assertThrows(() => b.set(o, "value.ofType(Address)", 1), FhirError, "fc-fhir-choice-type");
+  assertThrows(
+    () => b.set(o, "component.where(a.exists())", "x"),
+    FhirError,
+    "fc-fhir-path-unsupported",
+  );
+  assertThrows(() => b.set(o, "^.code", "x"), FhirError, "fc-fhir-path");
+  assertThrows(() => b.create("Medication"), FhirError, "fc-fhir-table-not-loaded");
+  assertThrows(() => b.create("Nope"), FhirError);
+});
+
+Deno.test("builder: ids (D13) and links", () => {
+  const mk = (o: Parameters<typeof model.builder>[0]) => {
+    const b = model.builder(o);
+    const p = b.create("Patient");
+    const ob = b.create("Observation");
+    b.link(ob, "subject", p);
+    b.set(p, "active", true);
+    return b;
+  };
+  const a = mk({ idSeed: "s1" });
+  const a2 = mk({ idSeed: "s1" });
+  const c = mk({ idSeed: "s2" });
+  const ids = (b: ReturnType<typeof mk>) => b.resources().map((r) => r.id);
+  assertEquals(ids(a), ids(a2));
+  assertEquals(ids(a) !== ids(c), true);
+  for (const id of ids(a)) assertEquals(/^[0-9a-f-]{36}$/.test(id as string), true); // never "#…"
+  const bu = a.bundle("transaction");
+  assertEquals(bu.entry![1].resource!.subject, { reference: bu.entry![0].fullUrl });
+  assertEquals(bu.entry![0].request, { method: "POST", url: "Patient" });
+  const none = mk({ idStrategy: "none" });
+  assertEquals(none.resources()[0].id, undefined);
+  assertEquals(none.resources()[1].subject !== undefined, true);
+  const u = mk({ idStrategy: "uuid" });
+  assertEquals(u.resources()[0].id !== mk({ idStrategy: "uuid" }).resources()[0].id, true);
+});
+
+Deno.test("builder: nested resources via ofType", () => {
+  const b = model.builder({ idStrategy: "none" });
+  const bu = b.create("Bundle");
+  b.set(bu, "type", "collection");
+  b.set(bu, "entry[0].resource.ofType(Patient).active", true);
+  assertEquals(
+    b.resources()[0],
+    {
+      resourceType: "Bundle",
+      type: "collection",
+      entry: [{ resource: { resourceType: "Patient", active: true } }],
+    } as unknown as ReturnType<typeof b.resources>[0],
+  );
+});
+
+Deno.test("path parser", () => {
+  assertEquals(parsePath("component.where(code.coding.code='a.b').value.as(Quantity)").length, 4);
+  assertEquals(splitParentSteps("^.^.code"), { up: 2, rest: "code" });
+  assertThrows(() => parsePath("a.b("), FhirError);
+});
+
+Deno.test("source: fhirpath.js reads incl. where/ofType/extension and typed fragments", () => {
+  const src = model.source();
+  const obs = {
+    resourceType: "Observation",
+    extension: [{ url: "http://e/x", valueString: "v" }],
+    component: [{ code: { coding: [{ code: "a" }] }, valueQuantity: { value: 5, unit: "mm" } }],
+  };
+  assertEquals(
+    src.select(obs, "component.where(code.coding.code='a').value.ofType(Quantity).value"),
+    [5],
+  );
+  assertEquals(src.select(obs, "extension('http://e/x').value"), ["v"]);
+  assertEquals(src.test(obs, "component.value.ofType(Quantity).value > 3"), true);
+  assertEquals(src.test(obs, "component.where(code.coding.code='zz').exists()"), false);
+  assertEquals(src.test(obs, "component.code"), true);
+  assertEquals(
+    src.select(obs.component[0], "value.ofType(Quantity).unit", "Observation.component"),
+    ["mm"],
+  );
+  assertThrows(() => src.select(obs.component[0], "value"), FhirError, "fc-fhir-base-required");
+  assertThrows(() => src.test(obs, "component.code.coding.code | extension.url"), FhirError);
+});
+
+Deno.test("tables: all 146 R4 resources load and the closure is small", async () => {
+  assertEquals(RESOURCE_TYPES.length, 146);
+  const m = await loadFhirModel({ resourceTypes: "*" });
+  assertEquals(typeof m.builder, "function");
+  await assertRejects(
+    () => loadFhirModel({ resourceTypes: ["Nope"] }),
+    FhirError,
+    "fc-fhir-unknown-type",
+  );
+});
+
+Deno.test("uuid v5 matches the Python uuid5 reference value", async () => {
+  const { uuidV5 } = await import("./sha1.ts");
+  const dns = Uint8Array.from(
+    "6ba7b8109dad11d180b400c04fd430c8".match(/../g)!.map((h) => parseInt(h, 16)),
+  );
+  assertEquals(uuidV5("www.example.com", dns), "2ed6657d-e927-568b-95e1-2665a8aea6a2");
+});
