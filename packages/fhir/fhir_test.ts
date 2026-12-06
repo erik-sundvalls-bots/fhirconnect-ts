@@ -49,6 +49,20 @@ Deno.test("builder: explicit suffix form and occurrence", () => {
   assertThrows(() => b.ensure(o, "note", [5]), FhirError, "fc-fhir-occurrence");
 });
 
+Deno.test("builder: where() on a single element, ofType() after where()", () => {
+  const b = model.builder({ idStrategy: "none" });
+  const o = b.create("Observation");
+  b.set(o, "bodySite.where(text = 'arm').coding.code", "368209003");
+  b.set(o, "bodySite.where(text = 'arm').coding.system", "http://snomed.info/sct");
+  b.set(o, "value.where(unit = 'mm[Hg]').ofType(Quantity).value", 120);
+  const r = b.resources()[0] as Record<string, unknown>;
+  assertEquals(r.bodySite, {
+    text: "arm",
+    coding: [{ code: "368209003", system: "http://snomed.info/sct" }],
+  });
+  assertEquals(r.valueQuantity, { unit: "mm[Hg]", value: 120 });
+});
+
 Deno.test("builder: fails loudly", () => {
   const b = model.builder({ idStrategy: "none" });
   const o = b.create("Observation");

@@ -37,17 +37,17 @@ Deno.test("golden replay of fhirconnect-ts pins current engine coverage (spec)",
   assertEquals(report.n, 561);
   assertEquals(report.byContext.length, 34);
   // pinned against `deno task bench -- --golden-only` (engine profile spec, semdiff openfhir-compat)
-  assertEquals(report.meanF1, 0.367);
-  assertEquals(report.meanRecall, 0.291);
-  assertEquals(report.meanPrecision, 0.892);
-  assertEquals(report.failed, 368);
+  assertEquals(report.meanF1, 0.39);
+  assertEquals(report.meanRecall, 0.335);
+  assertEquals(report.meanPrecision, 0.851);
+  assertEquals(report.failed, 336);
   const mean = (xs: number[]) =>
     Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 1000) / 1000;
   const toFhir = report.cases.filter((c) => c.direction === "tofhir");
   const toOpenEhr = report.cases.filter((c) => c.direction === "toopenehr");
   assertEquals(toFhir.length, 192);
   assertEquals(toOpenEhr.length, 369);
-  assertEquals(mean(toFhir.map((c) => c.f1)), 0.565);
+  assertEquals(mean(toFhir.map((c) => c.f1)), 0.633);
   assertEquals(mean(toOpenEhr.map((c) => c.f1)), 0.263);
   assertEquals(report.byContext.filter((c) => c.meanF1 > 0.95).length, 2);
 });
