@@ -46,7 +46,7 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - **Findings, not done:**
   - `link` is unimplemented, but no golden input or output contains a `links` key, so it is not measurable on the current corpus. Needs a public example with openEHR LINKs first.
   - FHIR→openEHR conditions: the executor skips every nested rule, so supporting `fhirCondition` alone gives no F1 gain (tried: conditional leaf rules ran, F1 unchanged, but 27 more cases failed on `Coding without display`). Do nested `followedBy` rules in `toOpenEhr` first, then conditions with `packages/engine/conditions.ts`.
-  - **Open list:** `link`; FHIR→openEHR nested rules then conditions; reference/Medication fan-out; nested/`reference` hierarchy split; FHIRPath `ofType()`/`where()` creation-path gaps; FLAT output from `toOpenEhr`; the compile name failures (4/36 contexts with the unresolved-name option off); WP6 remainders; WP10/WP11.
+  - **Open list:** `link`; FHIR→openEHR nested rules then conditions; reference/Medication fan-out; nested/`reference` hierarchy split; FLAT output from `toOpenEhr`; the compile name failures (4/36 contexts with the unresolved-name option off); WP6 remainders; WP10/WP11.
   - Remaining toFhir regressions: patient-2 medstatement-4/5. One `Medication` is emitted per nested `reference` rule (18 extra entries) where openFHIR emits one. Holding back constant-only referenced resources fixes that case but loses `Encounter` constants that openFHIR does emit (net F1 −0.005), so the rule for when a reference resource exists is not yet understood.
 
 ### Update after FLAT input (2026-12-06)
@@ -63,6 +63,13 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
   `bench:matrix` vs oracle (spec scoring): F1 0.195 → **0.214**, 178 → **193**/561 ok. 17 of the 20 FLAT inputs now run (F1 0.05–0.99).
 - Still failing among the FLAT cases (not FLAT problems): `simple-blood-pressure` ×2 (`where()` on non-repeating `bodySite`), one `blood-pressure` and `medication-order` (FHIRPath `ofType()` after `where()` in a creation path: "'type' without a preceding element"), IPS 0.05–0.21.
 - **Hierarchy split:** blood pressure now runs (F1 0.96–0.97, one Observation per composition, as the oracle). Growth chart runs but emits 4 Observations where the oracle has 12: each of its four models declares `hierarchy` on a *nested* model (`events[...]` of the slotted archetype), and only the start model's split is implemented (#29). Medication-order has two `MedicationRequest` and two `Medication` in the oracle and does not run yet (FHIRPath error above, then the `reference`-declared split). Nested and `reference`-declared splits are not implemented; the compiler keeps `program.splits` for the start model only, so it needs a per-model split carried on nested rules.
+
+### Update after FHIRPath creation-path fix (2026-12-06)
+
+- The FHIR builder now accepts `where()` on a non-repeating element (a filter on the single item; writing through it sets what it asserts, e.g. `bodySite.where(text = 'X').coding`) and filters after an element in any order (`x.where(...).ofType(T)`, `.first()`).
+- Golden bench, before → after: `spec` mean F1 0.367 → **0.390** (`tofhir` 0.565 → **0.633**, `toopenehr` 0.263, failed 368 → **336**); `openfhir-compat` 0.396 → **0.431** (`tofhir` 0.597 → **0.701**, `toopenehr` 0.291, failed 361 → **329**). `bench:matrix` vs oracle 0.214 → **0.238**, 193 → **225**/561 ok.
+- Side effect: 58 KDS Medikationsverabreichung cases drop by about 0.01 F1 (the singleton `where()` now writes the asserted value, which the oracle leaves out there).
+- Simple blood pressure, blood pressure and medication-order now run. Medication-order already gives the oracle's 2 `MedicationRequest` + 2 `Medication`. Simple/stu3 blood pressure give 1 Observation where the oracle gives 3 (nested `events` split), and an empty `Bundle` entry is emitted; see next update.
 
 ## Critical path
 

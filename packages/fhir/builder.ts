@@ -221,20 +221,15 @@ export class Builder implements FhirBuilder {
       }
       if (i === 0 && ctx.prefix === "" && name === ctx.type && h.resourceType) continue;
       let want: string | undefined;
-      let next = segs[i + 1];
-      if (next?.k === "type") {
-        want = next.type;
-        i++;
-        next = segs[i + 1];
-      }
       let asserts: Assertion[] | undefined = extUrl !== undefined
         ? [{ path: "url", value: extUrl }]
         : undefined;
-      if (next?.k === "where") {
-        asserts = [...(asserts ?? []), ...next.assertions];
-        i++;
-      } else if (next?.k === "first") {
-        index = 0;
+      // filters after the element, in any order: `.ofType(T)`, `.where(...)`, `.first()`
+      for (let next = segs[i + 1]; next; next = segs[i + 1]) {
+        if (next.k === "type" && want === undefined) want = next.type;
+        else if (next.k === "where") asserts = [...(asserts ?? []), ...next.assertions];
+        else if (next.k === "first" && index === undefined) index = 0;
+        else break;
         i++;
       }
       // `_name`: the Element holding id/extension of primitive `name` (JSON primitive extensions)
@@ -300,12 +295,6 @@ export class Builder implements FhirBuilder {
          } else this.checkIdx(arr, idx, path);
         el = (arr[idx] ??= {}) as Obj;
       } else {
-        if (asserts) {
-          throw new FhirError(
-            "fc-fhir-path",
-            `where() on a non-repeating element ${r.key}: ${path}`,
-          );
-        }
         if (index !== undefined) {
           throw new FhirError(
             "fc-fhir-cardinality",
@@ -313,6 +302,15 @@ export class Builder implements FhirBuilder {
           );
         }
         el = (obj[r.key] ??= {}) as Obj;
+        // where() on a single element: a filter on one item; writing through it sets what it asserts
+        if (asserts) {
+          const nctx = this.nextCtx(ctx, r);
+          for (const a of asserts) {
+            if (this.matches(el, [a])) continue;
+            const t = this.walk(new Handle(h.rec, full, el, nctx, undefined), a.path, []);
+            this.assign(t, a.value as Json, a.path);
+          }
+        }
       }
       if (isResourceType(r.type)) el.resourceType ??= r.type;
       ctx = this.nextCtx(ctx, r);
