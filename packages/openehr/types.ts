@@ -21,6 +21,8 @@ export interface TemplateNode {
   valueTypes?: string[];
   /** Terminology value set for coded nodes, when constrained. */
   valueSet?: { terminology: string; codes: string[] };
+  /** External value set URI of a `C_CODE_REFERENCE` constraint (`referenceSetUri`), when the template has one. */
+  referenceSet?: string;
 }
 
 export interface OpenEhrTemplateIndex {

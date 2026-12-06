@@ -56,6 +56,27 @@ Deno.test("D38: a display-less Coding into DV_TEXT is an error (spec) or left ou
   assert(compat.diagnostics.some((d) => d.code === "fc-datatype-skipped"));
 });
 
+Deno.test("D39 / D40: template value set reference and Reference -> external_ref (KDS Laborbericht)", async () => {
+  const j = job("KDS_laborbericht", "core");
+  const spec = await createFhirconnectAdapter({ profile: "spec", root }).run(j);
+  const compat = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  const codes = (r: typeof spec) => r.diagnostics.map((d) => d.code);
+  assert(codes(spec).includes("fc-datatype-missing-hint"), String(spec.error));
+  assert(!codes(compat).includes("fc-datatype-missing-hint"), String(compat.error));
+  assert(!codes(compat).includes("fc-datatype-unpairable"), String(compat.error));
+  assert(compat.output, compat.error);
+  const ids = at(
+    compat.output,
+    "context/other_context/items/value/defining_code/terminology_id/value",
+  );
+  assert(ids.some((v) => String(v).startsWith("ValueSet/$expand?url=")), JSON.stringify(ids));
+  const refs = at(compat.output, "composer/external_ref/id/value");
+  assert(
+    refs.length > 0 && refs.every((v) => /^Organization\//.test(String(v))),
+    JSON.stringify(refs),
+  );
+});
+
 /** Number of POINT_EVENT / INTERVAL_EVENT objects in canonical JSON. */
 function events(o: unknown): number {
   if (Array.isArray(o)) return o.reduce((n: number, x) => n + events(x), 0);

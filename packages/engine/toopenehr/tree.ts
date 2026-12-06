@@ -52,6 +52,7 @@ export interface TreeInput {
   join?: { path: string; index: number };
   /** D38 */
   textWithoutDisplay: "error" | "skip";
+  codeTerminology: "mapping" | "template";
   diagnostics: Diagnostic[];
 }
 
@@ -470,7 +471,12 @@ export function runTree(t: TreeInput): void {
     const hints: Record<string, string> = {};
     const terminology = template.nodes.get(`${tgt.node}/value`)?.valueSet?.terminology ??
       template.nodes.get(`${tgt.node}/value/defining_code`)?.valueSet?.terminology ??
-      t.terminologies?.[path] ?? t.terminologies?.[path.replace(/^[A-Z]\w*\./, "")];
+      t.terminologies?.[path] ?? t.terminologies?.[path.replace(/^[A-Z]\w*\./, "")] ??
+      (t.codeTerminology === "template"
+        ? template.nodes.get(`${tgt.node}/value`)?.referenceSet ??
+          template.nodes.get(`${tgt.node}/value/defining_code`)?.referenceSet ??
+          template.nodes.get(tgt.node)?.referenceSet
+        : undefined);
     if (terminology) hints.terminology = terminology;
     const res = picked.codec.toOpenEhr(v, { ...t.codecCtx, hints, dataPath: path });
     if (

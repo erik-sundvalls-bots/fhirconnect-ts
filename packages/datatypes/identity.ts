@@ -137,6 +137,17 @@ export const partyIdentifiedReference: Codec<Rec, Rec> = {
     if (!isRec(f)) return notObject(ctx, "Reference");
     const diags: Diagnostic[] = [];
     const out: Rec = { _type: "PARTY_IDENTIFIED" };
+    if (ctx.referenceExternalRef && str(f.reference) !== undefined) {
+      out.external_ref = {
+        _type: "PARTY_REF",
+        namespace: "N/A",
+        type: "PARTY",
+        id: { _type: "GENERIC_ID", value: f.reference, scheme: "N/A" },
+      };
+      if (str(f.display) !== undefined) diags.push(lossy(ctx, "R11", "`display`", "info", "D40"));
+      if (isRec(f.identifier)) diags.push(lossy(ctx, "R11", "`identifier`", "info", "D40"));
+      return ok(out, diags);
+    }
     if (str(f.display) !== undefined) out.name = f.display;
     if (isRec(f.identifier)) {
       const r = identifierIdentifier.toOpenEhr(f.identifier, ctx);

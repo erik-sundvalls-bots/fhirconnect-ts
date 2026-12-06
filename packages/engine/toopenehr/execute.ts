@@ -162,6 +162,7 @@ export function toOpenEhrSlice(
     proportionExtensions: opt.proportionExtensions,
     userSelected: opt.codedText.userSelected,
     termMappingMatch: opt.codedText.termMappingMatch,
+    referenceExternalRef: opt.referenceParty === "externalRef",
   };
   const common = {
     program,
@@ -172,6 +173,7 @@ export function toOpenEhrSlice(
     codecCtx: ctx,
     terminologies: options.terminologies,
     textWithoutDisplay: opt.textWithoutDisplay,
+    codeTerminology: opt.codeTerminology,
     diagnostics,
   };
   // Reverse hierarchy split: the start model splits one openEHR event per resource

@@ -41,6 +41,12 @@ export interface CodecCtx {
    * hard-code `=` and report loss.
    */
   termMappingMatch?: boolean;
+  /**
+   * D40 (Reference -> PARTY_IDENTIFIED): carry `Reference.reference` as `external_ref`
+   * (`PARTY_REF`, namespace/scheme `N/A`) and leave `name` out, as openFHIR does. Off (spec): a
+   * Reference with neither display nor identifier is an error and `display` becomes `name`.
+   */
+  referenceExternalRef?: boolean;
   /** R04: `DV_ORDINAL` / `DV_SCALE.value` is not in FHIR; the mapping supplies it. */
   ordinalValue?: number;
   /** D09: `DV_PROPORTION.type` when a FHIR Ratio has no kind (manual mapping covers `type`). */
