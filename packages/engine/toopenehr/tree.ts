@@ -1,0 +1,641 @@
+/**
+ * FHIR -> openEHR rule tree (WP8). Walks `CompiledProgram.rules` as a tree (`parent`), the same
+ * structure toFhir reads: each rule selects its FHIR nodes relative to the node its parent matched
+ * (per-parent iteration, spec `followedBy`), slotted models are children of their slot rule, and a
+ * `reference` rule continues in the referenced resource of the Bundle. Each FHIR match gets its own
+ * occurrence of the deepest repeating openEHR node the rule adds below its parent's node.
+ *
+ * Leaves convert with the codec registry (`packages/datatypes`). `manual` openEHR entries and
+ * `openehrCondition` (`one of`) write constants on the openEHR side. `fhirCondition` filters the
+ * FHIR matches. Unsupported shapes (`link`, `mappingCode`, ...) are reported, never dropped.
+ */
+import { meta } from "ehrtslib";
+import type { Diagnostic } from "@fhirconnect/model";
+import type { CompiledProgram, CompiledRule } from "@fhirconnect/compile";
+import type { FhirSourceEx } from "@fhirconnect/fhir";
+import { type CodecCtx, defaultRegistry } from "@fhirconnect/datatypes";
+import type { CompositionBuilder, OpenEhrTemplateIndex } from "@fhirconnect/openehr";
+import { type Cond, ConditionError, conditionsOf, holds, normalise } from "../conditions.ts";
+
+// deno-lint-ignore no-explicit-any
+type Any = any;
+type Obj = Record<string, unknown>;
+type Rule = CompiledRule & {
+  parent?: string;
+  name?: string;
+  manual?: { name?: string; openehr?: { path: string; value: unknown }[]; fhir?: unknown[] }[];
+  referenceResourceType?: string;
+  withType?: string;
+  value?: unknown;
+  openehrResolution?: {
+    kind: string;
+    nodes: { path: string; rmType: string }[];
+    remainder?: string;
+  };
+  conditionResolutions?: { path: string }[];
+};
+
+export interface TreeInput {
+  program: CompiledProgram;
+  template: OpenEhrTemplateIndex;
+  builder: CompositionBuilder;
+  src: FhirSourceEx;
+  resource: Obj;
+  /** All entries of the input Bundle (for `reference` rules). */
+  bundle: { resource: Obj; fullUrl?: string }[];
+  codecCtx: Omit<CodecCtx, "dataPath" | "hints">;
+  terminologies?: Record<string, string>;
+  /** D38 */
+  textWithoutDisplay: "error" | "skip";
+  diagnostics: Diagnostic[];
+}
+
+interface Ctx {
+  fhir: unknown;
+  /** Absolute FHIR path of `fhir` (`Condition.code.coding`). */
+  fhirPath: string;
+  resource: Obj;
+  /** Concrete openEHR path of the parent's node. */
+  oePath: string;
+  /** Occurrence per list-valued openEHR prefix, set by ancestors. */
+  idx: ReadonlyMap<string, number>;
+}
+
+/** FHIRconnect `with.type` (upper case) -> FHIR type name. */
+const WITH_TYPE: Record<string, string> = {
+  CODING: "Coding",
+  CODEABLECONCEPT: "CodeableConcept",
+  QUANTITY: "Quantity",
+  IDENTIFIER: "Identifier",
+  STRING: "string",
+  DATETIME: "dateTime",
+  DATE: "date",
+  TIME: "time",
+  BOOLEAN: "boolean",
+  INTEGER: "integer",
+  DECIMAL: "decimal",
+  PERIOD: "Period",
+  RANGE: "Range",
+  RATIO: "Ratio",
+  REFERENCE: "Reference",
+  ATTACHMENT: "Attachment",
+  CODE: "code",
+  URI: "uri",
+};
+
+/** Does `v` look like a value of FHIR type `t`? (fhirpath.js results carry no type) */
+function looksLike(t: string, v: unknown): boolean {
+  if (v === null || v === undefined) return false;
+  const o = v as Obj;
+  switch (t) {
+    case "string":
+    case "code":
+    case "uri":
+    case "url":
+      return typeof v === "string";
+    case "dateTime":
+    case "instant":
+      return typeof v === "string" && /^\d{4}(-\d\d(-\d\d(T.*)?)?)?$/.test(v);
+    case "date":
+      return typeof v === "string" && /^\d{4}(-\d\d(-\d\d)?)?$/.test(v);
+    case "time":
+      return typeof v === "string" && /^\d\d:\d\d/.test(v);
+    case "boolean":
+      return typeof v === "boolean";
+    case "integer":
+      return typeof v === "number" && Number.isInteger(v);
+    case "decimal":
+      return typeof v === "number";
+    case "CodeableConcept":
+      return typeof v === "object" && ("coding" in o || ("text" in o && !("value" in o)));
+    case "Coding":
+      return typeof v === "object" && ("code" in o || "system" in o || "display" in o) &&
+        !("coding" in o) && !("value" in o);
+    case "Quantity":
+    case "Count":
+    case "Duration":
+      return typeof v === "object" && "value" in o && typeof o.value === "number";
+    case "Identifier":
+      return typeof v === "object" && "value" in o && typeof o.value === "string";
+    case "Reference":
+      return typeof v === "object" && ("reference" in o || "identifier" in o || "display" in o);
+    case "Period":
+      return typeof v === "object" && ("start" in o || "end" in o);
+    case "Range":
+      return typeof v === "object" && ("low" in o || "high" in o);
+    case "Ratio":
+      return typeof v === "object" && ("numerator" in o || "denominator" in o);
+    case "Attachment":
+      return typeof v === "object" && ("contentType" in o || "data" in o || "url" in o);
+  }
+  return false;
+}
+
+/** FHIR element path usable as a fhirpath.js type base (functions stripped). */
+const cleanBase = (p: string) =>
+  p.replace(/\.(where|ofType|as)\((?:[^()]|\([^()]*\))*\)/g, "").replace(/\[\d+\]/g, "");
+
+/** RM type of an attribute path below `rmType` (`context/start_time` -> DV_DATE_TIME). */
+function attrChain(rmType: string, path: string): { name: string; type: string; list: boolean }[] {
+  const out: { name: string; type: string; list: boolean }[] = [];
+  let t = rmType;
+  for (const name of path.split("/").filter(Boolean)) {
+    const a = meta.attributesFor(t).find((x: Any) => x.name === name);
+    if (!a) throw new Error(`${t} has no RM attribute '${name}'`);
+    const raw = String(a.typeName).trim();
+    const list = raw.startsWith("List<") || (a.multiplicity?.max ?? 2) !== 1;
+    const inner = raw.replace(/^List<(.*)>$/, "$1").replace(/<.*>$/, "");
+    out.push({ name, type: inner, list });
+    t = inner;
+  }
+  return out;
+}
+
+/** Concrete RM class for a slot typed by an abstract class. */
+const CONCRETE: Record<string, string> = {
+  PARTY_PROXY: "PARTY_IDENTIFIED",
+  ITEM_STRUCTURE: "ITEM_TREE",
+  DATA_VALUE: "DV_TEXT",
+  OBJECT_ID: "GENERIC_ID",
+  UID_BASED_ID: "HIER_OBJECT_ID",
+};
+const concrete = (t: string) => (meta.isAbstractType(t) ? CONCRETE[t] ?? t : t);
+const PRIMITIVE = new Set(["String", "Integer", "Boolean", "Real", "Double", "Integer64"]);
+
+export function runTree(t: TreeInput): void {
+  const { program, template, builder, src, diagnostics } = t;
+  const rules = (program.rules as Rule[]).filter((r) => r.direction !== "openehr->fhir");
+  const kids = new Map<string | undefined, Rule[]>();
+  const ids = new Set(rules.map((r) => r.id));
+  for (const r of rules) {
+    const p = r.parent && ids.has(r.parent) ? r.parent : r.parent ? "\u0000orphan" : undefined;
+    if (!kids.has(p)) kids.set(p, []);
+    kids.get(p)!.push(r);
+  }
+  const info = (
+    r: Rule,
+    msg: string,
+    code = "fc-engine-unsupported-rule",
+    sev: Diagnostic["severity"] = "info",
+  ): void => {
+    diagnostics.push({
+      severity: sev,
+      code,
+      message: `${r.name ?? r.id}: ${msg}`,
+      file: r.origin.file,
+      yamlPath: r.origin.yamlPath,
+      mapping: r.name,
+    });
+  };
+  const resourceType = String(t.resource.resourceType);
+
+  /** fhirpath.js select below a non-resource node, typed by its absolute path `base`. */
+  const run = (root: unknown, rel0: string, base: string) => {
+    // openFHIR writes HAPI class names: `as(DateTimeType)` -> `as(dateTime)`
+    const rel = rel0.replace(
+      /\b(as|ofType)\((DateTime|String|Boolean|Integer|Decimal|Date|Time|Instant|Uri|Code)Type\)/g,
+      (_m, f: string, ty: string) => `${f}(${ty[0].toLowerCase()}${ty.slice(1)})`,
+    ).replace(/\b(as|ofType)\((\w+)Type\)/g, "$1($2)");
+    if (!rel) return [root];
+    // a type base lets fhirpath.js resolve choice elements; drop trailing steps it cannot type
+    const segs = cleanBase(base).split(".");
+    for (let n = segs.length; n >= 1; n--) {
+      try {
+        return src.select(root, rel, segs.slice(0, n).join("."));
+      } catch (e) {
+        if (n === 1) throw e;
+      }
+    }
+    return [];
+  };
+
+  /** FHIR nodes a rule selects, relative to the parent's node. */
+  const select = (r: Rule, ctx: Ctx): { nodes: unknown[]; path: string; resource: Obj } => {
+    const fp = r.fhirPath;
+    const rt = String(ctx.resource.resourceType);
+    if (fp === ctx.fhirPath) return { nodes: [ctx.fhir], path: fp, resource: ctx.resource };
+    if (fp.startsWith(`${ctx.fhirPath}.`)) {
+      return {
+        nodes: run(ctx.fhir, fp.slice(ctx.fhirPath.length + 1), ctx.fhirPath),
+        path: fp,
+        resource: ctx.resource,
+      };
+    }
+    if (fp === rt) return { nodes: [ctx.resource], path: fp, resource: ctx.resource };
+    if (fp.startsWith(`${rt}.`)) {
+      return {
+        nodes: run(ctx.resource, fp.slice(rt.length + 1), rt),
+        path: fp,
+        resource: ctx.resource,
+      };
+    }
+    return { nodes: [], path: fp, resource: ctx.resource };
+  };
+
+  /** Absolute FHIR path of a condition root, seen from rule `r` in `ctx`. */
+  const condRoot = (root: string, ctx: Ctx): string => {
+    const m = /^\$(resource|fhirRoot)(?:\.(.*))?$/.exec(root);
+    if (m) {
+      const base = m[1] === "resource" ? String(ctx.resource.resourceType) : ctx.fhirPath;
+      return m[2] ? `${base}.${m[2]}` : base;
+    }
+    return root ? `${ctx.fhirPath}.${root}` : ctx.fhirPath;
+  };
+
+  /** Keep the FHIR matches that satisfy the rule's fhirConditions. */
+  const filterFhir = (r: Rule, ctx: Ctx, nodes: unknown[], path: string): unknown[] | undefined => {
+    let conds: Cond[];
+    try {
+      conds = conditionsOf(r.fhirCondition).map(normalise);
+    } catch (e) {
+      if (!(e instanceof ConditionError)) throw e;
+      info(r, e.message);
+      return undefined;
+    }
+    let out = nodes;
+    for (const c of conds) {
+      if (c.operator === "type") {
+        info(r, "fhirCondition operator type");
+        return undefined;
+      }
+      const rootAbs = condRoot(c.root, ctx);
+      const values = (n: unknown) =>
+        c.attributes.flatMap((a) =>
+          run(n, a, rootAbs).map((v) => (v === null || v === undefined ? undefined : String(v)))
+        );
+      if (cleanBase(rootAbs) === cleanBase(path)) {
+        out = out.filter((n) => holds(c, values(n)));
+      } else {
+        // the root is above (or beside) the rule's own path: one verdict for the rule in this context
+        const fromCtx = rootAbs === ctx.fhirPath || rootAbs.startsWith(`${ctx.fhirPath}.`);
+        const rel = fromCtx
+          ? rootAbs.slice(ctx.fhirPath.length + 1)
+          : rootAbs.slice(String(ctx.resource.resourceType).length + 1);
+        const roots = rel
+          ? run(
+            fromCtx ? ctx.fhir : ctx.resource,
+            rel,
+            fromCtx ? ctx.fhirPath : String(ctx.resource.resourceType),
+          )
+          : [fromCtx ? ctx.fhir : ctx.resource];
+        if (!holds(c, roots.flatMap(values))) return [];
+      }
+    }
+    return out;
+  };
+
+  /** openEHR target of a rule: concrete node path plus RM-attribute remainder. */
+  const targetOf = (
+    r: Rule,
+    ctx: Ctx,
+  ): { node: string; rmType: string; rest: string } | undefined => {
+    const res = r.openehrResolution;
+    if (!res || res.nodes.length === 0) return undefined;
+    // several template nodes (descendant paths): prefer one below the parent's node
+    const n =
+      res.nodes.find((x) =>
+        x.path.startsWith(ctx.oePath === "/" ? "/" : `${ctx.oePath}/`) || x.path === ctx.oePath
+      ) ??
+        res.nodes[0];
+    if (res.kind === "node") return { node: n.path, rmType: n.rmType, rest: "" };
+    if (res.kind === "attribute") {
+      return { node: n.path, rmType: n.rmType, rest: res.remainder ?? "" };
+    }
+    return undefined;
+  };
+
+  /** Occurrence vector of `path` under `idx`. */
+  const occOf = (path: string, idx: ReadonlyMap<string, number>) =>
+    builder.listPrefixes(path).map((p) => idx.get(p) ?? 0);
+  /** ensure, appending where an earlier match wrote nothing (no gaps between occurrences) */
+  const ensure = (path: string, idx: ReadonlyMap<string, number>) =>
+    builder.ensure(path, occOf(path, idx), { clampGaps: true });
+
+  /**
+   * Object at `node` + RM attribute path `rest`, creating what is missing. Returns the container
+   * and key for the final attribute (so a data value can replace it), or the node itself.
+   */
+  const reach = (
+    node: string,
+    rmType: string,
+    rest: string,
+    idx: ReadonlyMap<string, number>,
+  ): { obj: Any; type: string; parent?: Any; key?: string | number } => {
+    let obj = builder.objectOf(ensure(node, idx));
+    let type = obj._type ?? rmType;
+    let parent: Any, key: string | number | undefined;
+    let prefix = node;
+    for (const a of rest ? attrChain(type, rest) : []) {
+      prefix += `/${a.name}`;
+      const ct = concrete(a.type);
+      if (a.list) {
+        const arr: Any[] = (obj[a.name] ??= []);
+        const i = idx.get(prefix) ?? 0;
+        while (arr.length <= i) arr.push(PRIMITIVE.has(ct) ? undefined : { _type: ct });
+        parent = arr;
+        key = i;
+        obj = arr[i];
+      } else {
+        if (PRIMITIVE.has(ct)) {
+          parent = obj;
+          key = a.name;
+          obj = obj[a.name];
+          type = ct;
+          continue;
+        }
+        parent = obj;
+        key = a.name;
+        obj = obj[a.name] ??= { _type: ct };
+      }
+      type = ct;
+    }
+    return { obj, type, parent, key };
+  };
+
+  /** Write a constant at `path` (RM attributes) below the rule's target node. */
+  const writeConst = (
+    r: Rule,
+    tgt: { node: string; rmType: string; rest: string },
+    path: string,
+    value: unknown,
+    idx: ReadonlyMap<string, number>,
+  ) => {
+    try {
+      let rest = [tgt.rest, path].filter(Boolean).join("/");
+      if (!rest && tgt.rmType !== "ELEMENT") rest = "value";
+      const node = tgt.node;
+      // an ELEMENT's constants are about its value (`defining_code/...`, `value`)
+      if (tgt.rmType === "ELEMENT" && !/^(value|null_flavour|name)(\/|$)/.test(rest)) {
+        rest = `value/${rest}`;
+      }
+      if (tgt.rmType === "ELEMENT" && rest.startsWith("value")) {
+        const vt = template.nodes.get(`${node}/value`)?.rmType;
+        const el = builder.objectOf(ensure(node, idx));
+        if (!el.value && vt) {
+          el.value = {
+            _type: concrete(vt) === "DV_TEXT" && /defining_code/.test(rest)
+              ? "DV_CODED_TEXT"
+              : concrete(vt),
+          };
+        }
+        if (/defining_code/.test(rest) && el.value?._type === "DV_TEXT") {
+          el.value._type = "DV_CODED_TEXT";
+        }
+      }
+      const segs = rest.split("/").filter(Boolean);
+      const last = segs.pop()!;
+      const at = reach(node, tgt.rmType, segs.join("/"), idx);
+      const a = meta.attributesFor(at.type).find((x: Any) => x.name === last);
+      if (!a) throw new Error(`${at.type} has no RM attribute '${last}'`);
+      const ct = concrete(String(a.typeName).replace(/<.*>$/, ""));
+      if (PRIMITIVE.has(ct)) {
+        at.obj[last] = ct === "Integer"
+          ? Number(value)
+          : ct === "Boolean"
+          ? value === true || value === "true"
+          : String(value);
+      } else if (meta.attributesFor(ct).some((x: Any) => x.name === "value")) {
+        at.obj[last] = { ...(at.obj[last] ?? {}), _type: ct, value: String(value) };
+      } else throw new Error(`cannot write a constant into ${ct} (${last})`);
+    } catch (e) {
+      info(r, `constant ${path}: ${(e as Error).message}`, "fc-engine-openehr-write", "warning");
+    }
+  };
+
+  /** Convert one FHIR value and write it at the rule's target. */
+  const writeValue = (
+    r: Rule,
+    tgt: { node: string; rmType: string; rest: string },
+    v: unknown,
+    idx: ReadonlyMap<string, number>,
+    path: string,
+  ) => {
+    let targetType: string;
+    let isElement = false;
+    if (tgt.rest) {
+      const chain = attrChain(tgt.rmType, tgt.rest);
+      targetType = chain[chain.length - 1].type;
+    } else if (tgt.rmType === "ELEMENT") {
+      isElement = true;
+      targetType = template.nodes.get(`${tgt.node}/value`)?.rmType ?? "DV_TEXT";
+    } else targetType = tgt.rmType;
+    if (PRIMITIVE.has(targetType)) {
+      if (typeof v === "object") {
+        return info(r, `object into ${targetType}`, "fc-datatype-unpaired", "warning");
+      }
+      writeConst(r, { node: tgt.node, rmType: tgt.rmType, rest: "" }, tgt.rest, v, idx);
+      return;
+    }
+    const rmCandidates = targetType === "PARTY_PROXY"
+      ? ["PARTY_IDENTIFIED"]
+      : targetType === "DATA_VALUE"
+      ? [
+        "DV_TEXT",
+        "DV_CODED_TEXT",
+        "DV_QUANTITY",
+        "DV_DATE_TIME",
+        "DV_BOOLEAN",
+        "DV_COUNT",
+        "DV_IDENTIFIER",
+      ]
+      : [targetType];
+    const hinted = r.withType ? WITH_TYPE[String(r.withType).toUpperCase()] : undefined;
+    const asType = /\.(?:as|ofType)\((\w+)\)$/.exec(path)?.[1];
+    let picked: { rm: string; codec: Any } | undefined;
+    for (const rm of rmCandidates) {
+      const fts = defaultRegistry.fhirTypesFor(rm);
+      const ft = (asType && fts.find((x) => x.toLowerCase() === asType.toLowerCase())) ??
+        (hinted && fts.includes(hinted) && looksLike(hinted, v) ? hinted : undefined) ??
+        fts.find((x) => looksLike(x, v));
+      if (ft) {
+        picked = { rm, codec: defaultRegistry.get(rm, ft) };
+        break;
+      }
+    }
+    if (!picked?.codec) {
+      return info(
+        r,
+        `no codec ${targetType} <- ${
+          typeof v === "object" ? Object.keys(v as Obj).join(",") : typeof v
+        }`,
+        "fc-datatype-unpaired",
+        "warning",
+      );
+    }
+    const hints: Record<string, string> = {};
+    const terminology = template.nodes.get(`${tgt.node}/value`)?.valueSet?.terminology ??
+      template.nodes.get(`${tgt.node}/value/defining_code`)?.valueSet?.terminology ??
+      t.terminologies?.[path] ?? t.terminologies?.[path.replace(/^[A-Z]\w*\./, "")];
+    if (terminology) hints.terminology = terminology;
+    const res = picked.codec.toOpenEhr(v, { ...t.codecCtx, hints, dataPath: path });
+    if (
+      !res.ok && t.textWithoutDisplay === "skip" && picked.rm === "DV_TEXT" &&
+      res.diagnostics.some((d: Diagnostic) => /without `display`/.test(d.message))
+    ) {
+      return info(
+        r,
+        "Coding without display left out of DV_TEXT (D38 skip)",
+        "fc-datatype-skipped",
+        "warning",
+      );
+    }
+    diagnostics.push(...res.diagnostics);
+    if (!res.ok) return;
+    try {
+      if (isElement) {
+        const el = builder.objectOf(ensure(tgt.node, idx));
+        el.value = res.value;
+      } else if (tgt.rest) {
+        const at = reach(tgt.node, tgt.rmType, tgt.rest, idx);
+        if (at.parent === undefined) throw new Error("no attribute to write");
+        at.parent[at.key!] = res.value;
+      } else {
+        info(r, `value into ${tgt.rmType} node`, "fc-engine-openehr-write", "warning");
+      }
+    } catch (e) {
+      info(r, (e as Error).message, "fc-engine-openehr-write", "warning");
+    }
+  };
+
+  /** openehrCondition `one of`: the condition's attribute carries the criterion. */
+  const stampOpenEhr = (r: Rule, ctx: Ctx, idx: ReadonlyMap<string, number>) => {
+    if (!r.openehrCondition) return;
+    let conds: Cond[];
+    try {
+      conds = conditionsOf(r.openehrCondition).map(normalise);
+    } catch (e) {
+      if (!(e instanceof ConditionError)) throw e;
+      return info(r, e.message);
+    }
+    const roots = r.conditionResolutions ?? [];
+    conds.forEach((c, i) => {
+      if (c.operator !== "one of" || c.attributes.length !== 1 || !roots[i]) return;
+      const rootRes = template.resolve(roots[i].path);
+      const root = rootRes[0]?.path ?? roots[i].path;
+      const attr = c.attributes[0];
+      const segs = attr.split("/").filter(Boolean);
+      let k = 0;
+      while (k < segs.length && segs[k].includes("[")) k++;
+      const nodePath = [root === "/" ? "" : root, ...segs.slice(0, k)].join("/") || "/";
+      const node = template.nodes.get(nodePath) ?? template.resolve(nodePath)[0];
+      if (!node) return info(r, `openehrCondition root ${nodePath} not in template`);
+      writeConst(
+        r,
+        { node: node.path, rmType: node.rmType, rest: "" },
+        segs.slice(k).join("/"),
+        c.criteria[0],
+        idx,
+      );
+      void ctx;
+    });
+  };
+
+  const visit = (r: Rule, ctx: Ctx): void => {
+    if (r.link) return info(r, "link");
+    if (r.mappingCode) return info(r, `mappingCode ${String(r.mappingCode)}`);
+    if (r.hierarchy) return info(r, "hierarchy");
+    let sel: ReturnType<typeof select>;
+    try {
+      sel = select(r, ctx);
+    } catch (e) {
+      return info(r, (e as Error).message, "fc-engine-fhir-path", "warning");
+    }
+    let nodes: unknown[] = sel.nodes.filter((n) => n !== undefined && n !== null);
+    if (r.fhirCondition && !r.manual?.some((m) => m.fhir?.length && !m.openehr?.length)) {
+      const f = filterFhir(r, ctx, nodes, sel.path);
+      if (f === undefined) return;
+      nodes = f;
+    }
+    if (nodes.length === 0) return;
+    // reference: continue in the referenced resource(s)
+    let next: { node: unknown; path: string; resource: Obj }[] = nodes.map((n) => ({
+      node: n,
+      path: sel.path,
+      resource: sel.resource,
+    }));
+    if (r.referenceResourceType) {
+      next = nodes.flatMap((n) => {
+        // a Bundle entry (`Bundle.entry` rules) holds the resource itself
+        const inline = (n as Obj)?.resource as Obj | undefined;
+        if (inline?.resourceType === r.referenceResourceType) {
+          return [{
+            node: inline as unknown,
+            path: r.referenceResourceType!,
+            resource: inline as Obj,
+          }];
+        }
+        if ((n as Obj)?.resourceType === r.referenceResourceType) {
+          return [{ node: n, path: r.referenceResourceType!, resource: n as Obj }];
+        }
+        const ref = String((n as Obj)?.reference ?? "");
+        const hit = t.bundle.find(({ resource: x, fullUrl }) =>
+          x.resourceType === r.referenceResourceType &&
+          (ref === `${x.resourceType}/${x.id}` || (fullUrl !== undefined && ref === fullUrl) ||
+            (ref.startsWith("#") && ref.slice(1) === x.id) ||
+            ref.endsWith(`/${x.resourceType}/${x.id}`))
+        )?.resource;
+        return hit
+          ? [{ node: hit as unknown, path: r.referenceResourceType!, resource: hit as Obj }]
+          : [];
+      });
+      if (next.length === 0) return;
+    }
+    const tgt = targetOf(r, ctx);
+    const children = kids.get(r.id) ?? [];
+    next.forEach((m, i) => {
+      const idx = new Map(ctx.idx);
+      if (tgt) {
+        // the match's own occurrence: deepest repeating node this rule adds below its parent
+        const own = builder.listPrefixes(tgt.node).filter((p) =>
+          ctx.oePath === "/" || p.length > ctx.oePath.length
+        );
+        if (own.length && next.length > 1) {
+          idx.set(own[own.length - 1], (ctx.idx.get(own[own.length - 1]) ?? 0) + i);
+        }
+        if (tgt.rest && next.length > 1) {
+          let prefix = tgt.node;
+          for (const a of attrChain(tgt.rmType, tgt.rest)) {
+            prefix += `/${a.name}`;
+            if (a.list) idx.set(prefix, i);
+          }
+        }
+      }
+      try {
+        if (r.manual) {
+          for (const e of r.manual.flatMap((x) => x.openehr ?? [])) {
+            if (tgt) writeConst(r, tgt, e.path === "value" ? "" : e.path, e.value, idx);
+          }
+        } else if (r.value !== undefined && tgt) {
+          writeConst(r, tgt, "", r.value, idx);
+        } else if (
+          r.withType !== "NONE" && !r.slotArchetype && !r.referenceResourceType && tgt &&
+          (children.length === 0 || (tgt.rmType === "ELEMENT" && !tgt.rest))
+        ) {
+          // a parent whose target is an ELEMENT also carries the value (openFHIR does the same)
+          writeValue(r, tgt, m.node, idx, m.path);
+        }
+        if (tgt) stampOpenEhr(r, ctx, idx);
+      } catch (e) {
+        info(r, (e as Error).message, "fc-engine-openehr-write", "warning");
+      }
+      const child: Ctx = {
+        fhir: m.node,
+        fhirPath: m.path,
+        resource: m.resource,
+        oePath: tgt ? [tgt.node, tgt.rest].filter(Boolean).join("/") : ctx.oePath,
+        idx,
+      };
+      for (const c of children) visit(c, child);
+    });
+  };
+
+  const root: Ctx = {
+    fhir: t.resource,
+    fhirPath: resourceType,
+    resource: t.resource,
+    oePath: "/",
+    idx: new Map(),
+  };
+  for (const r of kids.get(undefined) ?? []) visit(r, root);
+  for (const r of kids.get("\u0000orphan") ?? []) info(r, "parent rule not in this direction");
+}

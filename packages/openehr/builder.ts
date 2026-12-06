@@ -101,12 +101,22 @@ export class CompositionBuilder implements OpenEhrBuilder {
     if (this.root._type !== "COMPOSITION") throw new Error("Template root is not a COMPOSITION");
   }
 
-  ensure(path: ArchetypePath, occurrence: number[] = []): OpenEhrNodeHandle {
-    return this.ensureAs(path, occurrence);
+  /** `clampGaps`: an index past the last sibling appends instead of failing. */
+  ensure(
+    path: ArchetypePath,
+    occurrence: number[] = [],
+    opts: { clampGaps?: boolean } = {},
+  ): OpenEhrNodeHandle {
+    return this.ensureAs(path, occurrence, undefined, opts.clampGaps);
   }
 
   /** Like `ensure`, creating the final node as `rmType` (a subtype of the template's type). */
-  ensureAs(path: ArchetypePath, occurrence: number[], rmType?: string): OpenEhrNodeHandle {
+  ensureAs(
+    path: ArchetypePath,
+    occurrence: number[],
+    rmType?: string,
+    clampGaps = false,
+  ): OpenEhrNodeHandle {
     if (!path.startsWith("/")) throw new Error(`Builder paths are absolute, got '${path}'`);
     let cur = this.root;
     let prefix = "";
@@ -132,7 +142,8 @@ export class CompositionBuilder implements OpenEhrBuilder {
       if (isList(cur._type, attr)) {
         const arr: Any[] = (cur[attr] ??= []);
         const sibs = arr.filter(matchesPred);
-        const idx = occurrence[occ++] ?? 0;
+        let idx = occurrence[occ++] ?? 0;
+        if (clampGaps && idx > sibs.length) idx = sibs.length;
         if (idx > sibs.length) {
           throw new Error(
             `Occurrence ${idx} of ${prefix} leaves a gap (only ${sibs.length} exist)`,
@@ -165,6 +176,33 @@ export class CompositionBuilder implements OpenEhrBuilder {
     const handle: OpenEhrNodeHandle = { path: { path, occurrence } };
     this.#objects.set(handle, cur);
     return handle;
+  }
+
+  /**
+   * Prefixes of `path` whose last segment is list-valued, in order: the slots of `occurrence`.
+   * Lets a caller key occurrences by node path rather than by position.
+   */
+  listPrefixes(path: ArchetypePath): string[] {
+    const out: string[] = [];
+    let prefix = "";
+    let type = this.template.nodes.get("/")!.rmType;
+    for (const seg of splitSegments(path)) {
+      const { attr } = parseSegment(seg);
+      if (isList(type, attr)) out.push(prefix + `/${seg}`);
+      prefix += `/${seg}`;
+      const hits = this.template.resolve(prefix);
+      const node = this.template.nodes.get(prefix) ?? (hits.length === 1 ? hits[0] : undefined);
+      if (!node) break;
+      type = node.rmType;
+    }
+    return out;
+  }
+
+  /** The canonical JSON object behind a handle (for writers that go below template nodes). */
+  objectOf(handle: OpenEhrNodeHandle): Any {
+    const o = this.#objects.get(handle);
+    if (!o) throw new Error("Unknown handle (not created by this builder)");
+    return o;
   }
 
   set(handle: OpenEhrNodeHandle, attribute: string, value: unknown): void {

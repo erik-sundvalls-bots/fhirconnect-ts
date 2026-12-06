@@ -68,6 +68,12 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
   occurrences?: "each" | "first";
   /** D15: infer an omitted canonical-JSON `_type` where the RM attribute type is concrete. */
   inferImpliedType?: boolean;
+  /**
+   * D38 (toOpenEhr): a FHIR Coding without `display` written to a DV_TEXT, whose `value` is
+   * mandatory. `error` (spec default): an error diagnostic. `skip` (openFHIR): the value is left
+   * out with a warning.
+   */
+  textWithoutDisplay?: "error" | "skip";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /** D17: `1.0.0` only, or also load pre-1.0 grammars. */
@@ -125,7 +131,7 @@ export type ToOpenEhr = (
   options?: EngineOptions,
 ) => ToOpenEhrResult;
 
-/** Keys of every D01–D31, D35 and D37 option (plus the inherited parse/compile knobs they use). */
+/** Keys of every D01–D31, D35, D37 and D38 option (plus the inherited parse/compile knobs they use). */
 export type EngineProfileKeys =
   | "profile"
   | "schema"
@@ -159,7 +165,8 @@ export type EngineProfileKeys =
   | "unknownContextParams"
   | "tolerantComments"
   | "unresolvedName"
-  | "missingTemplateNode";
+  | "missingTemplateNode"
+  | "textWithoutDisplay";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -232,6 +239,8 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   unresolvedName: "error",
   // D35 (WP2): emit rules whose path is not in the template
   missingTemplateNode: "keep",
+  // D38 (WP8)
+  textWithoutDisplay: "error",
 };
 
 /**
@@ -274,6 +283,8 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   unresolvedName: "skip",
   // D35: openFHIR skips mappings whose path is not in the template; measured +F1 on one Laborauftrag job, no regressions
   missingTemplateNode: "skip",
+  // D38: openFHIR leaves a display-less Coding out of a DV_TEXT (observed: KDS Medikationsverabreichung)
+  textWithoutDisplay: "skip",
 };
 
 /** Profile constants for `options.profile`. */
