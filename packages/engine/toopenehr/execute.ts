@@ -9,13 +9,13 @@
 import type { Diagnostic } from "@fhirconnect/model";
 import type { CompiledProgram, CompiledRule } from "@fhirconnect/compile";
 import { createSource } from "@fhirconnect/fhir";
-import { defaultRegistry } from "@fhirconnect/datatypes";
 import {
   type CanonicalJson,
   CompositionBuilder,
   type OpenEhrTemplateIndex,
 } from "@fhirconnect/openehr";
 import { dateTimeNormalisationFor, defaultsFor, type EngineOptions } from "../types.ts";
+import { runTree } from "./tree.ts";
 
 /**
  * Engine options (`profile`, `dateTimeNormalisation`, `legacyDefaults`, `compositionDefaults`,
@@ -35,35 +35,6 @@ export interface ToOpenEhrSliceResult {
   canonicalJson?: CanonicalJson;
   composition?: unknown;
   diagnostics: Diagnostic[];
-}
-
-const PRIMITIVES = new Set([
-  "String",
-  "Boolean",
-  "Integer",
-  "DateTime",
-  "Time",
-  "Date",
-  "Instant",
-  "Decimal",
-  "Uri",
-  "Code",
-]);
-const CHOICE = /^(value|effective|onset|abatement|occurrence|performed|deceased|multipleBirth)$/;
-
-/** FHIR type of the value found at `fhirPath` (choice elements: from the `xxxType` key). */
-function fhirTypeOf(resource: Record<string, unknown>, fhirPath: string, v: unknown): string {
-  const head = fhirPath.split(".")[0];
-  if (fhirPath === head && CHOICE.test(head)) {
-    const key = Object.keys(resource).find((k) =>
-      k.startsWith(head) && k.length > head.length && /[A-Z]/.test(k[head.length])
-    );
-    if (key) {
-      const s = key.slice(head.length);
-      return PRIMITIVES.has(s) ? s[0].toLowerCase() + s.slice(1) : s;
-    }
-  }
-  return typeof v === "string" ? "string" : typeof v === "object" ? "Coding" : typeof v;
 }
 
 /** A compiled rule the slice can execute: `FHIR path` of the resource root and an ELEMENT target. */
@@ -173,11 +144,11 @@ export function toOpenEhrSlice(
   const profile = defaultsFor(options.profile);
   const opt = { ...profile, ...stripUndefined(options) };
   const src = createSource(opt.fhirVersion);
-  const resource = pickResource(input);
+  const resource = pickResource(input, resourceTypeOf(program));
   if (!resource) {
     return { diagnostics: [diag("fc-no-resource", "input has no FHIR resource to convert")] };
   }
-  const { rules, diagnostics } = selectSliceRules(program, String(resource.resourceType));
+  const diagnostics: Diagnostic[] = [];
   // D10: `legacyDefaults: "openfhir"` writes language de / territory DE / composer PARTY_SELF.
   const legacy = opt.legacyDefaults === "openfhir";
   const builder = new CompositionBuilder(template, {
@@ -192,38 +163,18 @@ export function toOpenEhrSlice(
     userSelected: opt.codedText.userSelected,
     termMappingMatch: opt.codedText.termMappingMatch,
   };
-  for (const rule of rules) {
-    const found = src.select(resource, rule.fhirPath);
-    if (found.length === 0) continue;
-    // TODO(WP8): occurrences (repeating targets) and `occurrences: "first"` (D14); first value only here.
-    const f = found[0];
-    const valueNode = template.nodes.get(`${rule.openehrPath}/value`);
-    if (!valueNode) {
-      diagnostics.push(
-        diag("fc-datatype-no-target", `no value node under ${rule.openehrPath}`, rule),
-      );
-      continue;
-    }
-    const fhirType = fhirTypeOf(resource as Record<string, unknown>, rule.fhirPath, f);
-    const rmType = valueNode.rmType;
-    const codec = defaultRegistry.get(rmType, fhirType) ??
-      (fhirType === "string" && rmType === "DV_CODED_TEXT"
-        ? defaultRegistry.get(rmType, "code")
-        : undefined);
-    if (!codec) {
-      diagnostics.push(diag("fc-datatype-unpaired", `no codec ${rmType} <- ${fhirType}`, rule));
-      continue;
-    }
-    const hints: Record<string, string> = {};
-    const terminology = valueNode.valueSet?.terminology ??
-      template.nodes.get(`${rule.openehrPath}/value/defining_code`)?.valueSet?.terminology ??
-      options.terminologies?.[rule.fhirPath];
-    if (terminology) hints.terminology = terminology;
-    const r = codec.toOpenEhr(f, { ...ctx, hints, dataPath: rule.fhirPath });
-    diagnostics.push(...r.diagnostics);
-    if (!r.ok) continue;
-    builder.set(builder.ensure(rule.openehrPath, []), "value", r.value);
-  }
+  runTree({
+    program,
+    template,
+    builder,
+    src,
+    resource,
+    bundle: entriesOf(input),
+    codecCtx: ctx,
+    terminologies: options.terminologies,
+    textWithoutDisplay: opt.textWithoutDisplay,
+    diagnostics,
+  });
   let canonicalJson: CanonicalJson | undefined;
   let composition: unknown;
   try {
@@ -239,12 +190,35 @@ export function toOpenEhrSlice(
 const stripUndefined = <T extends object>(o: T): Partial<T> =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
 
-/** Slice: first resource of a Bundle (TODO(WP8): start-archetype selection and `fhirCondition`). */
-function pickResource(input: unknown): Record<string, unknown> | undefined {
+/** Resource type the program's root rules write (`Condition.code` -> `Condition`). */
+function resourceTypeOf(program: CompiledProgram): string | undefined {
+  return program.rules.find((r) => !r.parent && r.direction !== "openehr->fhir")?.fhirPath
+    .split(".")[0];
+}
+
+function entriesOf(input: unknown): { resource: Record<string, unknown>; fullUrl?: string }[] {
   const o = input as {
     resourceType?: string;
-    entry?: Array<{ resource?: Record<string, unknown> }>;
+    entry?: Array<{ resource?: Record<string, unknown>; fullUrl?: string }>;
   };
-  if (o?.resourceType === "Bundle") return o.entry?.find((e) => e.resource)?.resource;
-  return o?.resourceType ? (o as Record<string, unknown>) : undefined;
+  if (o?.resourceType === "Bundle") {
+    return (o.entry ?? []).filter((e) => e.resource).map((e) => ({
+      resource: e.resource!,
+      ...(e.fullUrl ? { fullUrl: e.fullUrl } : {}),
+    }));
+  }
+  return o?.resourceType ? [{ resource: o as Record<string, unknown> }] : [];
+}
+
+/**
+ * The resource to convert: in a Bundle, the first entry of the type the program maps (TODO(WP8):
+ * reverse hierarchy split, one composition per matching resource), else the first entry.
+ */
+function pickResource(input: unknown, type?: string): Record<string, unknown> | undefined {
+  // a Bundle-profile context maps the Bundle itself (`Bundle.entry` rules)
+  if (type === "Bundle" && (input as { resourceType?: string })?.resourceType === "Bundle") {
+    return input as Record<string, unknown>;
+  }
+  const all = entriesOf(input).map((e) => e.resource);
+  return all.find((r) => r.resourceType === type) ?? all[0];
 }
