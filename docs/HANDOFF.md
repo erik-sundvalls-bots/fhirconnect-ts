@@ -52,7 +52,7 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 ### Update after FLAT input (2026-12-06)
 
 - **FLAT input** (D16) is now an edge adapter: `toFhir` expands a FLAT composition to canonical JSON (`packages/openehr/flat.ts`, ehrtslib's `buildWebTemplate` + `deserializeFromFlat` against the OPT behind `options.template`) and maps that. Canonical JSON stays the only internal model. `flatDialect` is `ehrtslib` (spec default) or `ehrbase` (`openfhir-compat`); the bench adapter always uses `ehrbase` because the corpus FLAT is written for the EHRbase SDK. A bad key or a missing template throws, it never skips. FLAT *output* from `toOpenEhr` is not done.
-- **ehrtslib is pinned to a fork commit** in `deno.json` (`erik-sundvalls-bots/ehrtslib@97a5b7f`, branch `feat/flat-ehrbase-dialect`, [ehrtslib #342](https://github.com/ErikSundvall/ehrtslib/pull/342)), because `dialect: "ehrbase"` is not in a release yet. **To unpin**, once Erik has merged #342 and a release or tag exists, set `"ehrtslib"` back to `https://cdn.jsdelivr.net/gh/ErikSundvall/ehrtslib@<tag>/mod.ts`, run `deno task ci`, and refresh `deno.lock`. If more commits land on the fork branch first, re-pin to the new full SHA and re-run `deno task bench` (the pins in `packages/bench/harness_test.ts` will move).
+- **ehrtslib is pinned to a fork commit** in `deno.json` (`erik-sundvalls-bots/ehrtslib@9ec4a7b`, branch `feat/flat-ehrbase-dialect`, [ehrtslib #342](https://github.com/ErikSundvall/ehrtslib/pull/342)), because `dialect: "ehrbase"` is not in a release yet. **To unpin**, once Erik has merged #342 and a release or tag exists, set `"ehrtslib"` back to `https://cdn.jsdelivr.net/gh/ErikSundvall/ehrtslib@<tag>/mod.ts`, run `deno task ci`, and refresh `deno.lock`. If more commits land on the fork branch first, re-pin to the new full SHA and re-run `deno task bench` (the pins in `packages/bench/harness_test.ts` will move).
 - Golden bench before → after (561 jobs; 20 `tofhir` inputs are FLAT; all failed before with `Cannot determine type`):
 
 | engine profile | mean F1 | `tofhir` F1 | `toopenehr` F1 | failed jobs |
@@ -70,6 +70,10 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - Golden bench, before → after: `spec` mean F1 0.367 → **0.390** (`tofhir` 0.565 → **0.633**, `toopenehr` 0.263, failed 368 → **336**); `openfhir-compat` 0.396 → **0.431** (`tofhir` 0.597 → **0.701**, `toopenehr` 0.291, failed 361 → **329**). `bench:matrix` vs oracle 0.214 → **0.238**, 193 → **225**/561 ok.
 - Side effect: 58 KDS Medikationsverabreichung cases drop by about 0.01 F1 (the singleton `where()` now writes the asserted value, which the oracle leaves out there).
 - Simple blood pressure, blood pressure and medication-order now run. Medication-order already gives the oracle's 2 `MedicationRequest` + 2 `Medication`. Simple/stu3 blood pressure give 1 Observation where the oracle gives 3 (nested `events` split), and an empty `Bundle` entry is emitted; see next update.
+
+### Re-pin ehrtslib (2026-12-06)
+
+- `deno.json` now pins `erik-sundvalls-bots/ehrtslib@9ec4a7bcbdc10b93d62ec2c1ab82045b944e4915`, the settled state of [ehrtslib #342](https://github.com/ErikSundvall/ehrtslib/pull/342) (adds the OPT parser fix, `ctx/participation_*`, coded names, composition-name root for `cdrProfile: "ehrbase"`). `flat.ts` builds the Web Template with `dialect` only, not `cdrProfile`, and hard-codes no root, so nothing else changed. Golden bench and matrix are identical to the previous pin (all 561 case scores equal).
 
 ## Critical path
 
