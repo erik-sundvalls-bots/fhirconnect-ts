@@ -45,6 +45,11 @@ export interface TreeInput {
   bundle: { resource: Obj; fullUrl?: string }[];
   codecCtx: Omit<CodecCtx, "dataPath" | "hints">;
   terminologies?: Record<string, string>;
+  /**
+   * Reverse split: this resource is the `index`-th occurrence of the split `path`; only what is
+   * written at or below `path` is kept (composition-level fields stay those of the first resource).
+   */
+  join?: { path: string; index: number };
   /** D38 */
   textWithoutDisplay: "error" | "skip";
   diagnostics: Diagnostic[];
@@ -600,8 +605,13 @@ export function runTree(t: TreeInput): void {
           }
         }
       }
+      // reverse split: later resources write only inside the split path
+      const writes = !t.join || !tgt || tgt.node === t.join.path ||
+        tgt.node.startsWith(`${t.join.path}/`);
       try {
-        if (r.manual) {
+        if (!writes) {
+          // composition-level rule of a joined resource: nothing to write
+        } else if (r.manual) {
           for (const e of r.manual.flatMap((x) => x.openehr ?? [])) {
             if (tgt) writeConst(r, tgt, e.path === "value" ? "" : e.path, e.value, idx);
           }
@@ -614,7 +624,7 @@ export function runTree(t: TreeInput): void {
           // a parent whose target is an ELEMENT also carries the value (openFHIR does the same)
           writeValue(r, tgt, m.node, idx, m.path);
         }
-        if (tgt) stampOpenEhr(r, ctx, idx);
+        if (tgt && writes) stampOpenEhr(r, ctx, idx);
       } catch (e) {
         info(r, (e as Error).message, "fc-engine-openehr-write", "warning");
       }
@@ -629,12 +639,17 @@ export function runTree(t: TreeInput): void {
     });
   };
 
+  const seed = new Map<string, number>();
+  if (t.join) {
+    const lists = builder.listPrefixes(t.join.path);
+    if (lists.length) seed.set(lists[lists.length - 1], t.join.index);
+  }
   const root: Ctx = {
     fhir: t.resource,
     fhirPath: resourceType,
     resource: t.resource,
     oePath: "/",
-    idx: new Map(),
+    idx: seed,
   };
   for (const r of kids.get(undefined) ?? []) visit(r, root);
   for (const r of kids.get("\u0000orphan") ?? []) info(r, "parent rule not in this direction");

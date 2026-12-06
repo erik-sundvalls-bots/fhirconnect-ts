@@ -46,7 +46,7 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - **Findings, not done:**
   - `link` is unimplemented, but no golden input or output contains a `links` key, so it is not measurable on the current corpus. Needs a public example with openEHR LINKs first.
   - FHIR→openEHR conditions: the executor skips every nested rule, so supporting `fhirCondition` alone gives no F1 gain (tried: conditional leaf rules ran, F1 unchanged, but 27 more cases failed on `Coding without display`). Do nested `followedBy` rules in `toOpenEhr` first, then conditions with `packages/engine/conditions.ts`.
-  - **Open list:** `link`; toOpenEhr reverse split and remaining gaps (see the rule-tree update); reference/Medication fan-out; `unique`/`openehr.create` and toOpenEhr hierarchy split; FLAT output from `toOpenEhr`; the compile name failures (4/36 contexts with the unresolved-name option off); WP6 remainders; WP10/WP11.
+  - **Open list:** `link`; toOpenEhr `unique` reverse split and remaining gaps (see the rule-tree update); reference/Medication fan-out; `unique`/`openehr.create` and toOpenEhr hierarchy split; FLAT output from `toOpenEhr`; the compile name failures (4/36 contexts with the unresolved-name option off); WP6 remainders; WP10/WP11.
   - Remaining toFhir regressions: patient-2 medstatement-4/5. One `Medication` is emitted per nested `reference` rule (18 extra entries) where openFHIR emits one. Holding back constant-only referenced resources fixes that case but loses `Encounter` constants that openFHIR does emit (net F1 −0.005), so the rule for when a reference resource exists is not yet understood.
 
 ### Update after FLAT input (2026-12-06)
@@ -94,6 +94,12 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - Golden bench, before → after: `spec` mean F1 0.392 → **0.602** (`tofhir` 0.640, `toopenehr` 0.263 → **0.582**, failed 336 → **285**); `openfhir-compat` 0.433 → **0.648** (`tofhir` 0.707, `toopenehr` 0.291 → **0.618**, failed 329 → **255**). `bench:matrix` vs oracle 0.240 → **0.351**, 225 → **276**/561 ok. No case got worse.
 - 42 cases (KDS Laborbericht, Studienteilnahme, two Medikationseintrag) now have an error diagnostic where they had none, although their F1 went up (e.g. Laborbericht 0.07 → 0.77): the tree now reaches values that need a terminology id for a FHIR `code` (`fc-datatype-missing-hint`) or a Reference with neither display nor identifier (`fc-datatype-unpairable`). Both are loud by design.
 - Not done in toOpenEhr: reverse hierarchy split (one composition per matching resource; today the first resource of the mapped type is used), `link`, `mappingCode`, `fhirCondition` operator `type`, terminology from the FHIR binding (openFHIR's `ValueSet/$expand?url=` ids), nested extension values such as Diagnosesicherheit in KDS Diagnose.
+
+### Update after reverse hierarchy split (2026-12-06)
+
+- `toOpenEhr` now joins resources: when the start model declares a `hierarchy` split and the Bundle holds several resources of the start type, each further resource is converted as the next occurrence of the split path (one EVENT per resource, spec HierarchyMappings). Composition-level fields (composer, context, ...) keep the first resource's values; later resources write only at or below the split path. Same behaviour in `spec` and `openfhir-compat` (the oracle joins too), so no new D-id.
+- Golden bench: `spec` mean 0.602 → **0.603** (`toopenehr` 0.582 → **0.583**), `openfhir-compat` 0.648 → **0.649** (`toopenehr` 0.618, unchanged to three decimals), failed jobs and matrix unchanged (0.351, 276/561). Three KDS Medikationseintrag cases (two MedicationStatements, one dosage each) went from 1 to the oracle's 2 events (F1 0.56–0.59 → 0.66–0.68). No case got worse. The corpus has no other multi-resource start-type input: lab, Laborbericht and procedure start on a single resource, and the oracle keeps one event for lab's 8 Observations.
+- Not done: the `unique` form (`split.openehr.create: event` with `unique: [route, timing.event]`): dosages with equal route/timing.event share one event, others get their own. The corpus gives no evidence (27 two-dosage cases already match the oracle's single event without it).
 
 ## Critical path
 
