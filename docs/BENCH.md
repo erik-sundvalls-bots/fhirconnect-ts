@@ -39,6 +39,8 @@ WP7 runs KDS Vitalstatus openEHR→FHIR in the fhirconnect-ts adapter (non-zero 
 on those contexts). Other to-FHIR contexts and all to-openEHR jobs still throw
 `fc-not-implemented`, which the harness records as a failed conversion (not a crash).
 
+FLAT inputs (20 `tofhir` jobs, `inputKind: flat` in `meta.json`) are expanded by the engine's FLAT adapter. The corpus FLAT is EHRbase-dialect, so the fhirconnect-ts adapter passes `flatDialect: "ehrbase"` whatever the profile says.
+
 ## Semantic diff and ignore profiles
 
 Port of `bench/semdiff.py`. Metrics are leaf-multiset recall, precision and F1

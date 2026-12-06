@@ -135,6 +135,8 @@ export function createFhirconnectAdapter(
           // directions; `openfhir-compat` says "normalised". Override until the
           // profile is split per direction (docs/NOTES.md).
           dateTimeNormalisation: "lexical",
+          // the corpus FLAT inputs are written for the EHRbase SDK (D16), whatever the profile says
+          flatDialect: "ehrbase",
         };
         if (job.direction === "tofhir") {
           const r = toFhir(job.input, program, engineOpts);

@@ -1,9 +1,14 @@
 export type * from "./types.ts";
 export { dateTimeNormalisationFor, defaultsFor, OPENFHIR_COMPAT, SPEC_DEFAULTS } from "./types.ts";
-import type { ToFhir, ToOpenEhr } from "./types.ts";
+import { defaultsFor, type ToFhir, type ToOpenEhr } from "./types.ts";
 import { toOpenEhrSlice } from "./toopenehr/mod.ts";
 import { type FhirModelEx, loadFhirModel, type LoadFhirModelOptions } from "@fhirconnect/fhir";
-import type { CanonicalJson } from "@fhirconnect/openehr";
+import {
+  type CanonicalJson,
+  flatToCanonical,
+  isFlat,
+  type OpenEhrTemplateIndex,
+} from "@fhirconnect/openehr";
 import { runToFhir } from "./tofhir.ts";
 
 let fhirModel: FhirModelEx | undefined;
@@ -24,7 +29,15 @@ export const toFhir: ToFhir = (composition, program, options) => {
   if (!fhirModel) {
     throw new Error("fc-engine-not-initialised: await initEngine({ resourceTypes }) first");
   }
-  return runToFhir(fhirModel, composition as CanonicalJson, program, options);
+  // FLAT is an edge format: expand it to canonical JSON first (D16).
+  const input = isFlat(composition)
+    ? flatToCanonical(
+      composition as string | Record<string, unknown>,
+      options?.template as OpenEhrTemplateIndex,
+      { dialect: options?.flatDialect ?? defaultsFor(options?.profile).flatDialect },
+    )
+    : composition as CanonicalJson;
+  return runToFhir(fhirModel, input, program, options);
 };
 
 /** WP8 vertical slice: plain fhir->openehr ELEMENT rules (see packages/engine/toopenehr). */

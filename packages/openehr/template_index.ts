@@ -202,6 +202,14 @@ export function pathMatches(
   return i === node.length;
 }
 
+/** The parsed OPT behind each index; the FLAT adapter derives its Web Template from it. */
+const optOf = new WeakMap<OpenEhrTemplateIndex, Any>();
+
+/** The parsed ehrtslib OPT an index was built from, or `undefined` for a hand-made index. */
+export function parsedOptOf(index: OpenEhrTemplateIndex): Any {
+  return optOf.get(index);
+}
+
 class Index implements OpenEhrTemplateIndex {
   readonly #segs = new Map<ArchetypePath, Seg[]>();
   readonly #cache = new Map<string, TemplateNode[]>();
@@ -361,5 +369,7 @@ export function indexOptXml(xml: string): OpenEhrTemplateIndex {
     const parent = nodes.get(path.slice(0, -"/defining_code".length));
     if (parent && !parent.valueSet) nodes.set(parent.path, { ...parent, valueSet: node.valueSet });
   }
-  return new Index(templateId, nodes);
+  const index = new Index(templateId, nodes);
+  optOf.set(index, operationalTemplate);
+  return index;
 }
