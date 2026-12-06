@@ -55,3 +55,28 @@ Deno.test("D38: a display-less Coding into DV_TEXT is an error (spec) or left ou
   assertEquals(display(compat), 0);
   assert(compat.diagnostics.some((d) => d.code === "fc-datatype-skipped"));
 });
+
+/** Number of POINT_EVENT / INTERVAL_EVENT objects in canonical JSON. */
+function events(o: unknown): number {
+  if (Array.isArray(o)) return o.reduce((n: number, x) => n + events(x), 0);
+  if (o === null || typeof o !== "object") return 0;
+  const r = o as Record<string, unknown>;
+  return (r._type === "POINT_EVENT" || r._type === "INTERVAL_EVENT" ? 1 : 0) +
+    Object.values(r).reduce((n: number, x) => n + events(x), 0 as number);
+}
+
+Deno.test("reverse hierarchy split: each further resource of the start type adds an event", async () => {
+  // two MedicationStatements, one dosage each: the oracle has two events
+  const j = jobs.find((x) =>
+    x.direction === "toopenehr" && x.corpus === "lib" && x.context.includes("medikationseintrag") &&
+    (x.input as { entry: { resource: { resourceType: string } }[] }).entry.filter((e) =>
+        e.resource.resourceType === "MedicationStatement"
+      ).length === 2
+  )!;
+  assertEquals(events(j.expected), 2);
+  const r = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  assert(r.output, r.error);
+  assertEquals(events(r.output), 2);
+  // composition-level fields come from the first resource only: one composer, one start_time
+  assertEquals(at(r.output, "context/start_time").length, 1);
+});

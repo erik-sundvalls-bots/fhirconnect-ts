@@ -163,18 +163,35 @@ export function toOpenEhrSlice(
     userSelected: opt.codedText.userSelected,
     termMappingMatch: opt.codedText.termMappingMatch,
   };
-  runTree({
+  const common = {
     program,
     template,
     builder,
     src,
-    resource,
     bundle: entriesOf(input),
     codecCtx: ctx,
     terminologies: options.terminologies,
     textWithoutDisplay: opt.textWithoutDisplay,
     diagnostics,
-  });
+  };
+  // Reverse hierarchy split: the start model splits one openEHR event per resource
+  // (spec HierarchyMappings), so every further resource of the start type becomes the next
+  // occurrence of the split path; composition-level fields keep the first resource's values.
+  const split = (program.splits ?? []).find((x) => !x.id.includes(">") && x.openehrPath);
+  const type = resourceTypeOf(program);
+  const same = split && type && type !== "Bundle"
+    ? entriesOf(input).map((e) => e.resource).filter((r) => r.resourceType === type)
+    : [];
+  if (split && same.length > 1 && same.includes(resource)) {
+    const ordered = [resource, ...same.filter((r) => r !== resource)];
+    ordered.forEach((r, k) =>
+      runTree({
+        ...common,
+        resource: r,
+        ...(k === 0 ? {} : { join: { path: split.openehrPath.replace(/\/+$/, ""), index: k } }),
+      })
+    );
+  } else runTree({ ...common, resource });
   let canonicalJson: CanonicalJson | undefined;
   let composition: unknown;
   try {
