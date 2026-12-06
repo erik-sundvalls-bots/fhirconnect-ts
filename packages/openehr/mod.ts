@@ -5,3 +5,5 @@ export { CompositionSource } from "./source.ts";
 export { CompositionBuilder } from "./builder.ts";
 export { openEhrModel } from "./model.ts";
 export { parsePredicate, pathMatches, segmentMatches, splitAxes } from "./template_index.ts";
+export { flatToCanonical, isFlat } from "./flat.ts";
+export type { FlatDialect } from "./flat.ts";

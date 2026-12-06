@@ -47,7 +47,8 @@ deno task ci        # fmt --check, lint, check, test, size
 deno task golden:check
 ```
 
-Requires Deno 2.x and network access (ehrtslib is imported from a CDN tag, pinned in `deno.json`).
+Requires Deno 2.x and network access (ehrtslib is imported from a CDN at a pinned fork commit until
+ehrtslib#342 is released; see docs/HANDOFF.md).
 
 ## Test data and licences
 
