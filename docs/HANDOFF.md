@@ -46,7 +46,7 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - **Findings, not done:**
   - `link` is unimplemented, but no golden input or output contains a `links` key, so it is not measurable on the current corpus. Needs a public example with openEHR LINKs first.
   - FHIR→openEHR conditions: the executor skips every nested rule, so supporting `fhirCondition` alone gives no F1 gain (tried: conditional leaf rules ran, F1 unchanged, but 27 more cases failed on `Coding without display`). Do nested `followedBy` rules in `toOpenEhr` first, then conditions with `packages/engine/conditions.ts`.
-  - **Open list:** `link`; FHIR→openEHR nested rules then conditions; reference/Medication fan-out; nested/`reference` hierarchy split; FLAT output from `toOpenEhr`; the compile name failures (4/36 contexts with the unresolved-name option off); WP6 remainders; WP10/WP11.
+  - **Open list:** `link`; FHIR→openEHR nested rules then conditions; reference/Medication fan-out; `unique`/`openehr.create` and toOpenEhr hierarchy split; FLAT output from `toOpenEhr`; the compile name failures (4/36 contexts with the unresolved-name option off); WP6 remainders; WP10/WP11.
   - Remaining toFhir regressions: patient-2 medstatement-4/5. One `Medication` is emitted per nested `reference` rule (18 extra entries) where openFHIR emits one. Holding back constant-only referenced resources fixes that case but loses `Encounter` constants that openFHIR does emit (net F1 −0.005), so the rule for when a reference resource exists is not yet understood.
 
 ### Update after FLAT input (2026-12-06)
@@ -69,11 +69,18 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - The FHIR builder now accepts `where()` on a non-repeating element (a filter on the single item; writing through it sets what it asserts, e.g. `bodySite.where(text = 'X').coding`) and filters after an element in any order (`x.where(...).ofType(T)`, `.first()`).
 - Golden bench, before → after: `spec` mean F1 0.367 → **0.390** (`tofhir` 0.565 → **0.633**, `toopenehr` 0.263, failed 368 → **336**); `openfhir-compat` 0.396 → **0.431** (`tofhir` 0.597 → **0.701**, `toopenehr` 0.291, failed 361 → **329**). `bench:matrix` vs oracle 0.214 → **0.238**, 193 → **225**/561 ok.
 - Side effect: 58 KDS Medikationsverabreichung cases drop by about 0.01 F1 (the singleton `where()` now writes the asserted value, which the oracle leaves out there).
-- Simple blood pressure, blood pressure and medication-order now run. Medication-order already gives the oracle's 2 `MedicationRequest` + 2 `Medication`. Simple/stu3 blood pressure give 1 Observation where the oracle gives 3 (nested `events` split), and an empty `Bundle` entry is emitted; see next update.
+- Simple blood pressure, blood pressure and medication-order now run. Medication-order already gives the oracle's 2 `MedicationRequest` + 2 `Medication`. Simple/stu3 blood pressure gave 1 Observation where the oracle gives 3; fixed in the next update.
 
 ### Re-pin ehrtslib (2026-12-06)
 
 - `deno.json` now pins `erik-sundvalls-bots/ehrtslib@9ec4a7bcbdc10b93d62ec2c1ab82045b944e4915`, the settled state of [ehrtslib #342](https://github.com/ErikSundvall/ehrtslib/pull/342) (adds the OPT parser fix, `ctx/participation_*`, coded names, composition-name root for `cdrProfile: "ehrbase"`). `flat.ts` builds the Web Template with `dialect` only, not `cdrProfile`, and hard-codes no root, so nothing else changed. Golden bench and matrix are identical to the previous pin (all 561 case scores equal).
+
+### Update after nested hierarchy split (2026-12-06)
+
+- `program.splits` now also holds the `hierarchy` of a model slotted inside a `reference` (split id `<slot rule>><model>:hierarchy`). With no start-model split, `toFhir` runs one pass per occurrence of each nested split: rules under that `reference` see only the kept occurrence and get a fresh referenced resource; rules under other split references are skipped; rules outside every split reference run once into the shared main resource. A Bundle-profile context no longer emits an empty `Bundle` entry. openFHIR and the spec agree here, so there is no new divergence (D38 is still free).
+- Split cases vs the oracle (resource counts now all match): growth chart 12/12 Observations (F1 0.50 → **0.97** spec, 0.53 → **0.99** compat); stu3 blood pressure 3/3 (0.96 → **1.0**); blood pressure 1/1 (0.97 → **1.0**, the second case 0.71 → 0.74); simple blood pressure 3/3 (0.69/0.71 → **0.83/0.81**); medication-order 2 `MedicationRequest` + 2 `Medication` (unchanged, F1 0.73 spec, 0.77 compat).
+- Golden bench, before → after: `spec` mean F1 0.390 → **0.392** (`tofhir` 0.633 → **0.640**, `toopenehr` 0.263, failed 336); `openfhir-compat` 0.431 → **0.433** (`tofhir` 0.701 → **0.707**, `toopenehr` 0.291, failed 329). `bench:matrix` vs oracle 0.238 → **0.240**, 225/561 ok. No case got worse.
+- Not done: `split.fhir.unique` and `openehr.create` forms (still reported as unsupported), splits of a nested model *not* under a `reference`, and the reverse split in `toOpenEhr`.
 
 ## Critical path
 

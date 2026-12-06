@@ -13,7 +13,7 @@
 import type { Diagnostic } from "@fhirconnect/model";
 import type { CompiledProgram, CompiledRule } from "@fhirconnect/compile";
 import { type CodecCtx, defaultRegistry } from "@fhirconnect/datatypes";
-import { FhirError, type FhirModelEx } from "@fhirconnect/fhir";
+import { type FhirBundle, FhirError, type FhirModelEx } from "@fhirconnect/fhir";
 import { serialization } from "ehrtslib";
 import {
   type CanonicalJson,
@@ -71,6 +71,22 @@ interface SplitPass {
   b: ReturnType<FhirModelEx["builder"]>;
   all: ResolvedPath[];
   keep: ResolvedPath;
+  /**
+   * Nested split (a model slotted inside a `reference`): only the rules under `owner` (the
+   * `reference` rule) are split; rules under other split owners are skipped, and rules outside
+   * every split owner run once (`first`) into the shared main resource `res`.
+   */
+  nested?: { owner: string; owners: ReadonlySet<string>; first: boolean; res?: unknown };
+}
+
+/** The Bundle a split run or a Bundle-profile context produces has no empty `Bundle` entries. */
+function finish(bundle: FhirBundle): FhirBundle {
+  const entry = (bundle.entry ?? []).filter((e) => {
+    const r = e.resource as Obj | undefined;
+    return !(r?.resourceType === "Bundle" &&
+      Object.keys(r).every((k) => k === "resourceType" || k === "id"));
+  });
+  return { ...bundle, entry };
 }
 
 /** `n` lies at or below `o` (same path prefix, same occurrence indexes along it). */
@@ -120,7 +136,7 @@ export function runToFhir(
     path: string,
   ): OpenEhrValue[] => {
     const all = [...source.select(path.replace(/\/+$/, "") || "/")];
-    if (!pass) return all;
+    if (!pass || (pass.nested && !inSplit)) return all;
     // hierarchy split: the composition as if it held only the kept occurrence
     return all.filter((n) => {
       const own = pass.all.find((o) => under(n.path, o));
@@ -140,19 +156,59 @@ export function runToFhir(
         yamlPath: sp.origin.yamlPath,
       });
     }
-    const all = splits.filter((x) => x.supported).flatMap((x) =>
+    const supported = splits.filter((x) => x.supported);
+    const start = supported.filter((x) => !x.id.includes(">"));
+    const nested = supported.filter((x) => x.id.includes(">"));
+    const all = (start.length ? start : nested).flatMap((x) =>
       [...source.select(x.openehrPath)].map((n) => n.path)
     );
-    if (all.length > 0) {
+    if (start.length && all.length > 0) {
       for (const keep of all) {
         const r = runToFhir(fhir, composition, program, options, { b, all, keep });
         diagnostics.push(...r.diagnostics);
       }
-      return { bundle: b.bundle("collection"), diagnostics };
+      return { bundle: finish(b.bundle("collection")), diagnostics };
+    }
+    if (nested.length && all.length > 0) {
+      // owner of a nested split: the `reference` rule around the slot rule that entered the model
+      const byIdAll = new Map((program.rules as Rule[]).map((r) => [r.id, r]));
+      const ownerRef = (id: string): string | undefined => {
+        for (let p = byIdAll.get(id); p; p = p.parent ? byIdAll.get(p.parent) : undefined) {
+          if (p.referenceResourceType) return p.id;
+        }
+        return undefined;
+      };
+      const ownerOfSplit = new Map(
+        nested.map((x) => [x, ownerRef(x.id.slice(0, x.id.lastIndexOf(">")))]),
+      );
+      const owners = new Set([...ownerOfSplit.values()].filter((x): x is string => !!x));
+      const shared: { res?: unknown } = {};
+      let first = true;
+      for (const x of nested) {
+        const owner = ownerOfSplit.get(x);
+        if (!owner) continue;
+        for (const n of source.select(x.openehrPath)) {
+          const nestedPass = { owner, owners, first, res: shared.res };
+          const r = runToFhir(fhir, composition, program, options, {
+            b,
+            all,
+            keep: n.path,
+            nested: nestedPass,
+          });
+          shared.res = nestedPass.res;
+          first = false;
+          diagnostics.push(...r.diagnostics);
+        }
+      }
+      return { bundle: finish(b.bundle("collection")), diagnostics };
     }
   }
   const firstOwn = b.resources().length;
-  const res = b.create(resourceType);
+  const res = (pass?.nested?.res as ReturnType<typeof b.create> | undefined) ??
+    b.create(resourceType);
+  if (pass?.nested) pass.nested.res = res;
+  /** in a nested split pass: true while the current rule is under the split's owner */
+  let inSplit = false;
   /** RM instance -> canonical JSON record for the codecs; ELEMENT -> its value. */
   const canonicalValue = (n: OpenEhrValue): Obj | undefined => {
     const v = n.rmType === "ELEMENT" ? (n.value as { value?: unknown }).value : n.value;
@@ -271,8 +327,20 @@ export function runToFhir(
     );
   };
 
+  /** nearest enclosing split owner (`reference` rule) of a rule, for nested split passes */
+  const splitOwnerOf = (r: Rule): string | undefined => {
+    for (let p: Rule | undefined = r; p; p = p.parent ? byId.get(p.parent) : undefined) {
+      if (pass?.nested?.owners.has(p.id)) return p.id;
+    }
+    return undefined;
+  };
   for (const r of program.rules as Rule[]) {
     if (r.direction === "fhir->openehr") continue;
+    if (pass?.nested) {
+      const o = splitOwnerOf(r);
+      if (o ? o !== pass.nested.owner : !pass.nested.first) continue;
+      inSplit = o !== undefined;
+    }
     if (r.parent && skipped.has(r.parent)) {
       skipped.add(r.id);
       continue;
@@ -401,7 +469,7 @@ export function runToFhir(
       });
     }
   }
-  return { bundle: b.bundle("collection"), diagnostics };
+  return { bundle: finish(b.bundle("collection")), diagnostics };
 
   function mapValue(r: Rule, target: string, node: OpenEhrValue, occ: number): void {
     const dv = canonicalValue(node);

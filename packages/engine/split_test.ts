@@ -66,3 +66,45 @@ Deno.test("hierarchy split: one Procedure per ACTION occurrence", async () => {
     JSON.stringify({ ...(r as object), id: 0 }).replace(/urn:uuid:[0-9a-f-]+/g, "urn:uuid:X");
   assertEquals(norm(procs[0]), norm(procs[1]));
 });
+
+/** A golden FLAT input through its staged context (public openFHIR test data). */
+async function flatCase(context: string, dirPart: string) {
+  const c = (await combos()).find((x) => x.corpus === "core" && x.contextPath.includes(context))!;
+  const l = await load(c);
+  const { program, diagnostics } = compile({ files: l.files }, l.contextName, l.index, {
+    resolution: "first-wins",
+    unresolvedName: "skip",
+  });
+  assert(program, JSON.stringify(diagnostics));
+  const dir = [...Deno.readDirSync(new URL("../../fixtures/golden/core/", import.meta.url))]
+    .find((e) => e.name.includes(dirPart))!.name;
+  const input = JSON.parse(
+    await Deno.readTextFile(
+      new URL(`../../fixtures/golden/core/${dir}/tofhir/000/input.json`, import.meta.url),
+    ),
+  );
+  return { program, index: l.index, input };
+}
+
+Deno.test("nested hierarchy split: a model slotted in a reference splits per event", async () => {
+  await initEngine({ resourceTypes: ["Bundle", "Observation", "Patient", "Encounter"] });
+  const g = await flatCase("growth-chart.context", "growth_chart");
+  assertEquals(g.program.splits?.filter((s) => s.id.includes(">")).length, 4);
+  const growth = toFhir(g.input, g.program, {
+    idStrategy: "uuid",
+    template: g.index,
+    flatDialect: "ehrbase",
+  });
+  // oracle: 12 Observations (3 events in each of 4 observation archetypes), no empty Bundle entry
+  assertEquals(kinds(growth), Array(12).fill("Observation"));
+  const bp = await flatCase("stu3-blood-pressure.context", "stu3_blood_pressure");
+  const r = toFhir(bp.input, bp.program, {
+    idStrategy: "uuid",
+    template: bp.index,
+    flatDialect: "ehrbase",
+  });
+  assertEquals(kinds(r), ["Observation", "Observation", "Observation"]);
+  for (const e of r.bundle.entry ?? []) {
+    assertEquals((e.resource as { component?: unknown[] }).component?.length, 2);
+  }
+});
