@@ -11,7 +11,7 @@
     "./packages/cli"
   ],
   "imports": {
-    "ehrtslib": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/ehrtslib@9ec4a7bcbdc10b93d62ec2c1ab82045b944e4915/mod.ts",
+    "ehrtslib": "https://cdn.jsdelivr.net/gh/ErikSundvall/ehrtslib@303dc69e4c74e3843963ad4893ad3bb020c153fc/mod.ts",
     "fhirpath": "npm:fhirpath@4",
     "fhirpath/fhir-context/r4": "npm:fhirpath@4/fhir-context/r4/index.js",
     "fast-xml-parser": "npm:fast-xml-parser@^5.11.2",

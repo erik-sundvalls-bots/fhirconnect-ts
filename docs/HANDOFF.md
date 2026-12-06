@@ -82,6 +82,10 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - Golden bench, before → after: `spec` mean F1 0.390 → **0.392** (`tofhir` 0.633 → **0.640**, `toopenehr` 0.263, failed 336); `openfhir-compat` 0.431 → **0.433** (`tofhir` 0.701 → **0.707**, `toopenehr` 0.291, failed 329). `bench:matrix` vs oracle 0.238 → **0.240**, 225/561 ok. No case got worse.
 - Not done: `split.fhir.unique` and `openehr.create` forms (still reported as unsupported), splits of a nested model *not* under a `reference`, and the reverse split in `toOpenEhr`.
 
+### Unpinned to upstream ehrtslib (2026-12-06)
+
+- Erik merged [ehrtslib #342](https://github.com/ErikSundvall/ehrtslib/pull/342). `deno.json` now imports `https://cdn.jsdelivr.net/gh/ErikSundvall/ehrtslib@303dc69e4c74e3843963ad4893ad3bb020c153fc/mod.ts` (upstream `main`, the merge commit; no release tag after `v0.20` exists yet). When a tag is cut, switch to `@<tag>` and re-run `deno task ci`. Golden bench and matrix are identical to the fork pin (all 561 case scores equal). The fork-pin notes above are history.
+
 ## Critical path
 
 The compiler and both executors are on `main`. Next week is about **raising full-corpus F1**, not about unblocking stubs.
