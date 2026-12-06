@@ -49,7 +49,7 @@ export interface CompiledProgram {
   readonly contextName: string;
   readonly fhirVersion: FhirVersion;
   readonly rules: ReadonlyArray<CompiledRule>;
-  /** `preprocessor.hierarchy` blocks of the start model (spec: HierarchyMappings `split`). */
+  /** `preprocessor.hierarchy` blocks of the start model and of models slotted inside a `reference` (id contains `>`). */
   readonly splits?: ReadonlyArray<CompiledSplit>;
   toJSON(): unknown;
 }

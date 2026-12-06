@@ -345,7 +345,15 @@ class Compiler {
         return;
       }
       this.#active.add(key);
-      if (!parentId) this.collectSplit(model, root, resource, `${model.name}${tag}`);
+      // the start model, and models slotted inside a `reference` (their resource is the referenced one)
+      if (!parentId || parentId.includes("/reference/mappings/")) {
+        this.collectSplit(
+          model,
+          root,
+          resource,
+          `${parentId ? parentId + ">" : ""}${model.name}${tag}`,
+        );
+      }
       this.walk(
         merged,
         {
@@ -366,7 +374,7 @@ class Compiler {
   }
   #active = new Set<string>();
 
-  /** `preprocessor.hierarchy` of the start model: the engine splits the composition per occurrence. */
+  /** `preprocessor.hierarchy` of the start model or a model under `reference`: the engine splits the composition per occurrence. */
   collectSplit(model: MappingFile, root: string | undefined, resource: string, instance: string) {
     const h = (model.ast.kind === "model" ? model.ast.preprocessor?.hierarchy : undefined) as
       | {
