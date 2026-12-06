@@ -74,6 +74,20 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * out with a warning.
    */
   textWithoutDisplay?: "error" | "skip";
+  /**
+   * D39 (toOpenEhr): where the terminology id of a FHIR `code` written to a DV_CODED_TEXT comes
+   * from. `mapping` (spec default): only the mapping or a template value set that lists codes;
+   * without one it is an error. `template` (openFHIR): the template's external value set
+   * (`C_CODE_REFERENCE.referenceSetUri`, e.g. `ValueSet/$expand?url=...`) is the terminology id.
+   */
+  codeTerminology?: "mapping" | "template";
+  /**
+   * D40 (toOpenEhr): a FHIR Reference written to a PARTY_IDENTIFIED. `name` (spec default): `display`
+   * becomes `name`, `identifier` becomes `identifiers`; a Reference with neither is an error
+   * (`fc-datatype-unpairable`). `externalRef` (openFHIR): `reference` becomes `external_ref`
+   * (`PARTY_REF`, namespace and scheme `N/A`), `display` and `identifier` are left out.
+   */
+  referenceParty?: "name" | "externalRef";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /** D17: `1.0.0` only, or also load pre-1.0 grammars. */
@@ -166,7 +180,9 @@ export type EngineProfileKeys =
   | "tolerantComments"
   | "unresolvedName"
   | "missingTemplateNode"
-  | "textWithoutDisplay";
+  | "textWithoutDisplay"
+  | "codeTerminology"
+  | "referenceParty";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -241,6 +257,10 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   missingTemplateNode: "keep",
   // D38 (WP8)
   textWithoutDisplay: "error",
+  // D39 (WP8)
+  codeTerminology: "mapping",
+  // D40 (WP8)
+  referenceParty: "name",
 };
 
 /**
@@ -285,6 +305,10 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   missingTemplateNode: "skip",
   // D38: openFHIR leaves a display-less Coding out of a DV_TEXT (observed: KDS Medikationsverabreichung)
   textWithoutDisplay: "skip",
+  // D39: openFHIR uses the template value set reference as the terminology id (observed: KDS status elements)
+  codeTerminology: "template",
+  // D40: openFHIR writes only external_ref for a Reference (observed: 138 PARTY_IDENTIFIED in the oracle outputs, none with a name)
+  referenceParty: "externalRef",
 };
 
 /** Profile constants for `options.profile`. */

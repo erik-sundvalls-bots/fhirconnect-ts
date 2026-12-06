@@ -252,6 +252,7 @@ function merge(a: TemplateNode, b: TemplateNode): TemplateNode {
     },
     valueTypes: types.size > 1 ? [...types] : undefined,
     valueSet: a.valueSet ?? b.valueSet,
+    referenceSet: a.referenceSet ?? b.referenceSet,
   };
 }
 
@@ -270,6 +271,18 @@ function constrainedName(obj: Any): string | undefined {
     }
   }
   return undefined;
+}
+
+/**
+ * An external value set reference (`C_CODE_REFERENCE.referenceSetUri`) arrives from ehrtslib as a
+ * `C_TERMINOLOGY_CODE` whose `terminology_id` is the URI and which lists no codes.
+ */
+function referenceSetOf(obj: Any): string | undefined {
+  if (obj.constructor.name !== "C_TERMINOLOGY_CODE" || (obj.code_list ?? []).length) {
+    return undefined;
+  }
+  const uri = prim(obj.terminology_id);
+  return uri ? String(uri) : undefined;
 }
 
 function valueSetOf(obj: Any): TemplateNode["valueSet"] {
@@ -339,6 +352,7 @@ function walk(
           : {}),
         occurrences: interval(child.occurrences),
         ...(valueSetOf(child) ? { valueSet: valueSetOf(child) } : {}),
+        ...(referenceSetOf(child) ? { referenceSet: referenceSetOf(child) } : {}),
       };
       const prev = nodes.get(childPath);
       nodes.set(childPath, prev ? merge(prev, node) : node);
@@ -365,9 +379,15 @@ export function indexOptXml(xml: string): OpenEhrTemplateIndex {
   walk(def, "", { terms: def.opt_component_term_definitions ?? {} }, nodes);
   // A coded data value carries the value set of its `defining_code` constraint.
   for (const [path, node] of nodes) {
-    if (!path.endsWith("/defining_code") || !node.valueSet) continue;
+    if (!path.endsWith("/defining_code") || (!node.valueSet && !node.referenceSet)) continue;
     const parent = nodes.get(path.slice(0, -"/defining_code".length));
-    if (parent && !parent.valueSet) nodes.set(parent.path, { ...parent, valueSet: node.valueSet });
+    if (parent && !parent.valueSet && !parent.referenceSet) {
+      nodes.set(parent.path, {
+        ...parent,
+        ...(node.valueSet ? { valueSet: node.valueSet } : {}),
+        ...(node.referenceSet ? { referenceSet: node.referenceSet } : {}),
+      });
+    }
   }
   const index = new Index(templateId, nodes);
   optOf.set(index, operationalTemplate);
