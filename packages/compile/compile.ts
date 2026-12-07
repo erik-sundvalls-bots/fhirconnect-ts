@@ -163,6 +163,22 @@ class Compiler {
 
   run(contextName: string): { program?: CompiledProgram; diagnostics: Diagnostic[] } {
     let ctxs = (this.#byName.get(contextName) ?? []).filter((f) => f.kind === "context");
+    const file = this.opts.contextFile;
+    if (ctxs.length > 1 && file !== undefined) {
+      const named = ctxs.filter((f) => f.source.path === file);
+      if (named.length === 1) {
+        this.diag(
+          "info",
+          "fc-compile-context-by-file",
+          `context ${JSON.stringify(contextName)} is defined ${ctxs.length} times; the file ${
+            JSON.stringify(file)
+          } the caller named is used`,
+          named[0],
+          "/metadata/name",
+        );
+        ctxs = named;
+      }
+    }
     if (ctxs.length > 1 && this.opts.contextResolution === "templateId") {
       const same = ctxs.filter((f) =>
         f.ast.kind === "context" && f.ast.context.template?.id === this.idx.templateId
@@ -785,6 +801,19 @@ class Compiler {
           this.pathDiag(r, abs, file, `${at}/targetRoot`, rule.name, "condition");
         }
       }
+      // `openehrCondition` inside a `manual` entry: `$openehrRoot` is the rule's own openEHR node
+      const manualConditionRoots = Array.isArray(rule.manual)
+        ? rule.manual.map((e) => {
+          const oc = (e as { openehrCondition?: ConditionSpec | ConditionSpec[] } | null)
+            ?.openehrCondition;
+          const list = oc === undefined ? [] : Array.isArray(oc) ? oc : [oc];
+          return list.map((cs) =>
+            cs.targetRoot === "$openehrRoot" || !cs.targetRoot
+              ? openAbs
+              : this.openPath(cs.targetRoot, scope)
+          );
+        })
+        : undefined;
       const out: CompiledRule = {
         id,
         origin: { file: file.source.path, yamlPath: path },
@@ -801,6 +830,7 @@ class Compiler {
         ...(rule.openehrCondition ? { openehrCondition: rule.openehrCondition } : {}),
         ...(condResolutions.length ? { conditionResolutions: condResolutions } : {}),
         ...(rule.manual ? { manual: rule.manual } : {}),
+        ...(manualConditionRoots?.some((l) => l.length) ? { manualConditionRoots } : {}),
         ...(rule.mappingCode ? { mappingCode: rule.mappingCode } : {}),
         ...(rule.participationsFunction
           ? { participationsFunction: rule.participationsFunction }

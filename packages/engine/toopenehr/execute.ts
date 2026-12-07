@@ -179,6 +179,7 @@ export function toOpenEhrSlice(
     userSelected: opt.codedText.userSelected,
     termMappingMatch: opt.codedText.termMappingMatch,
     referenceExternalRef: opt.referenceParty === "externalRef",
+    terminologyIdSpaced: opt.terminologyIdFormat === "spaced",
   };
   const common = {
     program,

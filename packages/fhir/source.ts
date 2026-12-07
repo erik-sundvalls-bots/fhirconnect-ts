@@ -3,6 +3,7 @@ import fhirpath from "fhirpath";
 import r4 from "fhirpath/fhir-context/r4";
 import type { FhirSource, FhirVersion } from "./types.ts";
 import { FhirError } from "./errors.ts";
+import { normalizeFhirpathExpr } from "./path.ts";
 
 type Compiled = (ctx: unknown, env?: Record<string, unknown>) => unknown[];
 
@@ -15,6 +16,19 @@ export interface FhirSourceEx extends FhirSource {
 }
 
 const cache = new Map<string, Compiled>();
+
+/**
+ * fhirpath.js resolves `Extension.value[x]` for type bases like `Extension` or
+ * `Coding.extension`, but not for deep absolute paths (`Condition.code.coding.extension`).
+ * Any FHIR `extension` / `modifierExtension` element is an Extension, so those bases collapse.
+ */
+export function fhirpathTypeBase(base: string): string {
+  const cleaned = base
+    .replace(/\.(where|ofType|as)\((?:[^()]|\([^()]*\))*\)/g, "")
+    .replace(/\[\d+\]/g, "");
+  if (/(?:^|\.)(?:modifier)?[Ee]xtension$/.test(cleaned)) return "Extension";
+  return cleaned;
+}
 
 function compiled(expr: string, base: string | undefined): Compiled {
   const key = `${base ?? ""}\u0000${expr}`;
@@ -34,20 +48,23 @@ export function createSource(version: FhirVersion = "R4"): FhirSourceEx {
   if (version !== "R4") {
     throw new FhirError("fc-fhir-version", `only R4 is supported yet, got ${version}`);
   }
-  const run = (root: unknown, expr: string, base?: string): unknown[] => {
+  const run = (root: unknown, expr0: string, base?: string): unknown[] => {
+    // Spec/openFHIR write `as(DateTime)`; fhirpath.js wants `as(dateTime)`
+    const expr = normalizeFhirpathExpr(expr0);
     const isResource = !!root && typeof root === "object" &&
       typeof (root as { resourceType?: unknown }).resourceType === "string";
     if (!isResource && !base) {
       throw new FhirError(
         "fc-fhir-base-required",
-        `root is not a resource; pass the base path (e.g. 'Observation.component') for '${expr}'`,
+        `root is not a resource; pass the base path (e.g. 'Observation.component') for '${expr0}'`,
       );
     }
-    const out = compiled(expr, isResource ? undefined : base)(root, {});
+    const typed = base === undefined ? undefined : fhirpathTypeBase(base);
+    const out = compiled(expr, isResource ? undefined : typed)(root, {});
     if (out instanceof Promise) {
       throw new FhirError(
         "fc-fhir-async",
-        `'${expr}' needs async evaluation (terminology/resolve)`,
+        `'${expr0}' needs async evaluation (terminology/resolve)`,
       );
     }
     return out;

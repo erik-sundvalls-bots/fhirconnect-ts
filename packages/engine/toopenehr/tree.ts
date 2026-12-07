@@ -216,17 +216,28 @@ function looksLike(t: string, v: unknown): boolean {
 const cleanBase = (p: string) =>
   p.replace(/\.(where|ofType|as)\((?:[^()]|\([^()]*\))*\)/g, "").replace(/\[\d+\]/g, "");
 
+/**
+ * Resolve an RM attribute name. openFHIR mappings sometimes spell attributes with a leading
+ * underscore (`_end_time`, FLAT style); the RM name has no underscore.
+ */
+function rmAttr(rmType: string, name: string): Any {
+  const attrs = meta.attributesFor(rmType);
+  const a = attrs.find((x: Any) => x.name === name) ??
+    (name.startsWith("_") ? attrs.find((x: Any) => x.name === name.slice(1)) : undefined);
+  if (!a) throw new Error(`${rmType} has no RM attribute '${name}'`);
+  return a;
+}
+
 /** RM type of an attribute path below `rmType` (`context/start_time` -> DV_DATE_TIME). */
 function attrChain(rmType: string, path: string): { name: string; type: string; list: boolean }[] {
   const out: { name: string; type: string; list: boolean }[] = [];
   let t = rmType;
   for (const name of path.split("/").filter(Boolean)) {
-    const a = meta.attributesFor(t).find((x: Any) => x.name === name);
-    if (!a) throw new Error(`${t} has no RM attribute '${name}'`);
+    const a = rmAttr(t, name);
     const raw = String(a.typeName).trim();
     const list = raw.startsWith("List<") || (a.multiplicity?.max ?? 2) !== 1;
     const inner = raw.replace(/^List<(.*)>$/, "$1").replace(/<.*>$/, "");
-    out.push({ name, type: inner, list });
+    out.push({ name: a.name, type: inner, list });
     t = inner;
   }
   return out;
@@ -270,13 +281,13 @@ export function runTree(t: TreeInput): void {
   };
   const resourceType = String(t.resource.resourceType);
 
-  /** fhirpath.js select below a non-resource node, typed by its absolute path `base`. */
-  const run = (root: unknown, rel0: string, base: string): unknown[] => {
-    // openFHIR writes HAPI class names: `as(DateTimeType)` -> `as(dateTime)`
-    const rel = rel0.replace(
-      /\b(as|ofType)\((DateTime|String|Boolean|Integer|Decimal|Date|Time|Instant|Uri|Code)Type\)/g,
-      (_m, f: string, ty: string) => `${f}(${ty[0].toLowerCase()}${ty.slice(1)})`,
-    ).replace(/\b(as|ofType)\((\w+)Type\)/g, "$1($2)");
+  /**
+   * fhirpath.js select below a non-resource node, typed by its absolute path `base`.
+   * Extension JSON uses `valueCoding` not `value`: walk those locally. Deep `*.extension` bases
+   * also collapse to `Extension` inside FhirSource (`fhirpathTypeBase`). `as(DateTime)` aliases
+   * are normalised in FhirSource.
+   */
+  const run = (root: unknown, rel: string, base: string): unknown[] => {
     if (isExtension(root)) {
       if (rel === "extension" || rel.startsWith("extension.")) {
         const subs = Array.isArray(root.extension) ? root.extension : [];
@@ -344,6 +355,44 @@ export function runTree(t: TreeInput): void {
     return root ? `${ctx.fhirPath}.${root}` : ctx.fhirPath;
   };
 
+  /** Values a condition observes on FHIR node `n` (operator `type` observes FHIR type names). */
+  const observed = (c: Cond, n: unknown, rootAbs: string): (string | undefined)[] => {
+    if (c.operator === "type") {
+      if (c.attributes.length === 0) {
+        const ty = fhirTypeOf(n);
+        return ty ? [ty] : [];
+      }
+      return c.attributes.flatMap((a) =>
+        run(n, a, rootAbs).flatMap((v) => {
+          const ty = fhirTypeOf(v);
+          return ty ? [ty] : [];
+        })
+      );
+    }
+    return c.attributes.flatMap((a) =>
+      run(n, a, rootAbs).map((v) => (v === null || v === undefined ? undefined : String(v)))
+    );
+  };
+
+  /**
+   * Does condition `c` hold for the match `n` at `path`? A condition rooted at the match itself is
+   * evaluated on `n`; one rooted above or beside it (`$resource`, an ancestor) gives one verdict
+   * for the rule in this context.
+   */
+  const condHolds = (c: Cond, ctx: Ctx, n: unknown, path: string): boolean => {
+    const rootAbs = condRoot(c.root, ctx);
+    if (cleanBase(rootAbs) === cleanBase(path)) return holds(c, observed(c, n, rootAbs));
+    const fromCtx = rootAbs === ctx.fhirPath || rootAbs.startsWith(`${ctx.fhirPath}.`);
+    const rel = fromCtx
+      ? rootAbs.slice(ctx.fhirPath.length + 1)
+      : rootAbs.slice(String(ctx.resource.resourceType).length + 1);
+    const base = fromCtx ? ctx.fhir : ctx.resource;
+    const roots = rel
+      ? run(base, rel, fromCtx ? ctx.fhirPath : String(ctx.resource.resourceType))
+      : [base];
+    return holds(c, roots.flatMap((x) => observed(c, x, rootAbs)));
+  };
+
   /** Keep the FHIR matches that satisfy the rule's fhirConditions. */
   const filterFhir = (r: Rule, ctx: Ctx, nodes: unknown[], path: string): unknown[] | undefined => {
     let conds: Cond[];
@@ -355,43 +404,7 @@ export function runTree(t: TreeInput): void {
       return undefined;
     }
     let out = nodes;
-    for (const c of conds) {
-      const rootAbs = condRoot(c.root, ctx);
-      const values = (n: unknown) => {
-        if (c.operator === "type") {
-          if (c.attributes.length === 0) {
-            const ty = fhirTypeOf(n);
-            return ty ? [ty] : [];
-          }
-          return c.attributes.flatMap((a) =>
-            run(n, a, rootAbs).flatMap((v) => {
-              const ty = fhirTypeOf(v);
-              return ty ? [ty] : [];
-            })
-          );
-        }
-        return c.attributes.flatMap((a) =>
-          run(n, a, rootAbs).map((v) => (v === null || v === undefined ? undefined : String(v)))
-        );
-      };
-      if (cleanBase(rootAbs) === cleanBase(path)) {
-        out = out.filter((n) => holds(c, values(n)));
-      } else {
-        // the root is above (or beside) the rule's own path: one verdict for the rule in this context
-        const fromCtx = rootAbs === ctx.fhirPath || rootAbs.startsWith(`${ctx.fhirPath}.`);
-        const rel = fromCtx
-          ? rootAbs.slice(ctx.fhirPath.length + 1)
-          : rootAbs.slice(String(ctx.resource.resourceType).length + 1);
-        const roots = rel
-          ? run(
-            fromCtx ? ctx.fhir : ctx.resource,
-            rel,
-            fromCtx ? ctx.fhirPath : String(ctx.resource.resourceType),
-          )
-          : [fromCtx ? ctx.fhir : ctx.resource];
-        if (!holds(c, roots.flatMap(values))) return [];
-      }
-    }
+    for (const c of conds) out = out.filter((n) => condHolds(c, ctx, n, path));
     return out;
   };
 
@@ -496,18 +509,17 @@ export function runTree(t: TreeInput): void {
       const segs = rest.split("/").filter(Boolean);
       const last = segs.pop()!;
       const at = reach(node, tgt.rmType, segs.join("/"), idx);
-      const a = meta.attributesFor(at.type).find((x: Any) => x.name === last);
-      if (!a) throw new Error(`${at.type} has no RM attribute '${last}'`);
+      const a = rmAttr(at.type, last);
       const ct = concrete(String(a.typeName).replace(/<.*>$/, ""));
       if (PRIMITIVE.has(ct)) {
-        at.obj[last] = ct === "Integer"
+        at.obj[a.name] = ct === "Integer"
           ? Number(value)
           : ct === "Boolean"
           ? value === true || value === "true"
           : String(value);
       } else if (meta.attributesFor(ct).some((x: Any) => x.name === "value")) {
-        at.obj[last] = { ...(at.obj[last] ?? {}), _type: ct, value: String(value) };
-      } else throw new Error(`cannot write a constant into ${ct} (${last})`);
+        at.obj[a.name] = { ...(at.obj[a.name] ?? {}), _type: ct, value: String(value) };
+      } else throw new Error(`cannot write a constant into ${ct} (${a.name})`);
     } catch (e) {
       info(r, `constant ${path}: ${(e as Error).message}`, "fc-engine-openehr-write", "warning");
     }
@@ -880,20 +892,16 @@ export function runTree(t: TreeInput): void {
             try {
               return conditionsOf(fc).map(normalise).every((c) => {
                 if (c.operator === "type") return true;
-                const own = c.root === "" || c.root === "$fhirRoot" ||
-                  c.root === m.path.split(".").pop();
-                if (!own) return true;
-                return holds(
-                  c,
-                  c.attributes.flatMap((a) =>
-                    run(m.node, a, m.path).map((
-                      v,
-                    ) => (v === null || v === undefined ? undefined : String(v)))
-                  ),
-                );
+                // inside `manual`, `$fhirRoot` (or no root) is the node the rule matched
+                if (c.root === "" || c.root === "$fhirRoot") {
+                  return holds(c, observed(c, m.node, m.path));
+                }
+                return condHolds(c, ctx, m.node, m.path);
               });
-            } catch {
-              return true;
+            } catch (e) {
+              if (!(e instanceof ConditionError)) throw e;
+              info(r, e.message);
+              return false;
             }
           };
           for (const e of r.manual.filter(holdsFhir).flatMap((x) => x.openehr ?? [])) {

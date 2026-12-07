@@ -21,6 +21,13 @@ export interface CompileOptions {
    * the same-named contexts the one whose template id is the one compiled for is used.
    */
   contextResolution?: "name" | "templateId";
+  /**
+   * Source path (`MappingFile.source.path`) of the context file to compile. A mapping set may hold
+   * several contexts that share a `metadata.name`; a caller that addresses one file picks it
+   * unambiguously, so `contextResolution` is not consulted. Not a divergence: names stay unique for
+   * every reference (`archetypes`, `contexts`, `slotContext`, ...).
+   */
+  contextFile?: string;
   /** D06 */
   extensionOrder?: "declaration" | "name";
   /** D07 */

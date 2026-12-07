@@ -1,5 +1,70 @@
 /** FHIRPath-like creation path parser (builder side). Only the subset FHIRconnect needs to create. */
 import { FhirError } from "./errors.ts";
+import { PRIMITIVE_TYPES } from "./r4/index.ts";
+
+/**
+ * Map a type name inside `as(...)` / `ofType(...)` to what fhirpath.js and the R4 tables use.
+ * Spec examples and openFHIR mappings write `DateTime` / `DateTimeType`; fhirpath wants `dateTime`.
+ */
+const PRIM = new Set(PRIMITIVE_TYPES);
+const FHIRPATH_TYPE_ALIASES: Record<string, string> = {
+  // HAPI `*Type` class names and PascalCase primitives → FHIRPath camelCase
+  Boolean: "boolean",
+  BooleanType: "boolean",
+  Integer: "integer",
+  IntegerType: "integer",
+  String: "string",
+  StringType: "string",
+  Decimal: "decimal",
+  DecimalType: "decimal",
+  Uri: "uri",
+  UriType: "uri",
+  Url: "url",
+  UrlType: "url",
+  Canonical: "canonical",
+  CanonicalType: "canonical",
+  Base64Binary: "base64Binary",
+  Base64BinaryType: "base64Binary",
+  Instant: "instant",
+  InstantType: "instant",
+  Date: "date",
+  DateType: "date",
+  DateTime: "dateTime",
+  DateTimeType: "dateTime",
+  Time: "time",
+  TimeType: "time",
+  Code: "code",
+  CodeType: "code",
+  Oid: "oid",
+  OidType: "oid",
+  Id: "id",
+  IdType: "id",
+  Markdown: "markdown",
+  MarkdownType: "markdown",
+  UnsignedInt: "unsignedInt",
+  UnsignedIntType: "unsignedInt",
+  PositiveInt: "positiveInt",
+  PositiveIntType: "positiveInt",
+  Uuid: "uuid",
+  UuidType: "uuid",
+  // HAPI enumeration wrapper (FHIR `code`)
+  Enumeration: "code",
+};
+
+export function normalizeFhirpathType(name: string): string {
+  if (FHIRPATH_TYPE_ALIASES[name]) return FHIRPATH_TYPE_ALIASES[name];
+  if (PRIM.has(name)) return name;
+  // already-normalised complex / resource type
+  return name;
+}
+
+/** Rewrite every `as(T)` / `ofType(T)` type argument in a FHIRPath expression. */
+export function normalizeFhirpathExpr(expr: string): string {
+  return expr.replace(
+    /\b(as|ofType)\(\s*([A-Za-z0-9_]+)\s*\)/g,
+    (_m, f: string, ty: string) => `${f}(${normalizeFhirpathType(ty)})`,
+  );
+}
 
 export type Seg =
   | { k: "name"; name: string; index?: number }
@@ -95,7 +160,7 @@ export function parsePath(path: string): Seg[] {
     let m: RegExpExecArray | null;
     if (s === "" || s === "$this") continue;
     if ((m = /^(as|ofType)\(\s*([A-Za-z0-9_]+)\s*\)$/.exec(s))) {
-      segs.push({ k: "type", type: m[2] });
+      segs.push({ k: "type", type: normalizeFhirpathType(m[2]) });
     } else if ((m = /^where\((.*)\)$/s.exec(s))) {
       segs.push({ k: "where", assertions: parseCondition(m[1]) });
     } else if ((m = /^extension\(\s*'([^']*)'\s*\)$/.exec(s))) segs.push({ k: "ext", url: m[1] });

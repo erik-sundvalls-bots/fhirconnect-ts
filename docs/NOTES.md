@@ -144,8 +144,11 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D61 | A `link` rule whose FHIR Reference cannot be matched to a Bundle entry | the spec defines no fallback target; no LINK can be written | n/a: openFHIR never executes `link` (see D62) | (omitted: BUSL) | ? | n/a | `unresolvedLink: 'error'` (default, `fc-engine-link`) or `'warn'` (no LINK, warning `fc-engine-link-skipped`); `openfhir-compat` uses `warn` |
 | D62 | `link` rules (Linked mappings, openEHR LINK <-> FHIR Reference) | executed in both directions (`concept-mappings.adoc` Linked mappings) | parsed into the model (`Mapping.link`) but no code reads it; no oracle output contains a LINK [observed: `openfhir@554a83b`, golden outputs] | (omitted: BUSL) | ? | n/a | `linkRules: 'map'` (default) or `'ignore'` (openFHIR; info `fc-engine-link-ignored`) |
 | D63 | HierarchyMappings `unique` / `openehr.create: event` | dosages (or events) that differ on the named relative paths get their own EVENT (or resource); `with.fhir` may be `$resource.dosage` (`HierarchyMappings.adoc`) | `SplitModel.unique` is parsed but never read; split uses only `with.openehr` occurrence indexing [observed: `openfhir@554a83b` HelpersCreator / no `getUnique` call sites] | (omitted: BUSL) | ? | medication_statement uses both forms | `uniqueSplit: 'group'` (default) or `'ignore'` (openFHIR); missing unique-key values are compatible (null-tolerant merge), matching the oracle on the public corpus |
+| D70 | `Coding.version` in openEHR `TERMINOLOGY_ID.value` | openEHR TERMINOLOGY_ID syntax is `name(version)` (no space) [observed: BASE ITS] | openFHIR writes `name (version)` [observed: every oracle TERMINOLOGY_ID that carries a version, e.g. `http://snomed.info/sct (20230131)`] | (omitted: BUSL) | ? | n/a | `terminologyIdFormat: 'compact'` (default) or `'spaced'` (`openfhir-compat`) |
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
+
+D46–D59 are reserved for parallel agents. **Next free id is D64**, then **D71** (D70 is taken).
 
 
 ### 6a. Gemini reports J and K checked (2026-12-07) — unverified hints, compared with the v1.0.0 spec, openFHIR source and golden outputs

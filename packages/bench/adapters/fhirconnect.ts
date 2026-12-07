@@ -13,10 +13,10 @@ import {
   toFhir,
   toOpenEhr,
 } from "@fhirconnect/engine";
-import { type MappingFile, parseMappingFile } from "@fhirconnect/model";
+import { type Diagnostic, type MappingFile, parseMappingFile } from "@fhirconnect/model";
 import { indexOptXml, type OpenEhrTemplateIndex } from "@fhirconnect/openehr";
 import type { FhirBundle, FhirResource } from "@fhirconnect/fhir";
-import type { AdapterResult, BenchJob, EngineAdapter } from "../types.ts";
+import type { AdapterDiagnostic, AdapterResult, BenchJob, EngineAdapter } from "../types.ts";
 
 async function* walkYaml(dir: string): AsyncGenerator<string> {
   for await (const e of Deno.readDir(dir)) {
@@ -29,7 +29,17 @@ export interface FhirconnectAdapterOptions {
   profile?: EngineOptions["profile"];
   /** Repository root (defaults to the package's ../../..). */
   root?: string;
+  /** Per-run engine/compile overrides on top of the profile (ablation runs). */
+  overrides?: Partial<EngineOptions>;
 }
+
+const toAdapterDiagnostic = (d: Diagnostic): AdapterDiagnostic => ({
+  code: d.code,
+  message: d.message,
+  severity: d.severity,
+  mapping: d.mapping,
+  dataPath: d.dataPath,
+});
 
 const defaultRoot = () => fromFileUrl(new URL("../../../", import.meta.url));
 
@@ -95,7 +105,7 @@ export function createFhirconnectAdapter(
       programs.set(ctxKey, miss);
       return miss;
     }
-    const d = defaultsFor(profile);
+    const d = { ...defaultsFor(profile), ...options.overrides };
     const c = compile({ files: set }, ctxFile.name, tpl, {
       // the oracle corpus repeats names across folders (D03): strict would refuse it
       resolution: "first-wins",
@@ -104,6 +114,8 @@ export function createFhirconnectAdapter(
       unresolvedName: d.unresolvedName,
       missingTemplateNode: d.missingTemplateNode,
       contextResolution: d.contextResolution,
+      // the job names its context file: two files may share a name (KDS_Person.context)
+      contextFile: contextPath,
     });
     if (!c.program) {
       const e = c.diagnostics.find((x) => x.severity === "error");
@@ -138,15 +150,13 @@ export function createFhirconnectAdapter(
           dateTimeNormalisation: "lexical",
           // the corpus FLAT inputs are written for the EHRbase SDK (D16), whatever the profile says
           flatDialect: "ehrbase",
+          ...options.overrides,
         };
         if (job.direction === "tofhir") {
           const r = toFhir(job.input, program, engineOpts);
           return {
             output: r.bundle,
-            diagnostics: r.diagnostics.map((d) => ({
-              code: d.code,
-              message: d.message,
-            })),
+            diagnostics: r.diagnostics.map(toAdapterDiagnostic),
             ms: performance.now() - t0,
           };
         }
@@ -167,10 +177,7 @@ export function createFhirconnectAdapter(
         return {
           output: r.canonicalJson,
           error: errors.length ? `${errors[0].code}: ${errors[0].message}` : undefined,
-          diagnostics: r.diagnostics.map((d) => ({
-            code: d.code,
-            message: d.message,
-          })),
+          diagnostics: r.diagnostics.map(toAdapterDiagnostic),
           ms: performance.now() - t0,
         };
       } catch (err) {

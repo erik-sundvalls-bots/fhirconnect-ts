@@ -140,7 +140,27 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 | `openfhir-compat` | 0.774 → **0.778** | 0.790 → **0.793** | 0.765 → **0.770** | 3 → **0** |
 
   `bench:matrix` vs oracle (`spec` scoring): F1 0.351 → **0.353**, 276/561 ok.
-- Still open: spec-profile Medikationseintrag loud errors (by design), `mappingCode`, `link`, nested extension values (Diagnosesicherheit), spec `toOpenEhr` F1 lifts that are grammar not divergences. Next free D-id remains **D46**.
+- Still open: spec-profile Medikationseintrag loud errors (by design), `mappingCode`, `link`, nested extension values (Diagnosesicherheit), spec `toOpenEhr` F1 lifts that are grammar not divergences. Next free D-id remains **D46** (D46–D69 reserved for parallel agents; this line of work continues at **D70**).
+
+### Update after spec-profile grammar fixes (2026-12-07)
+
+- **toOpenEhr manual `fhirCondition`**: `$resource` / ancestor roots are evaluated with `condHolds` (ISM transition on KDS Procedure). Inside `manual`, empty/`$fhirRoot` still means the matched node.
+- **toFhir**: a `type: NONE` (or other structural) rule that carries `manual` is no longer skipped; each entry's own `openehrCondition` is compiled (`manualConditionRoots`) and applied (Procedure.status).
+- **`CompileOptions.contextFile`**: when the caller names the context file, that file wins even if several share `metadata.name`. Not a divergence (D41 still applies when no file is named). The bench adapter always passes the job's file; the 70 prior `fc-compile-ambiguous-name` person jobs now fail as **D37** `fc-compile-unresolved-name` (`KDS_person_data.v0`).
+- **D70** `terminologyIdFormat`: `compact` (`name(version)`, spec) vs `spaced` (`name (version)`, openFHIR).
+- **`as(DateTime)` / `ofType(DateTime)`**: FhirSource normalises PascalCase / HAPI `*Type` primitives to fhirpath.js camelCase (spec examples write `DateTime`). Fixes ACTION.time from `performedDateTime`.
+- **FLAT `_attr`**: RM attribute lookup accepts a leading underscore (`_end_time` → `end_time`) used in openFHIR-staged mappings.
+- **Identifier → DV_CODED_TEXT**: codec for case_identification (system/value → defining_code); Identifier without `system` stays a warning (`fc-datatype-unpaired`), not a job error.
+- Golden bench before (compat zero-fail pin on this line) → after:
+
+| engine profile | mean F1 | `tofhir` F1 | `toopenehr` F1 | failed jobs |
+|---|---|---|---|---|
+| `spec` | 0.607 → **0.632** | 0.64 → **0.647** | 0.59 → **0.624** | 285 → 285 |
+| `openfhir-compat` | 0.778 → **0.809** | 0.793 → **0.800** | 0.770 → **0.814** | 0 → 0 |
+
+  `bench:matrix` vs oracle (`spec` scoring): F1 0.353 → **0.361**, 276/561 ok.
+- Spec failure codes (intentional strictness): 115 `fc-datatype-missing-hint` (D39), 77 `fc-compile-unresolved-name` (D37), 67 `fc-datatype-unpairable` (D40), 26 `fc-datatype-invalid` (23× D38 Coding without display, 2× D44, 1× D43). Two IPS `tofhir` cases drop ~0.015 (oracle stub vs more complete `type: NONE` manual output).
+- Still open: SNOMED `Coding.version` URI → version_id date (oracle strips the URI), Laborbericht at0015 CLUSTER items, Medikationseintrag Dosis/Frequenz (`mappingCode`/unique — other agents), D32 as a real option, tofhir `missingTemplateNode: keep` Medication fan-out, nested extension leftovers beyond Diagnosesicherheit.
 
 ### Integration: mappingCode/link + openfhir-compat fixes (2026-12-07)
 

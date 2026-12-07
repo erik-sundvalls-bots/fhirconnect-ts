@@ -136,6 +136,12 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * resource per EVENT occurrence, as if `unique` were absent.
    */
   uniqueSplit?: "group" | "ignore";
+  /**
+   * D70 (toOpenEhr): how a Coding's `version` joins `system` in `TERMINOLOGY_ID.value`. `compact`
+   * (spec default; the openEHR TERMINOLOGY_ID syntax): `name(version)`. `spaced` (openFHIR):
+   * `name (version)`.
+   */
+  terminologyIdFormat?: "compact" | "spaced";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /** D17: `1.0.0` only, or also load pre-1.0 grammars. */
@@ -239,7 +245,8 @@ export type EngineProfileKeys =
   | "unknownMappingCode"
   | "unresolvedLink"
   | "linkRules"
-  | "uniqueSplit";
+  | "uniqueSplit"
+  | "terminologyIdFormat";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -333,6 +340,8 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   linkRules: "map",
   // D63
   uniqueSplit: "group",
+  // D70
+  terminologyIdFormat: "compact",
 };
 
 /**
@@ -399,6 +408,8 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   linkRules: "ignore",
   // D63: openFHIR never reads SplitModel.unique (observed: openfhir@554a83b)
   uniqueSplit: "ignore",
+  // D70: observed in every oracle TERMINOLOGY_ID that carries a version (`http://snomed.info/sct (20230131)`)
+  terminologyIdFormat: "spaced",
 };
 
 /** Profile constants for `options.profile`. */
