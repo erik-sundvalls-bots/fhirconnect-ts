@@ -120,9 +120,15 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
   unknownMappingCode?: "error" | "warn";
   /**
    * D61: a `link` rule whose FHIR Reference cannot be resolved to a bundle entry. `error` (spec
-   * default): error diagnostic. `warn` (openFHIR): write an `ehr://unresolved…` URI with a warning.
+   * default): error diagnostic `fc-engine-link`. `warn`: no LINK, warning `fc-engine-link-skipped`.
    */
   unresolvedLink?: "error" | "warn";
+  /**
+   * D62: `link` rules (spec Linked mappings). `map` (spec default): openEHR LINK <-> FHIR Reference.
+   * `ignore` (openFHIR, which parses `link` but never executes it): the rule writes nothing, with an
+   * info diagnostic `fc-engine-link-ignored`.
+   */
+  linkRules?: "map" | "ignore";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /** D17: `1.0.0` only, or also load pre-1.0 grammars. */
@@ -224,7 +230,8 @@ export type EngineProfileKeys =
   | "conceptWithoutCoding"
   | "siblingCoding"
   | "unknownMappingCode"
-  | "unresolvedLink";
+  | "unresolvedLink"
+  | "linkRules";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -314,6 +321,8 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   unknownMappingCode: "error",
   // D61
   unresolvedLink: "error",
+  // D62
+  linkRules: "map",
 };
 
 /**
@@ -374,8 +383,10 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   siblingCoding: "sibling",
   // D60: openFHIR warns and continues when a mapping code is missing or declines
   unknownMappingCode: "warn",
-  // D61: openFHIR still emits a link with an unresolved URI (observed on partial bundles)
+  // D61: skip with a warning rather than fail (only reached when D62 is `map`)
   unresolvedLink: "warn",
+  // D62: openFHIR parses `link` but has no executor for it; no oracle output contains a LINK
+  linkRules: "ignore",
 };
 
 /** Profile constants for `options.profile`. */

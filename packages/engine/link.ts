@@ -36,7 +36,6 @@ function resolveReference(
       };
     }
   }
-  if (r) return { uri: `ehr://unresolved${r}`, reference: ref as Obj };
   return undefined;
 }
 

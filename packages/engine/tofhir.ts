@@ -435,6 +435,17 @@ export function runToFhir(
       }
       continue;
     }
+    if (r.link && (options.linkRules ?? defaults.linkRules) === "ignore") {
+      diagnostics.push({
+        severity: "info",
+        code: "fc-engine-link-ignored",
+        message: `${r.name ?? r.id}: link rule not executed (linkRules: ignore)`,
+        file: r.origin.file,
+        yamlPath: r.origin.yamlPath,
+        mapping: r.name,
+      });
+      continue;
+    }
     if (r.link) {
       if (!r.openehrPath) continue;
       const spec = r.link as LinkSpec;

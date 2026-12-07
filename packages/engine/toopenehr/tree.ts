@@ -64,6 +64,7 @@ export interface TreeInput {
   siblingCoding: "ignore" | "sibling";
   unknownMappingCode: "error" | "warn";
   unresolvedLink: "error" | "warn";
+  linkRules: "map" | "ignore";
   hooks?: Hooks;
   diagnostics: Diagnostic[];
 }
@@ -713,6 +714,9 @@ export function runTree(t: TreeInput): void {
 
   const visit = (r: Rule, ctx: Ctx): void => {
     if (r.hierarchy) return info(r, "hierarchy");
+    if (r.link && t.linkRules === "ignore") {
+      return info(r, "link rule not executed (linkRules: ignore)", "fc-engine-link-ignored");
+    }
     if (r.mappingCode) {
       const handler = resolveMappingCode(String(r.mappingCode), t.hooks?.mappingCode);
       if (!handler?.toOpenEhr) {

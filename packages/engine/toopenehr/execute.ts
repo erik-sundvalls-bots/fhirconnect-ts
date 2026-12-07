@@ -195,6 +195,7 @@ export function toOpenEhrSlice(
     siblingCoding: opt.siblingCoding,
     unknownMappingCode: opt.unknownMappingCode,
     unresolvedLink: opt.unresolvedLink,
+    linkRules: opt.linkRules,
     hooks: opt.hooks,
     diagnostics,
   };
