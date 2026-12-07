@@ -75,10 +75,20 @@ function isExtension(v: unknown): v is Obj {
 
 /** FHIR R4 Extension JSON uses `valueCoding` etc., not `value`. */
 function extensionPayload(ext: Obj): unknown {
+  return extensionPayloadTyped(ext)?.[1] ?? ext.value;
+}
+
+function extensionPayloadTyped(ext: Obj): [type: string, value: unknown] | undefined {
   for (const k of Object.keys(ext)) {
-    if (k.startsWith("value") && k.length > 5 && ext[k] != null) return ext[k];
+    if (k.startsWith("value") && k.length > 5 && ext[k] != null) return [k.slice(5), ext[k]];
   }
-  return ext.value;
+  return undefined;
+}
+
+/** `as(T)` / `ofType(T)` at the head of a path: the type and the rest of the path. */
+function leadingTypeFilter(rel: string): [type: string, rest: string] | undefined {
+  const m = /^(?:as|ofType)\((\w+)\)(?:\.(.*))?$/.exec(rel);
+  return m ? [m[1], m[2] ?? ""] : undefined;
 }
 
 interface Ctx {
@@ -277,7 +287,14 @@ export function runTree(t: TreeInput): void {
         const val = extensionPayload(root);
         if (val === undefined || val === null) return [];
         if (rel === "value") return [val];
-        return run(val, rel.slice("value.".length), `${base}.value`);
+        const tail = rel.slice("value.".length);
+        const typed = leadingTypeFilter(tail);
+        if (typed) {
+          const [ty] = extensionPayloadTyped(root) ?? [];
+          if (!ty || ty.toLowerCase() !== typed[0].toLowerCase()) return [];
+          return typed[1] ? run(val, typed[1], ty) : [val];
+        }
+        return run(val, tail, `${base}.value`);
       }
     }
     if (!rel) return [root];
