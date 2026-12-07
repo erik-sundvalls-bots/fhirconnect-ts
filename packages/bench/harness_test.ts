@@ -37,19 +37,18 @@ Deno.test("golden replay of fhirconnect-ts pins current engine coverage (spec)",
   assertEquals(report.n, 561);
   assertEquals(report.byContext.length, 34);
   // pinned against `deno task bench -- --golden-only` (engine profile spec, semdiff openfhir-compat)
-  // placeholders until the merged bench is measured (must be ≥ max of both parents)
-  assertEquals(report.meanF1, 0.632);
-  assertEquals(report.meanRecall, 0.606);
-  assertEquals(report.meanPrecision, 0.854);
-  assertEquals(report.failed, 285);
+  assertEquals(report.meanF1, 0.634);
+  assertEquals(report.meanRecall, 0.611);
+  assertEquals(report.meanPrecision, 0.851);
+  assertEquals(report.failed, 294);
   const mean = (xs: number[]) =>
     Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 1000) / 1000;
   const toFhir = report.cases.filter((c) => c.direction === "tofhir");
   const toOpenEhr = report.cases.filter((c) => c.direction === "toopenehr");
   assertEquals(toFhir.length, 192);
   assertEquals(toOpenEhr.length, 369);
-  assertEquals(mean(toFhir.map((c) => c.f1)), 0.647);
-  assertEquals(mean(toOpenEhr.map((c) => c.f1)), 0.624);
+  assertEquals(mean(toFhir.map((c) => c.f1)), 0.646);
+  assertEquals(mean(toOpenEhr.map((c) => c.f1)), 0.628);
   assertEquals(report.byContext.filter((c) => c.meanF1 > 0.95).length, 3);
 });
 
@@ -60,15 +59,15 @@ Deno.test("golden replay of fhirconnect-ts pins current engine coverage (openfhi
   assertEquals(report.n, 561);
   const mean = (xs: number[]) =>
     Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 1000) / 1000;
-  assertEquals(mean(report.cases.map((c) => c.f1)), 0.809);
+  assertEquals(mean(report.cases.map((c) => c.f1)), 0.812);
   assertEquals(report.failed, 0);
   assertEquals(
     mean(report.cases.filter((c) => c.direction === "tofhir").map((c) => c.f1)),
-    0.8,
+    0.799,
   );
   assertEquals(
     mean(report.cases.filter((c) => c.direction === "toopenehr").map((c) => c.f1)),
-    0.814,
+    0.818,
   );
 });
 

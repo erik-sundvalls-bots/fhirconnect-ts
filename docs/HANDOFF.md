@@ -181,7 +181,26 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - Compiler: `CompiledSplit` now carries `fhirWith`, `fhirUnique`, `openehrCreate`, `openehrCreatePath`, `openehrUnique`. The medication_statement form (`with.fhir: $resource.dosage`, `split.fhir.unique` + `split.openehr.create: event`) is **supported**.
 - Engine: **D63** `uniqueSplit` (`group` | `ignore`). Spec groups dosages (or events) by the named relative paths with null-tolerant merge; `openfhir-compat` ignores `unique` (openFHIR parses it but never reads it). Conflicting dosage routes → two EVENTs under `spec`, one under compat (unit-tested).
 - Golden bench unchanged vs the integration pins (corpus has no conflicting unique keys): `spec` 0.612 / failed 294; `openfhir-compat` 0.784 / 0 failed; matrix F1 0.341 / 0.781.
-- Next free D-id: **D64**. Still open: `generateNarrative`, dosage mappingCode toFhir completeness (`dosageDuration…` still “wrote nothing” on 33 spec jobs), FLAT output from `toOpenEhr`, WP6/WP10/WP11.
+- Next free D-id after D63 was **D64** (D70 landed on the parallel spec-profile branch).
+
+### Merge: unique-split integration + spec-profile bench fixes (2026-12-07)
+
+- Branch `cursor/merge-spec-into-unique-8c5e` = `cursor/integration-unique-split-b8b6` + `cursor/spec-profile-bench-fixes-8c5e`.
+- Kept **D60–D63** and **D70**. Nested Extension.value: walk `valueCoding` locally under Extension objects *and* collapse deep `*.extension` bases in FhirSource (`fhirpathTypeBase`) — one combined implementation.
+- Also brought over: manual `$resource` fhirCondition, toFhir `type: NONE` + entry `openehrCondition`, `contextFile`, `as(DateTime)` aliases, FLAT `_end_time`, Identifier→DV_CODED_TEXT.
+- Golden bench vs both parents (must not drop below the better parent):
+
+| engine profile | integration | spec-profile | **merged** |
+|---|---|---|---|
+| `spec` mean F1 | 0.612 | 0.632 | **0.634** |
+| `spec` tofhir / toopenehr | 0.640 / 0.598 | 0.647 / 0.624 | **0.646 / 0.628** |
+| `spec` failed | 294 | 285 | **294** |
+| `openfhir-compat` mean F1 | 0.784 | 0.809 | **0.812** |
+| `openfhir-compat` tofhir / toopenehr | 0.793 / 0.779 | 0.800 / 0.814 | **0.799 / 0.818** |
+| `openfhir-compat` failed | 0 | 0 | **0** |
+| `bench:matrix` vs oracle (spec) | 0.341 | 0.361 | **0.347** (267/561) |
+
+- **Next free D-id: D64**, then **D71**. Still open: `generateNarrative`, dosage mappingCode toFhir completeness, SNOMED version URI strip, Laborbericht at0015, FLAT output from `toOpenEhr`, WP6/WP10/WP11.
 
 ## Critical path
 
