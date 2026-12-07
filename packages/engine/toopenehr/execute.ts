@@ -178,6 +178,9 @@ export function toOpenEhrSlice(
     nonIntegerCount: opt.nonIntegerCount,
     conceptWithoutCoding: opt.conceptWithoutCoding,
     siblingCoding: opt.siblingCoding,
+    unknownMappingCode: opt.unknownMappingCode,
+    unresolvedLink: opt.unresolvedLink,
+    hooks: opt.hooks,
     diagnostics,
   };
   // Reverse hierarchy split: the start model splits one openEHR event per resource

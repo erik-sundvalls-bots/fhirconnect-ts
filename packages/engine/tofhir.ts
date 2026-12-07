@@ -6,9 +6,10 @@
  * Implemented: leaf value rules (choice type picked through the codec registry), `manual` rules
  * gated on their openEHR path, `openehrCondition` as a filter on the composition (inherited by
  * `followedBy` children) and `fhirCondition` `one of` stamping (a `where()` creation path, or the
- * attribute set on the condition root once the rule or a descendant wrote a value). Reported as
- * `fc-engine-unsupported-rule` (never silently dropped): `link`, `reference`, `hierarchy`, and
- * condition shapes that cannot be evaluated.
+ * attribute set on the condition root once the rule or a descendant wrote a value). Implemented:
+ * `mappingCode` (registered built-ins / hooks) and `link` (openEHR LINK → FHIR Reference). Reported
+ * as `fc-engine-unsupported-rule` (never silently dropped): `reference`, `hierarchy`, and condition
+ * shapes that cannot be evaluated.
  */
 import type { Diagnostic } from "@fhirconnect/model";
 import type { CompiledProgram, CompiledRule } from "@fhirconnect/compile";
@@ -28,6 +29,8 @@ import {
   type EngineOptions,
   type ToFhirResult,
 } from "./types.ts";
+import { linksOnCanonical, type LinkSpec, readLinkToReference } from "./link.ts";
+import { extractMappingCode, type MappingCodeRule, resolveMappingCode } from "./mappingcodes.ts";
 import {
   type Cond,
   ConditionError,
@@ -44,6 +47,7 @@ type Rule = CompiledRule & {
   manual?: { name?: string; fhir?: { path: string; value: unknown }[] }[];
   withType?: string;
   link?: unknown;
+  mappingCode?: string;
   slotArchetype?: string;
   referenceResourceType?: string;
   fhirCondition?: unknown;
@@ -380,8 +384,89 @@ export function runToFhir(
       }
     }
     const target = restamp(relOf(r), stamps.get(r.id) ?? []);
+    if (r.mappingCode) {
+      const handler = resolveMappingCode(String(r.mappingCode), options.hooks?.mappingCode);
+      if (!handler?.toFhir) {
+        const sev = options.unknownMappingCode ?? defaults.unknownMappingCode;
+        diagnostics.push({
+          severity: sev === "error" ? "error" : "warning",
+          code: sev === "error" ? "fc-engine-mapping-code" : "fc-engine-unsupported-rule",
+          message: `${r.name ?? r.id}: mappingCode ${
+            extractMappingCode(String(r.mappingCode)).code
+          }`,
+          file: r.origin.file,
+          yamlPath: r.origin.yamlPath,
+          mapping: r.name,
+        });
+        continue;
+      }
+      const ok = handler.toFhir({
+        rule: r as unknown as MappingCodeRule,
+        composition: composition as Obj,
+        template,
+        write: (fp, value, occ = 0) => {
+          const relPath = rel(fp, ownerOf(r)?.referenceResourceType ?? resourceType);
+          try {
+            const h = b.ensure(handleFor(r), relPath, [occ]);
+            b.set(h, "", value as never);
+            markWrote(r);
+          } catch (err) {
+            if (!(err instanceof FhirError)) throw err;
+            diagnostics.push({
+              severity: "warning",
+              code: "fc-engine-fhir-element",
+              message: err.message,
+              mapping: r.name,
+            });
+          }
+        },
+        diagnostics,
+      });
+      if (!ok) {
+        const sev = options.unknownMappingCode ?? defaults.unknownMappingCode;
+        diagnostics.push({
+          severity: sev === "error" ? "error" : "warning",
+          code: "fc-engine-mapping-code",
+          message: `${r.name ?? r.id}: mappingCode ${
+            extractMappingCode(String(r.mappingCode)).code
+          } wrote nothing`,
+          mapping: r.name,
+        });
+      }
+      continue;
+    }
     if (r.link) {
-      unsupported(r, "link");
+      if (!r.openehrPath) continue;
+      const spec = r.link as LinkSpec;
+      const found = select(r.openehrPath);
+      if (found.length === 0) continue;
+      const all = options.occurrences === "first" ? found.slice(0, 1) : found;
+      const bundleMid = finish(b.bundle("collection"));
+      let refOcc = 0;
+      for (const node of all) {
+        const canon = canonicalValue(node);
+        let links = linksOnCanonical(canon);
+        const absPath = node.path.path;
+        if (links.length === 0 && absPath.endsWith("/links")) {
+          const parent = select(absPath.replace(/\/links$/, ""));
+          if (parent[0]) links = linksOnCanonical(canonicalValue(parent[0]));
+        }
+        const ref = readLinkToReference(links, spec, bundleMid, cctx(r.openehrPath));
+        if (!ref) continue;
+        try {
+          const h = b.ensure(handleFor(r), target, [refOcc++]);
+          b.set(h, "", ref as never);
+          markWrote(r);
+        } catch (err) {
+          if (!(err instanceof FhirError)) throw err;
+          diagnostics.push({
+            severity: "warning",
+            code: "fc-engine-fhir-element",
+            message: err.message,
+            mapping: r.name,
+          });
+        }
+      }
       continue;
     }
     if (r.referenceResourceType) continue; // structural: the referenced resource is created on first write

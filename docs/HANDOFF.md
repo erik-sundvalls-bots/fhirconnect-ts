@@ -115,7 +115,15 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - **D42** `codeTerminologyFallback` (`error` | `local`), **D43** `nonIntegerCount` (`error` | `skip`), **D44** `conceptWithoutCoding` (`error` | `text`), **D45** `siblingCoding` (`ignore` | `sibling`); `openfhir-compat` uses `local`, `skip`, `text`, `sibling`. A string from `CodeableConcept.text` / `Coding.display` is written as DV_TEXT, not as a code.
 - Golden bench before (main at `bdf701e`) → after: `spec` mean F1 0.603 → **0.607** (toOpenEhr 0.583 → **0.590**, failed 285 → 285); `openfhir-compat` 0.667 → **0.774** (toFhir 0.707 → **0.790**, toOpenEhr 0.646 → **0.765**, failed 103 → **3**). After the D41 step alone: compat 0.707 (failed 74); after the manual-condition step 0.773 (failed 36).
 - Worse: spec none; compat one case, KDS Medikationseintrag `MedicationStatement-dosage-custom-mapping`, 0.785 → 0.737: the CodeableConcept without coding now becomes a DV_TEXT (D44) that the oracle does not have; its error is gone but the leaf is wrong. D44 may be better as `error`/skip there; undecided.
-- Left: 3 compat failures (two KDS Person bundles: `fc-no-resource` and `gender.extension.value.ofType(CodeableConcept)`), the 56 spec-profile Medikationseintrag errors (by design), `mappingCode` rules, `link`, `fhirCondition` operator `type` (step 4, not started), nested extension values (Diagnosesicherheit). Next free divergence id is D46.
+- Left (other agents): 3 compat failures (two KDS Person bundles: `fc-no-resource` and `gender.extension.value.ofType(CodeableConcept)`), the 56 spec-profile Medikationseintrag errors (by design), `fhirCondition` operator `type` (D46+). Next divergence ids from **D60** for mapping-code / link options in this branch.
+- **mappingCode / link / nested extensions (2026-12-07, branch `cursor/mappingcode-link-extensions-4a89`)**: Built-in `mappingCode` registry (feederAudit, timingToDaily/NonDaily, dosage helpers from openFHIR); `link` openEHR LINK ↔ FHIR Reference; Extension `value[x]` traversal for nested extensions (KDS Diagnosesicherheit). Options **D60** `unknownMappingCode`, **D61** `unresolvedLink`. Golden bench before → after (`deno task bench -- --golden-only`, semdiff `openfhir-compat`):
+
+  | profile | mean F1 | failed | tofhir | toopenehr |
+  |---|---:|---:|---:|---:|
+  | `spec` | 0.607 → **0.605** | 285 → **294** | 0.64 (unch.) | 0.590 → **0.587** |
+  | `openfhir-compat` | 0.774 → **0.771** | 3 → **4** | 0.79 (unch.) | 0.765 → **0.762** |
+
+  Spec `failed` rises mostly from **D60** (`generateNarrative`, partial dosage codes) where rules used to be silent `fc-engine-unsupported-rule`; compat stays within a few cases of prior pins. Not done: `unique` / `openehr.create` splits, full dosage / narrative mapping-code parity, toFhir link coverage on all composition-level LINK paths.
 
 ## Critical path
 

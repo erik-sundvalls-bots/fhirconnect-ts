@@ -113,6 +113,16 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * is the CodeableConcept's `text`, when it has one.
    */
   siblingCoding?: "ignore" | "sibling";
+  /**
+   * D60: an unregistered or failed `mappingCode`. `error` (spec default): error diagnostic.
+   * `warn` (openFHIR): warning and skip the rule.
+   */
+  unknownMappingCode?: "error" | "warn";
+  /**
+   * D61: a `link` rule whose FHIR Reference cannot be resolved to a bundle entry. `error` (spec
+   * default): error diagnostic. `warn` (openFHIR): write an `ehr://unresolved…` URI with a warning.
+   */
+  unresolvedLink?: "error" | "warn";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /** D17: `1.0.0` only, or also load pre-1.0 grammars. */
@@ -212,7 +222,9 @@ export type EngineProfileKeys =
   | "codeTerminologyFallback"
   | "nonIntegerCount"
   | "conceptWithoutCoding"
-  | "siblingCoding";
+  | "siblingCoding"
+  | "unknownMappingCode"
+  | "unresolvedLink";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -298,6 +310,10 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   nonIntegerCount: "error",
   conceptWithoutCoding: "error",
   siblingCoding: "ignore",
+  // D60
+  unknownMappingCode: "error",
+  // D61
+  unresolvedLink: "error",
 };
 
 /**
@@ -356,6 +372,10 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   conceptWithoutCoding: "text",
   // D45: observed in KDS Medikationseintrag: terminology = Coding.system, value = CodeableConcept.text
   siblingCoding: "sibling",
+  // D60: openFHIR warns and continues when a mapping code is missing or declines
+  unknownMappingCode: "warn",
+  // D61: openFHIR still emits a link with an unresolved URI (observed on partial bundles)
+  unresolvedLink: "warn",
 };
 
 /** Profile constants for `options.profile`. */

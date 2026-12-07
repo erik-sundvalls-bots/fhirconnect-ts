@@ -12,10 +12,13 @@
 import { meta } from "ehrtslib";
 import type { Diagnostic } from "@fhirconnect/model";
 import type { CompiledProgram, CompiledRule } from "@fhirconnect/compile";
-import type { FhirSourceEx } from "@fhirconnect/fhir";
+import type { FhirBundle, FhirSourceEx } from "@fhirconnect/fhir";
 import { type CodecCtx, defaultRegistry } from "@fhirconnect/datatypes";
 import type { CompositionBuilder, OpenEhrTemplateIndex } from "@fhirconnect/openehr";
 import { type Cond, ConditionError, conditionsOf, holds, normalise } from "../conditions.ts";
+import { writeLinkFromReference } from "../link.ts";
+import { extractMappingCode, type MappingCodeRule, resolveMappingCode } from "../mappingcodes.ts";
+import type { Hooks } from "../types.ts";
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -26,6 +29,8 @@ type Rule = CompiledRule & {
   manual?: { name?: string; openehr?: { path: string; value: unknown }[]; fhir?: unknown[] }[];
   referenceResourceType?: string;
   withType?: string;
+  mappingCode?: string;
+  link?: unknown;
   value?: unknown;
   openehrResolution?: {
     kind: string;
@@ -57,7 +62,23 @@ export interface TreeInput {
   nonIntegerCount: "error" | "skip";
   conceptWithoutCoding: "error" | "text";
   siblingCoding: "ignore" | "sibling";
+  unknownMappingCode: "error" | "warn";
+  unresolvedLink: "error" | "warn";
+  hooks?: Hooks;
   diagnostics: Diagnostic[];
+}
+
+function isExtension(v: unknown): v is Obj {
+  return v !== null && typeof v === "object" && typeof (v as Obj).url === "string" &&
+    !("resourceType" in (v as Obj));
+}
+
+/** FHIR R4 Extension JSON uses `valueCoding` etc., not `value`. */
+function extensionPayload(ext: Obj): unknown {
+  for (const k of Object.keys(ext)) {
+    if (k.startsWith("value") && k.length > 5 && ext[k] != null) return ext[k];
+  }
+  return ext.value;
 }
 
 interface Ctx {
@@ -200,12 +221,26 @@ export function runTree(t: TreeInput): void {
   const resourceType = String(t.resource.resourceType);
 
   /** fhirpath.js select below a non-resource node, typed by its absolute path `base`. */
-  const run = (root: unknown, rel0: string, base: string) => {
+  const run = (root: unknown, rel0: string, base: string): unknown[] => {
     // openFHIR writes HAPI class names: `as(DateTimeType)` -> `as(dateTime)`
     const rel = rel0.replace(
       /\b(as|ofType)\((DateTime|String|Boolean|Integer|Decimal|Date|Time|Instant|Uri|Code)Type\)/g,
       (_m, f: string, ty: string) => `${f}(${ty[0].toLowerCase()}${ty.slice(1)})`,
     ).replace(/\b(as|ofType)\((\w+)Type\)/g, "$1($2)");
+    if (isExtension(root)) {
+      if (rel === "extension" || rel.startsWith("extension.")) {
+        const subs = Array.isArray(root.extension) ? root.extension : [];
+        if (rel === "extension") return subs;
+        const tail = rel.slice("extension.".length);
+        return subs.flatMap((e) => run(e, tail, `${base}.extension`));
+      }
+      if (rel === "value" || rel.startsWith("value.")) {
+        const val = extensionPayload(root);
+        if (val === undefined || val === null) return [];
+        if (rel === "value") return [val];
+        return run(val, rel.slice("value.".length), `${base}.value`);
+      }
+    }
     if (!rel) return [root];
     // a type base lets fhirpath.js resolve choice elements; drop trailing steps it cannot type
     const segs = cleanBase(base).split(".");
@@ -601,9 +636,78 @@ export function runTree(t: TreeInput): void {
   };
 
   const visit = (r: Rule, ctx: Ctx): void => {
-    if (r.link) return info(r, "link");
-    if (r.mappingCode) return info(r, `mappingCode ${String(r.mappingCode)}`);
     if (r.hierarchy) return info(r, "hierarchy");
+    if (r.mappingCode) {
+      const handler = resolveMappingCode(String(r.mappingCode), t.hooks?.mappingCode);
+      if (!handler?.toOpenEhr) {
+        const sev = t.unknownMappingCode === "error" ? "error" : "warning";
+        return info(
+          r,
+          `mappingCode ${extractMappingCode(String(r.mappingCode)).code}`,
+          sev === "error" ? "fc-engine-mapping-code" : "fc-engine-unsupported-rule",
+          sev,
+        );
+      }
+      let sel: ReturnType<typeof select>;
+      try {
+        sel = select(r, ctx);
+      } catch (e) {
+        return info(r, (e as Error).message, "fc-engine-fhir-path", "warning");
+      }
+      let nodes: unknown[] = sel.nodes.filter((n) => n !== undefined && n !== null);
+      if (r.fhirCondition && !r.manual?.some((m) => m.fhir?.length && !m.openehr?.length)) {
+        const f = filterFhir(r, ctx, nodes, sel.path);
+        if (f === undefined) return;
+        nodes = f;
+      }
+      const tgt = targetOf(r, ctx);
+      if (!tgt || nodes.length === 0) return;
+      const idx = new Map(ctx.idx);
+      let ok = false;
+      for (let i = 0; i < nodes.length; i++) {
+        const occIdx = new Map(idx);
+        if (nodes.length > 1) {
+          for (const p of builder.listPrefixes(tgt.node)) occIdx.set(p, (ctx.idx.get(p) ?? 0) + i);
+        }
+        ok = handler.toOpenEhr({
+          rule: r as unknown as MappingCodeRule,
+          fhirValue: nodes[i],
+          fhirPath: sel.path,
+          resource: ctx.resource,
+          target: tgt,
+          builder,
+          idx: occIdx,
+          template,
+          diagnostics,
+        }) || ok;
+      }
+      if (!ok) {
+        info(
+          r,
+          `mappingCode ${extractMappingCode(String(r.mappingCode)).code} wrote nothing`,
+          "fc-engine-mapping-code",
+          t.unknownMappingCode === "error" ? "error" : "warning",
+        );
+      }
+      const children = kids.get(r.id) ?? [];
+      nodes.forEach((n, i) => {
+        const occIdx = new Map(ctx.idx);
+        if (tgt && nodes.length > 1) {
+          for (const p of builder.listPrefixes(tgt.node)) {
+            occIdx.set(p, (ctx.idx.get(p) ?? 0) + i);
+          }
+        }
+        const child: Ctx = {
+          fhir: n,
+          fhirPath: sel.path,
+          resource: ctx.resource,
+          oePath: tgt ? [tgt.node, tgt.rest].filter(Boolean).join("/") : ctx.oePath,
+          idx: occIdx,
+        };
+        for (const c of children) visit(c, child);
+      });
+      return;
+    }
     let sel: ReturnType<typeof select>;
     try {
       sel = select(r, ctx);
@@ -717,6 +821,24 @@ export function runTree(t: TreeInput): void {
           }
         } else if (r.value !== undefined && tgt) {
           writeConst(r, tgt, "", r.value, idx);
+        } else if (r.link && tgt) {
+          const spec = r.link as { meaning?: string; type?: string };
+          const ref = m.node as Obj;
+          if (ref && typeof ref === "object") {
+            writeLinkFromReference(
+              builder,
+              tgt.node.endsWith("/links") ? tgt.node : `${tgt.node}/links`,
+              idx,
+              spec,
+              ref,
+              {
+                entry: t.bundle.map((e) => ({ resource: e.resource, fullUrl: e.fullUrl })),
+              } as FhirBundle,
+              t.unresolvedLink,
+              diagnostics,
+              r.name,
+            );
+          }
         } else if (
           r.withType !== "NONE" && !r.slotArchetype && !r.referenceResourceType && tgt &&
           (children.length === 0 || (tgt.rmType === "ELEMENT" && !tgt.rest))
