@@ -184,17 +184,28 @@ function looksLike(t: string, v: unknown): boolean {
 const cleanBase = (p: string) =>
   p.replace(/\.(where|ofType|as)\((?:[^()]|\([^()]*\))*\)/g, "").replace(/\[\d+\]/g, "");
 
+/**
+ * Resolve an RM attribute name. openFHIR mappings sometimes spell attributes with a leading
+ * underscore (`_end_time`, FLAT style); the RM name has no underscore.
+ */
+function rmAttr(rmType: string, name: string): Any {
+  const attrs = meta.attributesFor(rmType);
+  const a = attrs.find((x: Any) => x.name === name) ??
+    (name.startsWith("_") ? attrs.find((x: Any) => x.name === name.slice(1)) : undefined);
+  if (!a) throw new Error(`${rmType} has no RM attribute '${name}'`);
+  return a;
+}
+
 /** RM type of an attribute path below `rmType` (`context/start_time` -> DV_DATE_TIME). */
 function attrChain(rmType: string, path: string): { name: string; type: string; list: boolean }[] {
   const out: { name: string; type: string; list: boolean }[] = [];
   let t = rmType;
   for (const name of path.split("/").filter(Boolean)) {
-    const a = meta.attributesFor(t).find((x: Any) => x.name === name);
-    if (!a) throw new Error(`${t} has no RM attribute '${name}'`);
+    const a = rmAttr(t, name);
     const raw = String(a.typeName).trim();
     const list = raw.startsWith("List<") || (a.multiplicity?.max ?? 2) !== 1;
     const inner = raw.replace(/^List<(.*)>$/, "$1").replace(/<.*>$/, "");
-    out.push({ name, type: inner, list });
+    out.push({ name: a.name, type: inner, list });
     t = inner;
   }
   return out;
@@ -239,12 +250,8 @@ export function runTree(t: TreeInput): void {
   const resourceType = String(t.resource.resourceType);
 
   /** fhirpath.js select below a non-resource node, typed by its absolute path `base`. */
-  const run = (root: unknown, rel0: string, base: string) => {
-    // openFHIR writes HAPI class names: `as(DateTimeType)` -> `as(dateTime)`
-    const rel = rel0.replace(
-      /\b(as|ofType)\((DateTime|String|Boolean|Integer|Decimal|Date|Time|Instant|Uri|Code)Type\)/g,
-      (_m, f: string, ty: string) => `${f}(${ty[0].toLowerCase()}${ty.slice(1)})`,
-    ).replace(/\b(as|ofType)\((\w+)Type\)/g, "$1($2)");
+  const run = (root: unknown, rel: string, base: string) => {
+    // `as(DateTime)` / `as(DateTimeType)` → `as(dateTime)` is done inside FhirSource
     if (!rel) return [root];
     // a type base lets fhirpath.js resolve choice elements; drop trailing steps it cannot type
     const segs = cleanBase(base).split(".");
@@ -445,18 +452,17 @@ export function runTree(t: TreeInput): void {
       const segs = rest.split("/").filter(Boolean);
       const last = segs.pop()!;
       const at = reach(node, tgt.rmType, segs.join("/"), idx);
-      const a = meta.attributesFor(at.type).find((x: Any) => x.name === last);
-      if (!a) throw new Error(`${at.type} has no RM attribute '${last}'`);
+      const a = rmAttr(at.type, last);
       const ct = concrete(String(a.typeName).replace(/<.*>$/, ""));
       if (PRIMITIVE.has(ct)) {
-        at.obj[last] = ct === "Integer"
+        at.obj[a.name] = ct === "Integer"
           ? Number(value)
           : ct === "Boolean"
           ? value === true || value === "true"
           : String(value);
       } else if (meta.attributesFor(ct).some((x: Any) => x.name === "value")) {
-        at.obj[last] = { ...(at.obj[last] ?? {}), _type: ct, value: String(value) };
-      } else throw new Error(`cannot write a constant into ${ct} (${last})`);
+        at.obj[a.name] = { ...(at.obj[a.name] ?? {}), _type: ct, value: String(value) };
+      } else throw new Error(`cannot write a constant into ${ct} (${a.name})`);
     } catch (e) {
       info(r, `constant ${path}: ${(e as Error).message}`, "fc-engine-openehr-write", "warning");
     }

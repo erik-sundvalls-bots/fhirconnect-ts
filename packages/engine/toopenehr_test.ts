@@ -33,6 +33,26 @@ Deno.test("nested rules: a parent ELEMENT rule with followedBy children writes i
   assert(codes.includes("B05.3"), JSON.stringify(codes));
 });
 
+Deno.test("nested Extension.value under Coding: Diagnosesicherheit (KDS Diagnose)", async () => {
+  // codeIcd10Diagnosesicherheit → followedBy extensionValue (fhir: value, type: CODING)
+  // Parent match is Condition.code.coding.extension; relative `value` needs Extension typing.
+  const j = job("KDS_diagnose");
+  const r = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  assert(r.output, r.error);
+  const names = at(r.output, "content/data/items/name/value");
+  assert(names.includes("Diagnosesicherheit"), JSON.stringify(names));
+  assert(
+    at(r.output, "content/data/items").some((x) => {
+      const n = x as {
+        archetype_node_id?: string;
+        value?: { defining_code?: { code_string?: string } };
+      };
+      return n.archetype_node_id === "at0073" && n.value?.defining_code?.code_string === "G";
+    }),
+    JSON.stringify(at(r.output, "content/data/items")),
+  );
+});
+
 Deno.test("nested rules: followedBy children below EVENT_CONTEXT (KDS Vitalstatus status)", async () => {
   const j = job("KDS_Vitalstatus", "core");
   // the slice adapter passes openFHIR's value-set terminology for the FHIR `code` status
@@ -177,6 +197,17 @@ Deno.test("manual fhirCondition on $resource selects the Procedure status (ISM t
   assert(r.output, r.error);
   const codes = at(r.output, "content/ism_transition/current_state/defining_code/code_string");
   assert(codes.includes("532"), JSON.stringify(codes)); // completed -> Completed
+});
+
+Deno.test("as(DateTime) reads performedDateTime into ACTION.time", async () => {
+  const j = jobs.find((x) =>
+    x.direction === "toopenehr" && x.corpus === "lib" &&
+    x.context.includes("procedure") && x.id.includes("KDS_Prozedur_bundle")
+  )!;
+  const r = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  assert(r.output, r.error);
+  const times = at(r.output, "content/time/value");
+  assert(times.includes("2024-08-20T14:00:00Z"), JSON.stringify(times));
 });
 
 Deno.test("toFhir: type NONE with manual + entry openehrCondition writes Procedure.status", async () => {
