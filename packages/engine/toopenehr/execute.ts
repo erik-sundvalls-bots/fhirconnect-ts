@@ -144,11 +144,26 @@ export function toOpenEhrSlice(
   const profile = defaultsFor(options.profile);
   const opt = { ...profile, ...stripUndefined(options) };
   const src = createSource(opt.fhirVersion);
-  const resource = pickResource(input, resourceTypeOf(program));
-  if (!resource) {
-    return { diagnostics: [diag("fc-no-resource", "input has no FHIR resource to convert")] };
-  }
+  const type = resourceTypeOf(program);
+  let resource = pickResource(input, type);
   const diagnostics: Diagnostic[] = [];
+  if (!resource) {
+    // openFHIR: an empty Bundle (e.g. inactive Patient filtered in toFhir) still yields a
+    // composition of template defaults only.
+    const emptyBundle = (input as { resourceType?: string })?.resourceType === "Bundle" &&
+      entriesOf(input).length === 0;
+    if (!emptyBundle) {
+      return {
+        diagnostics: [diag("fc-no-resource", "input has no FHIR resource to convert")],
+      };
+    }
+    resource = { resourceType: type ?? "Patient" };
+    diagnostics.push({
+      severity: "info",
+      code: "fc-engine-empty-bundle",
+      message: "input Bundle has no entries; emitting composition defaults only",
+    });
+  }
   // D10: `legacyDefaults: "openfhir"` writes language de / territory DE / composer PARTY_SELF.
   const legacy = opt.legacyDefaults === "openfhir";
   const builder = new CompositionBuilder(template, {
@@ -184,7 +199,6 @@ export function toOpenEhrSlice(
   // (spec HierarchyMappings), so every further resource of the start type becomes the next
   // occurrence of the split path; composition-level fields keep the first resource's values.
   const split = (program.splits ?? []).find((x) => !x.id.includes(">") && x.openehrPath);
-  const type = resourceTypeOf(program);
   const same = split && type && type !== "Bundle"
     ? entriesOf(input).map((e) => e.resource).filter((r) => r.resourceType === type)
     : [];

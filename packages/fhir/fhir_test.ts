@@ -49,6 +49,35 @@ Deno.test("builder: explicit suffix form and occurrence", () => {
   assertThrows(() => b.ensure(o, "note", [5]), FhirError, "fc-fhir-occurrence");
 });
 
+Deno.test("builder: extensions on primitive elements use the _field container", () => {
+  const b = model.builder({ idStrategy: "none" });
+  const p = b.create("Patient");
+  b.set(p, "gender", "other");
+  b.set(p, "gender.extension.url", "http://fhir.de/StructureDefinition/gender-amtlich-de");
+  b.set(
+    p,
+    "gender.extension.value.ofType(Coding).system",
+    "http://fhir.de/CodeSystem/gender-amtlich-de",
+  );
+  b.set(p, "gender.extension.value.ofType(Coding).code", "D");
+  assertEquals(
+    (b.resources()[0] as Record<string, unknown>).gender,
+    "other",
+  );
+  assertEquals(
+    (b.resources()[0] as Record<string, unknown>)._gender,
+    {
+      extension: [{
+        url: "http://fhir.de/StructureDefinition/gender-amtlich-de",
+        valueCoding: {
+          system: "http://fhir.de/CodeSystem/gender-amtlich-de",
+          code: "D",
+        },
+      }],
+    },
+  );
+});
+
 Deno.test("builder: where() on a single element, ofType() after where()", () => {
   const b = model.builder({ idStrategy: "none" });
   const o = b.create("Observation");

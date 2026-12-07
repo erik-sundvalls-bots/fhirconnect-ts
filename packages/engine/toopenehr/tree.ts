@@ -93,6 +93,45 @@ const WITH_TYPE: Record<string, string> = {
   URI: "uri",
 };
 
+/** Best-effort FHIR type name for condition operator `type`. */
+function fhirTypeOf(v: unknown): string | undefined {
+  if (v === null || v === undefined) return undefined;
+  if (typeof v !== "object") return typeof v;
+  const o = v as Obj;
+  if (typeof o.resourceType === "string") return o.resourceType;
+  if (
+    "url" in o && ("valueCoding" in o || "valueCodeableConcept" in o || "valueString" in o ||
+      "valueCode" in o || "valueBoolean" in o || "valueInteger" in o || "value" in o)
+  ) {
+    return "Extension";
+  }
+  for (
+    const t of [
+      "CodeableConcept",
+      "Coding",
+      "Quantity",
+      "Range",
+      "Ratio",
+      "Period",
+      "Reference",
+      "Identifier",
+      "Attachment",
+      "boolean",
+      "integer",
+      "decimal",
+      "string",
+      "dateTime",
+      "date",
+      "time",
+      "code",
+      "uri",
+    ]
+  ) {
+    if (looksLike(t, v)) return t;
+  }
+  return undefined;
+}
+
 /** Does `v` look like a value of FHIR type `t`? (fhirpath.js results carry no type) */
 function looksLike(t: string, v: unknown): boolean {
   if (v === null || v === undefined) return false;
@@ -264,15 +303,24 @@ export function runTree(t: TreeInput): void {
     }
     let out = nodes;
     for (const c of conds) {
-      if (c.operator === "type") {
-        info(r, "fhirCondition operator type");
-        return undefined;
-      }
       const rootAbs = condRoot(c.root, ctx);
-      const values = (n: unknown) =>
-        c.attributes.flatMap((a) =>
+      const values = (n: unknown) => {
+        if (c.operator === "type") {
+          if (c.attributes.length === 0) {
+            const ty = fhirTypeOf(n);
+            return ty ? [ty] : [];
+          }
+          return c.attributes.flatMap((a) =>
+            run(n, a, rootAbs).flatMap((v) => {
+              const ty = fhirTypeOf(v);
+              return ty ? [ty] : [];
+            })
+          );
+        }
+        return c.attributes.flatMap((a) =>
           run(n, a, rootAbs).map((v) => (v === null || v === undefined ? undefined : String(v)))
         );
+      };
       if (cleanBase(rootAbs) === cleanBase(path)) {
         out = out.filter((n) => holds(c, values(n)));
       } else {
@@ -510,12 +558,23 @@ export function runTree(t: TreeInput): void {
     else if (t.codeTerminologyFallback === "local" && picked.rm === "DV_CODED_TEXT") {
       hints.terminology = "local";
     }
+    const openEhrValueType = isElement
+      ? (template.nodes.get(`${tgt.node}/value`)?.rmType ?? "DV_TEXT")
+      : targetType;
     const cctx = { ...t.codecCtx, hints, dataPath: path };
     let res = picked.codec.toOpenEhr(v, cctx);
     if (
       !res.ok && t.conceptWithoutCoding === "text" && picked.rm === "DV_CODED_TEXT" &&
       res.diagnostics.some((d: Diagnostic) => /without coding/.test(d.message))
     ) {
+      if (openEhrValueType === "DV_CODED_TEXT") {
+        return info(
+          r,
+          "CodeableConcept without coding left out of DV_CODED_TEXT (D44)",
+          "fc-datatype-skipped",
+          "warning",
+        );
+      }
       const text = defaultRegistry.get("DV_TEXT", "CodeableConcept")?.toOpenEhr(v, cctx);
       if (text?.ok) {
         res = text;

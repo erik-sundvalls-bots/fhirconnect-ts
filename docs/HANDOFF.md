@@ -117,6 +117,23 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - Worse: spec none; compat one case, KDS Medikationseintrag `MedicationStatement-dosage-custom-mapping`, 0.785 → 0.737: the CodeableConcept without coding now becomes a DV_TEXT (D44) that the oracle does not have; its error is gone but the leaf is wrong. D44 may be better as `error`/skip there; undecided.
 - Left: 3 compat failures (two KDS Person bundles: `fc-no-resource` and `gender.extension.value.ofType(CodeableConcept)`), the 56 spec-profile Medikationseintrag errors (by design), `mappingCode` rules, `link`, `fhirCondition` operator `type` (step 4, not started), nested extension values (Diagnosesicherheit). Next free divergence id is D46.
 
+### Update after compat zero-fail + ehrtslib v0.21 (2026-12-07)
+
+- **ehrtslib** pinned to `@v0.21` (strict implied-`_type` [#341](https://github.com/ErikSundvall/ehrtslib/issues/341), EHRbase FLAT dialect [#342](https://github.com/ErikSundvall/ehrtslib/pull/342)).
+- **Empty Bundle** (inactive Patient filtered in toFhir): `toOpenEhr` emits template defaults only (`fc-engine-empty-bundle`), matching the oracle.
+- **toFhir** primitive extensions: paths like `Patient.gender.extension` use the `_gender` JSON container (FHIR R4).
+- **`fhirCondition` `type`** in `toOpenEhr`: filters on inferred FHIR type names (e.g. `Extension`).
+- **D44** narrowed: `conceptWithoutCoding: text` only writes **DV_TEXT** when the template slot is DV_TEXT; **DV_CODED_TEXT** targets are skipped like openFHIR (fixes Medikationseintrag `MedicationStatement-dosage-custom-mapping` F1 regression).
+- Golden bench before (`main` at `90dbbcb`) → after:
+
+| engine profile | mean F1 | `tofhir` F1 | `toopenehr` F1 | failed jobs |
+|---|---|---|---|---|
+| `spec` | 0.607 → 0.607 | 0.64 → 0.64 | 0.59 → 0.59 | 285 → 285 |
+| `openfhir-compat` | 0.774 → **0.778** | 0.790 → **0.793** | 0.765 → **0.770** | 3 → **0** |
+
+  `bench:matrix` vs oracle (`spec` scoring): F1 0.351 → **0.353**, 276/561 ok.
+- Still open: spec-profile Medikationseintrag loud errors (by design), `mappingCode`, `link`, nested extension values (Diagnosesicherheit), spec `toOpenEhr` F1 lifts that are grammar not divergences. Next free D-id remains **D46**.
+
 ## Critical path
 
 The compiler and both executors are on `main`. Next week is about **raising full-corpus F1**, not about unblocking stubs.

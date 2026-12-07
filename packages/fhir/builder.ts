@@ -247,6 +247,17 @@ export class Builder implements FhirBuilder {
       }
       full += `.${r.key}`;
       if (isPrimitive(r.type)) {
+        const nextSeg = segs[i + 1];
+        const wantsPrimitiveExtension = nextSeg &&
+          (nextSeg.k === "ext" || (nextSeg.k === "name" && nextSeg.name === "extension"));
+        if (wantsPrimitiveExtension) {
+          const wrapKey = `_${r.key}`;
+          full += `.${wrapKey}`;
+          const el = (obj[wrapKey] ??= {}) as Obj;
+          obj = el;
+          ctx = { type: "Element", prefix: "" };
+          continue;
+        }
         if (asserts) throw new FhirError("fc-fhir-path", `where() on primitive ${r.key}: ${path}`);
         if (!r.repeating && index !== undefined) {
           throw new FhirError(
