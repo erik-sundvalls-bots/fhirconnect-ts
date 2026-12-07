@@ -142,6 +142,20 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
   `bench:matrix` vs oracle (`spec` scoring): F1 0.351 → **0.353**, 276/561 ok.
 - Still open: spec-profile Medikationseintrag loud errors (by design), `mappingCode`, `link`, nested extension values (Diagnosesicherheit), spec `toOpenEhr` F1 lifts that are grammar not divergences. Next free D-id remains **D46**.
 
+### Integration: mappingCode/link + openfhir-compat fixes (2026-12-07)
+
+- Branch `cursor/integration-unique-split-b8b6` merges `cursor/mappingcode-link-extensions-4a89` (D60–D61) with `cursor/openfhir-compat-fixes-42f0` (empty Bundle, `_gender`, D44 skip on DV_CODED_TEXT, `fhirCondition` `type`, ehrtslib `@v0.21`) on top of `main` @ `90dbbcb`.
+- Follow-ups on the merge: timing mappingCodes write the at-codes of `CLUSTER.timing_daily` / `timing_nondaily` (and accept `d` for both, as openFHIR does); Extension `value.as(T)` / `ofType(T)` is honoured; **D61** now actually fires (no invented `ehr://unresolved…` URI); **D62** `linkRules` (`map` | `ignore`) because openFHIR parses `link` but never executes it and no oracle output has a LINK.
+- Golden bench after the merge (561 jobs, semdiff `openfhir-compat`):
+
+| engine profile | mean F1 | `tofhir` F1 | `toopenehr` F1 | failed jobs | matrix F1 (vs oracle) |
+|---|---|---|---|---|---|
+| `spec` | 0.607 → **0.612** | 0.640 | 0.590 → **0.598** | 285 → **294** | 0.353 → **0.341** (267/561) |
+| `openfhir-compat` | 0.774 → **0.784** | 0.790 → **0.793** | 0.765 → **0.779** | 3 → **0** | 0.771 → **0.781** (561/561) |
+
+  Spec `failed` rises from D60 (unknown mapping codes) and D61 (unresolved `link` References) — loud by design. Compat gains come from timing + Extension `as(T)` + D62 ignoring LINKs the oracle never writes.
+- Still open on this branch: `unique` / `openehr.create` hierarchy split forms; `generateNarrative` and fuller dosage mappingCode parity; D46–D59 / D70+ reserved for other agents. Next free D-id for this work: **D63**.
+
 ## Critical path
 
 The compiler and both executors are on `main`. Next week is about **raising full-corpus F1**, not about unblocking stubs.
