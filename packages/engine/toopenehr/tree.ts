@@ -291,6 +291,44 @@ export function runTree(t: TreeInput): void {
     return root ? `${ctx.fhirPath}.${root}` : ctx.fhirPath;
   };
 
+  /** Values a condition observes on FHIR node `n` (operator `type` observes FHIR type names). */
+  const observed = (c: Cond, n: unknown, rootAbs: string): (string | undefined)[] => {
+    if (c.operator === "type") {
+      if (c.attributes.length === 0) {
+        const ty = fhirTypeOf(n);
+        return ty ? [ty] : [];
+      }
+      return c.attributes.flatMap((a) =>
+        run(n, a, rootAbs).flatMap((v) => {
+          const ty = fhirTypeOf(v);
+          return ty ? [ty] : [];
+        })
+      );
+    }
+    return c.attributes.flatMap((a) =>
+      run(n, a, rootAbs).map((v) => (v === null || v === undefined ? undefined : String(v)))
+    );
+  };
+
+  /**
+   * Does condition `c` hold for the match `n` at `path`? A condition rooted at the match itself is
+   * evaluated on `n`; one rooted above or beside it (`$resource`, an ancestor) gives one verdict
+   * for the rule in this context.
+   */
+  const condHolds = (c: Cond, ctx: Ctx, n: unknown, path: string): boolean => {
+    const rootAbs = condRoot(c.root, ctx);
+    if (cleanBase(rootAbs) === cleanBase(path)) return holds(c, observed(c, n, rootAbs));
+    const fromCtx = rootAbs === ctx.fhirPath || rootAbs.startsWith(`${ctx.fhirPath}.`);
+    const rel = fromCtx
+      ? rootAbs.slice(ctx.fhirPath.length + 1)
+      : rootAbs.slice(String(ctx.resource.resourceType).length + 1);
+    const base = fromCtx ? ctx.fhir : ctx.resource;
+    const roots = rel
+      ? run(base, rel, fromCtx ? ctx.fhirPath : String(ctx.resource.resourceType))
+      : [base];
+    return holds(c, roots.flatMap((x) => observed(c, x, rootAbs)));
+  };
+
   /** Keep the FHIR matches that satisfy the rule's fhirConditions. */
   const filterFhir = (r: Rule, ctx: Ctx, nodes: unknown[], path: string): unknown[] | undefined => {
     let conds: Cond[];
@@ -302,43 +340,7 @@ export function runTree(t: TreeInput): void {
       return undefined;
     }
     let out = nodes;
-    for (const c of conds) {
-      const rootAbs = condRoot(c.root, ctx);
-      const values = (n: unknown) => {
-        if (c.operator === "type") {
-          if (c.attributes.length === 0) {
-            const ty = fhirTypeOf(n);
-            return ty ? [ty] : [];
-          }
-          return c.attributes.flatMap((a) =>
-            run(n, a, rootAbs).flatMap((v) => {
-              const ty = fhirTypeOf(v);
-              return ty ? [ty] : [];
-            })
-          );
-        }
-        return c.attributes.flatMap((a) =>
-          run(n, a, rootAbs).map((v) => (v === null || v === undefined ? undefined : String(v)))
-        );
-      };
-      if (cleanBase(rootAbs) === cleanBase(path)) {
-        out = out.filter((n) => holds(c, values(n)));
-      } else {
-        // the root is above (or beside) the rule's own path: one verdict for the rule in this context
-        const fromCtx = rootAbs === ctx.fhirPath || rootAbs.startsWith(`${ctx.fhirPath}.`);
-        const rel = fromCtx
-          ? rootAbs.slice(ctx.fhirPath.length + 1)
-          : rootAbs.slice(String(ctx.resource.resourceType).length + 1);
-        const roots = rel
-          ? run(
-            fromCtx ? ctx.fhir : ctx.resource,
-            rel,
-            fromCtx ? ctx.fhirPath : String(ctx.resource.resourceType),
-          )
-          : [fromCtx ? ctx.fhir : ctx.resource];
-        if (!holds(c, roots.flatMap(values))) return [];
-      }
-    }
+    for (const c of conds) out = out.filter((n) => condHolds(c, ctx, n, path));
     return out;
   };
 
@@ -755,20 +757,16 @@ export function runTree(t: TreeInput): void {
             try {
               return conditionsOf(fc).map(normalise).every((c) => {
                 if (c.operator === "type") return true;
-                const own = c.root === "" || c.root === "$fhirRoot" ||
-                  c.root === m.path.split(".").pop();
-                if (!own) return true;
-                return holds(
-                  c,
-                  c.attributes.flatMap((a) =>
-                    run(m.node, a, m.path).map((
-                      v,
-                    ) => (v === null || v === undefined ? undefined : String(v)))
-                  ),
-                );
+                // inside `manual`, `$fhirRoot` (or no root) is the node the rule matched
+                if (c.root === "" || c.root === "$fhirRoot") {
+                  return holds(c, observed(c, m.node, m.path));
+                }
+                return condHolds(c, ctx, m.node, m.path);
               });
-            } catch {
-              return true;
+            } catch (e) {
+              if (!(e instanceof ConditionError)) throw e;
+              info(r, e.message);
+              return false;
             }
           };
           for (const e of r.manual.filter(holdsFhir).flatMap((x) => x.openehr ?? [])) {

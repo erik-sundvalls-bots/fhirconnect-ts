@@ -113,6 +113,12 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * is the CodeableConcept's `text`, when it has one.
    */
   siblingCoding?: "ignore" | "sibling";
+  /**
+   * D70 (toOpenEhr): how a Coding's `version` joins `system` in `TERMINOLOGY_ID.value`. `compact`
+   * (spec default; the openEHR TERMINOLOGY_ID syntax): `name(version)`. `spaced` (openFHIR):
+   * `name (version)`.
+   */
+  terminologyIdFormat?: "compact" | "spaced";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /** D17: `1.0.0` only, or also load pre-1.0 grammars. */
@@ -212,7 +218,8 @@ export type EngineProfileKeys =
   | "codeTerminologyFallback"
   | "nonIntegerCount"
   | "conceptWithoutCoding"
-  | "siblingCoding";
+  | "siblingCoding"
+  | "terminologyIdFormat";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -298,6 +305,8 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   nonIntegerCount: "error",
   conceptWithoutCoding: "error",
   siblingCoding: "ignore",
+  // D70
+  terminologyIdFormat: "compact",
 };
 
 /**
@@ -356,6 +365,8 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   conceptWithoutCoding: "text",
   // D45: observed in KDS Medikationseintrag: terminology = Coding.system, value = CodeableConcept.text
   siblingCoding: "sibling",
+  // D70: observed in every oracle TERMINOLOGY_ID that carries a version (`http://snomed.info/sct (20230131)`)
+  terminologyIdFormat: "spaced",
 };
 
 /** Profile constants for `options.profile`. */

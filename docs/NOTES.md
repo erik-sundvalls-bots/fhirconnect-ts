@@ -143,6 +143,10 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
+D46–D69 are reserved for parallel agents. Next free id for this line of work is **D70**:
+
+| D70 | `Coding.version` in openEHR `TERMINOLOGY_ID.value` | openEHR TERMINOLOGY_ID syntax is `name(version)` (no space) [observed: BASE ITS] | openFHIR writes `name (version)` [observed: every oracle TERMINOLOGY_ID that carries a version, e.g. `http://snomed.info/sct (20230131)`] | (omitted: BUSL) | ? | n/a | `terminologyIdFormat: 'compact'` (default) or `'spaced'` (`openfhir-compat`) |
+
 
 ### 6a. Gemini reports J and K checked (2026-12-07) — unverified hints, compared with the v1.0.0 spec, openFHIR source and golden outputs
 

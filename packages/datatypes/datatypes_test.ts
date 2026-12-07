@@ -133,6 +133,16 @@ Deno.test("DV_CODED_TEXT <-> Coding and code", () => {
     }, ctx()),
   ).value as any;
   assertEquals(back.defining_code.terminology_id.value, "http://loinc.org(2.7)");
+  // D70: openFHIR writes a space before `(version)`
+  const spaced = good(
+    cd.toOpenEhr({
+      system: "http://loinc.org",
+      version: "2.7",
+      code: "LP74849-8",
+      display: "Fever",
+    }, ctx({ terminologyIdSpaced: true })),
+  ).value as any;
+  assertEquals(spaced.defining_code.terminology_id.value, "http://loinc.org (2.7)");
   const cc = codec("DV_CODED_TEXT", "code");
   assertEquals(good(cc.toFhir(FEVER, ctx())).value, "LP74849-8");
   assert(bad(cc.toOpenEhr("final", ctx())).includes("fc-datatype-missing-hint"));

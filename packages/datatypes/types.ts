@@ -47,6 +47,11 @@ export interface CodecCtx {
    * Reference with neither display nor identifier is an error and `display` becomes `name`.
    */
   referenceExternalRef?: boolean;
+  /**
+   * D70: write a Coding's `version` as `name (version)` in `TERMINOLOGY_ID.value`, as openFHIR does.
+   * Off (spec, and the openEHR TERMINOLOGY_ID syntax): `name(version)`.
+   */
+  terminologyIdSpaced?: boolean;
   /** R04: `DV_ORDINAL` / `DV_SCALE.value` is not in FHIR; the mapping supplies it. */
   ordinalValue?: number;
   /** D09: `DV_PROPORTION.type` when a FHIR Ratio has no kind (manual mapping covers `type`). */

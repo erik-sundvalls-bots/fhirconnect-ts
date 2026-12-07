@@ -389,20 +389,41 @@ export function runToFhir(
       unsupported(r, "hierarchy");
       continue;
     }
-    if (r.slotArchetype || r.withType === "NONE" || parents.has(r.id)) continue; // structural parents
+    // structural parents; a `manual` block on a structural rule (`type: NONE`) still applies
+    if ((r.slotArchetype || r.withType === "NONE" || parents.has(r.id)) && !r.manual) continue;
     if (r.manual) {
       if (!r.manual.some((m) => m.fhir?.length)) continue; // openEHR-side manual values (to-openEHR only)
       const gateNodes = r.openehrPath ? select(r.openehrPath) : [];
       if (r.openehrPath && gateNodes.length === 0) continue;
       // manual items that carry openEHR values are selected by the actual openEHR value
       const gateValue = gateNodes[0] ? canonicalValue(gateNodes[0]) : undefined;
-      const entries = r.manual.flatMap((m) => {
+      const entries = r.manual.flatMap((m, mi) => {
         const conds = (m as { openehr?: { path: string; value: unknown }[] }).openehr ?? [];
         if (
           conds.length &&
           !conds.every((c) => c.path === "value" || jsonAt(gateValue, c.path) === String(c.value))
         ) {
           return [];
+        }
+        // the entry's own openehrCondition selects it by the openEHR value
+        const own = conditionsOf((m as { openehrCondition?: unknown }).openehrCondition);
+        if (own.length) {
+          const roots = (r as { manualConditionRoots?: (string | undefined)[][] })
+            .manualConditionRoots?.[mi] ?? [];
+          try {
+            const ok = own.map(normalise).every((c: Cond, i) =>
+              roots[i] !== undefined &&
+              holds(
+                c,
+                c.attributes.flatMap((a) => openehrValues(roots[i]!, a, c.operator === "type")),
+              )
+            );
+            if (!ok) return [];
+          } catch (e) {
+            if (!(e instanceof ConditionError)) throw e;
+            unsupported(r, e.message);
+            return [];
+          }
         }
         return m.fhir ?? [];
       });

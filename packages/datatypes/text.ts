@@ -47,12 +47,14 @@ export function codePhraseToCoding(cp: Rec, display?: string): Rec {
   });
 }
 
-export function codingToCodePhrase(c: Rec, preferredTerm?: string): Rec {
+export function codingToCodePhrase(c: Rec, preferredTerm?: string, ctx?: CodecCtx): Rec {
   // spec: version_id is populated with an empty string when FHIR has no version, so the
-  // terminology id is `system` or `system(version)`
+  // terminology id is `system` or `name(version)` (openEHR TERMINOLOGY_ID); D70 `spaced` writes
+  // `name (version)` as openFHIR does
   const sys = str(c.system) ?? "";
   const ver = str(c.version);
-  return codePhrase(ver ? `${sys}(${ver})` : sys, str(c.code) ?? "", preferredTerm);
+  const sep = ctx?.terminologyIdSpaced ? " " : "";
+  return codePhrase(ver ? `${sys}${sep}(${ver})` : sys, str(c.code) ?? "", preferredTerm);
 }
 
 export const codePhraseCoding: Codec<Rec, Rec> = {
@@ -71,7 +73,7 @@ export const codePhraseCoding: Codec<Rec, Rec> = {
       return failWith("fc-datatype-invalid", "Coding without `code`", ctx);
     }
     const diags = userSelectedLoss(ctx, f.userSelected !== undefined);
-    return ok(carryUserSelected(f, codingToCodePhrase(f, str(f.display)), ctx), diags);
+    return ok(carryUserSelected(f, codingToCodePhrase(f, str(f.display), ctx), ctx), diags);
   },
 };
 
@@ -172,7 +174,7 @@ export const termMappingCoding: Codec<Rec, Rec> = {
     return ok({
       _type: "TERM_MAPPING",
       match,
-      target: carryUserSelected(f, codingToCodePhrase(f, str(f.display)), ctx),
+      target: carryUserSelected(f, codingToCodePhrase(f, str(f.display), ctx), ctx),
     }, diags);
   },
 };
@@ -327,7 +329,7 @@ export const codedTextCodeableConcept: Codec<Rec, Rec> = {
     const out: Rec = {
       _type: "DV_CODED_TEXT",
       value,
-      defining_code: codingToCodePhrase(def, display),
+      defining_code: codingToCodePhrase(def, display, ctx),
     };
     const maps = mappingsFromCodings(codings.filter((_, i) => i !== di), ctx);
     if (maps.length) out.mappings = maps;
@@ -374,7 +376,7 @@ export const codedTextCoding: Codec<Rec, Rec> = {
     return ok({
       _type: "DV_CODED_TEXT",
       value: display ?? code,
-      defining_code: carryUserSelected(f, codingToCodePhrase(f), ctx),
+      defining_code: carryUserSelected(f, codingToCodePhrase(f, undefined, ctx), ctx),
     }, diags);
   },
 };

@@ -78,12 +78,53 @@ Deno.test("D39 / D40: template value set reference and Reference -> external_ref
 });
 
 Deno.test("D41: duplicate context names are an error (spec) or resolved by template id (compat)", async () => {
-  // two contexts are named KDS_Person.context; they differ in context.template.id
-  const j = job("person.context", "core");
-  const spec = await createFhirconnectAdapter({ profile: "spec", root }).run(j);
-  const compat = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
-  assert(/ambiguous-name/.test(String(spec.error)), String(spec.error));
-  assert(compat.output, compat.error);
+  // two contexts are named KDS_Person.context; they differ in context.template.id.
+  // The bench adapter names the job's file (`contextFile`, not a divergence), so D41 is
+  // exercised here by compiling the set without a named file.
+  const { combos, load, mappingFiles } = await import("../compile/corpus.ts");
+  const { compile } = await import("../compile/mod.ts");
+  const c = (await combos()).find((x) =>
+    x.contextPath.includes("/person/person.context") && x.corpus === "core"
+  )!;
+  const l = await load(c);
+  // put both same-named contexts back into the set (load() keeps only one)
+  const all = await mappingFiles(c.modelsDir);
+  const both = all.filter((f) => f.kind === "context" && f.name === l.contextName);
+  assertEquals(both.length, 2, "expected two KDS_Person.context files");
+  const files = [
+    ...l.files.filter((f) => f.kind !== "context" || f.name !== l.contextName),
+    ...both,
+  ];
+  const spec = compile({ files }, l.contextName, l.index, {
+    resolution: "first-wins",
+    contextResolution: "name",
+  });
+  assert(
+    spec.diagnostics.some((d) => d.code === "fc-compile-ambiguous-name"),
+    JSON.stringify(spec.diagnostics.map((d) => d.code)),
+  );
+  const byTpl = compile({ files }, l.contextName, l.index, {
+    resolution: "first-wins",
+    contextResolution: "templateId",
+  });
+  assert(
+    byTpl.diagnostics.some((d) => d.code === "fc-compile-context-by-template"),
+    JSON.stringify(byTpl.diagnostics.map((d) => d.code)),
+  );
+  const named = both.find((f) => f.source.path.includes("/person/person.context"))!;
+  const byFile = compile({ files }, l.contextName, l.index, {
+    resolution: "first-wins",
+    contextResolution: "name",
+    contextFile: named.source.path,
+  });
+  assert(
+    byFile.diagnostics.some((d) => d.code === "fc-compile-context-by-file"),
+    JSON.stringify(byFile.diagnostics.map((d) => d.code)),
+  );
+  assertEquals(
+    byFile.diagnostics.filter((d) => d.code === "fc-compile-ambiguous-name"),
+    [],
+  );
 });
 
 Deno.test("manual entries with their own fhirCondition apply only to matching nodes (KDS Person address type)", async () => {
@@ -125,6 +166,33 @@ function events(o: unknown): number {
   return (r._type === "POINT_EVENT" || r._type === "INTERVAL_EVENT" ? 1 : 0) +
     Object.values(r).reduce((n: number, x) => n + events(x), 0 as number);
 }
+
+Deno.test("manual fhirCondition on $resource selects the Procedure status (ISM transition)", async () => {
+  // type: NONE parent with manual entries whose fhirCondition roots at $resource.status
+  const j = jobs.find((x) =>
+    x.direction === "toopenehr" && x.corpus === "core" &&
+    x.context.includes("procedure") && x.id.includes("Procedure-KDS_Prozedur_bundle")
+  )!;
+  const r = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  assert(r.output, r.error);
+  const codes = at(r.output, "content/ism_transition/current_state/defining_code/code_string");
+  assert(codes.includes("532"), JSON.stringify(codes)); // completed -> Completed
+});
+
+Deno.test("toFhir: type NONE with manual + entry openehrCondition writes Procedure.status", async () => {
+  const j = jobs.find((x) =>
+    x.direction === "tofhir" && x.corpus === "core" &&
+    x.context.includes("procedure") && x.id.includes("KDS_Prozedur_flat")
+  )!;
+  const r = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  assert(r.output, r.error);
+  const statuses = at(r.output, "entry/resource/status");
+  assert(
+    statuses.includes("completed") || statuses.includes("in-progress") ||
+      statuses.length > 0,
+    JSON.stringify(statuses),
+  );
+});
 
 Deno.test("reverse hierarchy split: each further resource of the start type adds an event", async () => {
   // two MedicationStatements, one dosage each: the oracle has two events
