@@ -394,12 +394,15 @@ class Compiler {
   }
   #active = new Set<string>();
 
-  /** `preprocessor.hierarchy` of the start model or a model under `reference`: the engine splits the composition per occurrence. */
+  /** `preprocessor.hierarchy` of the start model or a model under `reference`. */
   collectSplit(model: MappingFile, root: string | undefined, resource: string, instance: string) {
     const h = (model.ast.kind === "model" ? model.ast.preprocessor?.hierarchy : undefined) as
       | {
         with?: { openehr?: string; fhir?: string };
-        split?: { fhir?: Record<string, unknown>; openehr?: unknown };
+        split?: {
+          fhir?: { create?: string; path?: string; unique?: unknown };
+          openehr?: { create?: string; path?: string; unique?: unknown };
+        };
       }
       | undefined;
     if (!h || typeof h !== "object") return;
@@ -408,21 +411,46 @@ class Compiler {
       ? this.openPath(raw, { archetypeRoot: root, resource, model, instance, direction: "both" })
       : undefined;
     const fhirSplit = h.split?.fhir ?? {};
+    const oeSplit = h.split?.openehr ?? {};
+    const asUnique = (u: unknown): string[] | undefined =>
+      Array.isArray(u) ? u.filter((x): x is string => typeof x === "string") : undefined;
+    const fhirUnique = asUnique(fhirSplit.unique);
+    const openehrUnique = asUnique(oeSplit.unique);
+    const fhirWith = typeof h.with?.fhir === "string" ? h.with.fhir : undefined;
+    const createPath = typeof oeSplit.path === "string"
+      ? this.openPath(oeSplit.path, {
+        archetypeRoot: root,
+        resource,
+        model,
+        instance,
+        direction: "both",
+      })
+      : undefined;
+    const plain = fhirWith === "$resource" && fhirSplit.create === "resource" &&
+      fhirUnique === undefined && openehrUnique === undefined;
+    const uniqueForm = (fhirUnique !== undefined || openehrUnique !== undefined) &&
+      (fhirSplit.create === undefined || fhirSplit.create === "resource") &&
+      (oeSplit.create === undefined || oeSplit.create === "event");
     const reason = abs === undefined
       ? "no openEHR path to split on"
-      : h.with?.fhir !== "$resource"
-      ? `with.fhir ${JSON.stringify(h.with?.fhir)} (only $resource is split)`
-      : fhirSplit.create !== "resource"
+      : plain || uniqueForm
+      ? undefined
+      : fhirSplit.create !== undefined && fhirSplit.create !== "resource"
       ? `split.fhir.create ${JSON.stringify(fhirSplit.create)}`
-      : fhirSplit.unique !== undefined
-      ? "split.fhir.unique"
-      : undefined;
+      : oeSplit.create !== undefined && oeSplit.create !== "event"
+      ? `split.openehr.create ${JSON.stringify(oeSplit.create)}`
+      : `with.fhir ${JSON.stringify(fhirWith)} (expected $resource, or a unique/event form)`;
     this.splits.push({
       id: `${instance}:hierarchy`,
       model: model.name,
       origin: { file: model.source.path, yamlPath: "/preprocessor/hierarchy" },
       openehrPath: abs ?? "",
       resourceType: resource,
+      ...(fhirWith ? { fhirWith } : {}),
+      ...(fhirUnique ? { fhirUnique } : {}),
+      ...(typeof oeSplit.create === "string" ? { openehrCreate: oeSplit.create } : {}),
+      ...(createPath ? { openehrCreatePath: createPath } : {}),
+      ...(openehrUnique ? { openehrUnique } : {}),
       supported: reason === undefined,
       ...(reason ? { reason } : {}),
     });

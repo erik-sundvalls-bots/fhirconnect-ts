@@ -15,6 +15,7 @@ import {
   type OpenEhrTemplateIndex,
 } from "@fhirconnect/openehr";
 import { dateTimeNormalisationFor, defaultsFor, type EngineOptions } from "../types.ts";
+import { fhirWithTail, groupByUnique, uniqueKey, withArraySlice } from "../unique_split.ts";
 import { runTree } from "./tree.ts";
 
 /**
@@ -202,6 +203,7 @@ export function toOpenEhrSlice(
   // Reverse hierarchy split: the start model splits one openEHR event per resource
   // (spec HierarchyMappings), so every further resource of the start type becomes the next
   // occurrence of the split path; composition-level fields keep the first resource's values.
+  // Unique form (D63): within one resource, dosages that differ on unique paths get their own event.
   const split = (program.splits ?? []).find((x) => !x.id.includes(">") && x.openehrPath);
   const same = split && type && type !== "Bundle"
     ? entriesOf(input).map((e) => e.resource).filter((r) => r.resourceType === type)
@@ -215,6 +217,27 @@ export function toOpenEhrSlice(
         ...(k === 0 ? {} : { join: { path: split.openehrPath.replace(/\/+$/, ""), index: k } }),
       })
     );
+  } else if (
+    split && opt.uniqueSplit === "group" && split.openehrUnique && split.openehrUnique.length > 0 &&
+    (split.openehrCreate === "event" || split.openehrCreate === undefined)
+  ) {
+    const eventPath = (split.openehrCreatePath ?? split.openehrPath).replace(/\/+$/, "");
+    const tail = fhirWithTail(split.fhirWith, type ?? String(resource.resourceType));
+    const arr = tail ? (resource[tail.split(".")[0]!] as unknown) : undefined;
+    const dosages = Array.isArray(arr) ? arr as Record<string, unknown>[] : [];
+    if (dosages.length <= 1 || !tail) {
+      runTree({ ...common, resource });
+    } else {
+      const groups = groupByUnique(dosages, (d) => uniqueKey(d, split.openehrUnique!));
+      groups.forEach((g, k) => {
+        const sliced = withArraySlice(resource, tail, g);
+        runTree({
+          ...common,
+          resource: sliced,
+          ...(k === 0 ? {} : { join: { path: eventPath, index: k } }),
+        });
+      });
+    }
   } else runTree({ ...common, resource });
   let canonicalJson: CanonicalJson | undefined;
   let composition: unknown;

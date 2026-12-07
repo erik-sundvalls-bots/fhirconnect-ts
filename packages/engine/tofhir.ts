@@ -31,6 +31,7 @@ import {
 } from "./types.ts";
 import { linksOnCanonical, type LinkSpec, readLinkToReference } from "./link.ts";
 import { extractMappingCode, type MappingCodeRule, resolveMappingCode } from "./mappingcodes.ts";
+import { groupByUnique, uniqueKey } from "./unique_split.ts";
 import {
   type Cond,
   ConditionError,
@@ -70,11 +71,12 @@ function jsonAt(v: unknown, path: string): string | undefined {
   return cur === undefined || cur === null ? undefined : String(cur);
 }
 
-/** One pass of a hierarchy split: the shared builder and the occurrence that stays in view. */
+/** One pass of a hierarchy split: the shared builder and the occurrence(s) that stay in view. */
 interface SplitPass {
   b: ReturnType<FhirModelEx["builder"]>;
   all: ResolvedPath[];
-  keep: ResolvedPath;
+  /** Occurrences visible in this pass (one for plain split; a unique-group for D63). */
+  keep: ResolvedPath[];
   /**
    * Nested split (a model slotted inside a `reference`): only the rules under `owner` (the
    * `reference` rule) are split; rules under other split owners are skipped, and rules outside
@@ -136,15 +138,20 @@ export function runToFhir(
   };
   const source = new CompositionSource(composition, template);
   const ser = new serialization.JsonConfigurableSerializer({ alwaysIncludeType: true });
+  /** RM instance -> canonical JSON record; ELEMENT -> its value. Used before the main pass too. */
+  const asCanonical = (n: OpenEhrValue): Obj | undefined => {
+    const v = n.rmType === "ELEMENT" ? (n.value as { value?: unknown }).value : n.value;
+    return v === undefined || v === null ? undefined : JSON.parse(ser.serialize(v as never));
+  };
   const select = (
     path: string,
   ): OpenEhrValue[] => {
     const all = [...source.select(path.replace(/\/+$/, "") || "/")];
     if (!pass || (pass.nested && !inSplit)) return all;
-    // hierarchy split: the composition as if it held only the kept occurrence
+    // hierarchy split: the composition as if it held only the kept occurrence(s)
     return all.filter((n) => {
       const own = pass.all.find((o) => under(n.path, o));
-      return !own || under(n.path, pass.keep);
+      return !own || pass.keep.some((k) => under(n.path, k));
     });
   };
 
@@ -167,8 +174,20 @@ export function runToFhir(
       [...source.select(x.openehrPath)].map((n) => n.path)
     );
     if (start.length && all.length > 0) {
-      for (const keep of all) {
-        const r = runToFhir(fhir, composition, program, options, { b, all, keep });
+      const uniqueMode = options.uniqueSplit ?? defaults.uniqueSplit;
+      const uniq = uniqueMode === "group"
+        ? start.find((x) => x.fhirUnique && x.fhirUnique.length > 0)
+        : undefined;
+      const nodes = start.flatMap((x) => [...source.select(x.openehrPath)]);
+      const groups = uniq
+        ? groupByUnique(nodes, (n) => uniqueKey(asCanonical(n), uniq.fhirUnique!))
+        : nodes.map((n) => [n]);
+      for (const g of groups) {
+        const r = runToFhir(fhir, composition, program, options, {
+          b,
+          all,
+          keep: g.map((n) => n.path),
+        });
         diagnostics.push(...r.diagnostics);
       }
       return { bundle: finish(b.bundle("collection")), diagnostics };
@@ -196,7 +215,7 @@ export function runToFhir(
           const r = runToFhir(fhir, composition, program, options, {
             b,
             all,
-            keep: n.path,
+            keep: [n.path],
             nested: nestedPass,
           });
           shared.res = nestedPass.res;
@@ -213,11 +232,7 @@ export function runToFhir(
   if (pass?.nested) pass.nested.res = res;
   /** in a nested split pass: true while the current rule is under the split's owner */
   let inSplit = false;
-  /** RM instance -> canonical JSON record for the codecs; ELEMENT -> its value. */
-  const canonicalValue = (n: OpenEhrValue): Obj | undefined => {
-    const v = n.rmType === "ELEMENT" ? (n.value as { value?: unknown }).value : n.value;
-    return v === undefined || v === null ? undefined : JSON.parse(ser.serialize(v as never));
-  };
+  const canonicalValue = asCanonical;
   const rel = (fhirPath: string, rt: string = resourceType) =>
     fhirPath === rt ? "" : fhirPath.startsWith(`${rt}.`) ? fhirPath.slice(rt.length + 1) : fhirPath;
   const manualCount = new Map<string, number>();

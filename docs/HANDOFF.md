@@ -154,7 +154,14 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 | `openfhir-compat` | 0.774 → **0.784** | 0.790 → **0.793** | 0.765 → **0.779** | 3 → **0** | 0.771 → **0.781** (561/561) |
 
   Spec `failed` rises from D60 (unknown mapping codes) and D61 (unresolved `link` References) — loud by design. Compat gains come from timing + Extension `as(T)` + D62 ignoring LINKs the oracle never writes.
-- Still open on this branch: `unique` / `openehr.create` hierarchy split forms; `generateNarrative` and fuller dosage mappingCode parity; D46–D59 / D70+ reserved for other agents. Next free D-id for this work: **D63**.
+- Still open after the merge: `generateNarrative` (HAPI Thymeleaf) and fuller dosage mappingCode toFhir parity; D46–D59 / D70+ reserved for other agents.
+
+### Unique / openehr.create hierarchy splits (2026-12-07)
+
+- Compiler: `CompiledSplit` now carries `fhirWith`, `fhirUnique`, `openehrCreate`, `openehrCreatePath`, `openehrUnique`. The medication_statement form (`with.fhir: $resource.dosage`, `split.fhir.unique` + `split.openehr.create: event`) is **supported**.
+- Engine: **D63** `uniqueSplit` (`group` | `ignore`). Spec groups dosages (or events) by the named relative paths with null-tolerant merge; `openfhir-compat` ignores `unique` (openFHIR parses it but never reads it). Conflicting dosage routes → two EVENTs under `spec`, one under compat (unit-tested).
+- Golden bench unchanged vs the integration pins (corpus has no conflicting unique keys): `spec` 0.612 / failed 294; `openfhir-compat` 0.784 / 0 failed; matrix F1 0.341 / 0.781.
+- Next free D-id: **D64**. Still open: `generateNarrative`, dosage mappingCode toFhir completeness (`dosageDuration…` still “wrote nothing” on 33 spec jobs), FLAT output from `toOpenEhr`, WP6/WP10/WP11.
 
 ## Critical path
 

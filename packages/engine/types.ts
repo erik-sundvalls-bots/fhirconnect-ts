@@ -129,6 +129,13 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * info diagnostic `fc-engine-link-ignored`.
    */
   linkRules?: "map" | "ignore";
+  /**
+   * D63: HierarchyMappings `unique` / `openehr.create: event`. `group` (spec default): dosages (or
+   * events) that differ on the named relative paths get their own EVENT (or resource). `ignore`
+   * (openFHIR: the `unique` field is parsed but never read): one EVENT per start resource and one
+   * resource per EVENT occurrence, as if `unique` were absent.
+   */
+  uniqueSplit?: "group" | "ignore";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /** D17: `1.0.0` only, or also load pre-1.0 grammars. */
@@ -231,7 +238,8 @@ export type EngineProfileKeys =
   | "siblingCoding"
   | "unknownMappingCode"
   | "unresolvedLink"
-  | "linkRules";
+  | "linkRules"
+  | "uniqueSplit";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -323,6 +331,8 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   unresolvedLink: "error",
   // D62
   linkRules: "map",
+  // D63
+  uniqueSplit: "group",
 };
 
 /**
@@ -387,6 +397,8 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   unresolvedLink: "warn",
   // D62: openFHIR parses `link` but has no executor for it; no oracle output contains a LINK
   linkRules: "ignore",
+  // D63: openFHIR never reads SplitModel.unique (observed: openfhir@554a83b)
+  uniqueSplit: "ignore",
 };
 
 /** Profile constants for `options.profile`. */
