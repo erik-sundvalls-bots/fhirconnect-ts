@@ -108,6 +108,15 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - Golden bench (`spec` is unchanged by design, since both are compat-only): `openfhir-compat` mean F1 0.649 → **0.667** (`toopenehr` 0.618 → **0.646**, failed 255 → **103**). 190 cases improved, none got worse. `spec` stays 0.603 / failed 285: its loud errors are the point.
 - Left in compat: 31 KDS Medikationseintrag cases still error with `fc-datatype-missing-hint` (the oracle takes the terminology of a `Medication.code.coding.code` from the sibling `coding.system`, and the status `MedicationStatement.status` from a CodeSystem, neither is in the template), 70 KDS Person cases fail with `fc-compile-ambiguous-name` (two files define `KDS_Person.context`), one NEWS2 DV_COUNT and one CodeableConcept-without-coding.
 
+### Update after context resolution, manual conditions and code fallbacks (2026-12-07)
+
+- **D41** `contextResolution`: `name` (spec default, `metadata.name` is a unique id: a duplicate is `fc-compile-ambiguous-name`) or `templateId` (openFHIR, root contexts are keyed by `context.template.id`). This cleared the 70 KDS Person failures (two contexts named `KDS_Person.context`).
+- `manual` entries with their own `fhirCondition` now apply only when the matched FHIR node satisfies it (not a divergence; before, every manual entry wrote its constants). `openehrCondition` `type` now gates a rule on the template node's value type. Both are spec grammar.
+- **D42** `codeTerminologyFallback` (`error` | `local`), **D43** `nonIntegerCount` (`error` | `skip`), **D44** `conceptWithoutCoding` (`error` | `text`), **D45** `siblingCoding` (`ignore` | `sibling`); `openfhir-compat` uses `local`, `skip`, `text`, `sibling`. A string from `CodeableConcept.text` / `Coding.display` is written as DV_TEXT, not as a code.
+- Golden bench before (main at `bdf701e`) → after: `spec` mean F1 0.603 → **0.607** (toOpenEhr 0.583 → **0.590**, failed 285 → 285); `openfhir-compat` 0.667 → **0.774** (toFhir 0.707 → **0.790**, toOpenEhr 0.646 → **0.765**, failed 103 → **3**). After the D41 step alone: compat 0.707 (failed 74); after the manual-condition step 0.773 (failed 36).
+- Worse: spec none; compat one case, KDS Medikationseintrag `MedicationStatement-dosage-custom-mapping`, 0.785 → 0.737: the CodeableConcept without coding now becomes a DV_TEXT (D44) that the oracle does not have; its error is gone but the leaf is wrong. D44 may be better as `error`/skip there; undecided.
+- Left: 3 compat failures (two KDS Person bundles: `fc-no-resource` and `gender.extension.value.ofType(CodeableConcept)`), the 56 spec-profile Medikationseintrag errors (by design), `mappingCode` rules, `link`, `fhirCondition` operator `type` (step 4, not started), nested extension values (Diagnosesicherheit). Next free divergence id is D46.
+
 ## Critical path
 
 The compiler and both executors are on `main`. Next week is about **raising full-corpus F1**, not about unblocking stubs.

@@ -14,6 +14,13 @@ export interface CompileOptions {
   fhirVersion?: FhirVersion;
   /** D03 */
   resolution?: "strict" | "first-wins";
+  /**
+   * D41: which context file wins when several declare the requested `metadata.name`.
+   * `name` (spec default): the spec makes the name a unique id, so a duplicate is an error.
+   * `templateId` (openFHIR): root contexts are keyed by `context.template.id`, not by name; among
+   * the same-named contexts the one whose template id is the one compiled for is used.
+   */
+  contextResolution?: "name" | "templateId";
   /** D06 */
   extensionOrder?: "declaration" | "name";
   /** D07 */

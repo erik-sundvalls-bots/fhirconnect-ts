@@ -77,6 +77,46 @@ Deno.test("D39 / D40: template value set reference and Reference -> external_ref
   );
 });
 
+Deno.test("D41: duplicate context names are an error (spec) or resolved by template id (compat)", async () => {
+  // two contexts are named KDS_Person.context; they differ in context.template.id
+  const j = job("person.context", "core");
+  const spec = await createFhirconnectAdapter({ profile: "spec", root }).run(j);
+  const compat = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  assert(/ambiguous-name/.test(String(spec.error)), String(spec.error));
+  assert(compat.output, compat.error);
+});
+
+Deno.test("manual entries with their own fhirCondition apply only to matching nodes (KDS Person address type)", async () => {
+  const j = job("person.context", "core");
+  const r = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  assert(r.output, r.error);
+  // Address.type "both": the oracle keeps the FHIR code, none of the at0011..at0013 constants
+  const codes = at(r.output, "content/data/items/items/items/value/defining_code/code_string");
+  assert(codes.includes("both"), JSON.stringify(codes));
+  assert(!codes.includes("at0013"), JSON.stringify(codes));
+});
+
+Deno.test("D42-D45: terminology fallback, fractional DV_COUNT, concept without coding, sibling coding (KDS Medikationseintrag, NEWS2)", async () => {
+  const med = job("medikationseintrag", "core");
+  const spec = await createFhirconnectAdapter({ profile: "spec", root }).run(med);
+  const compat = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(med);
+  const has = (r: typeof spec, code: string) => r.diagnostics.some((d) => d.code === code);
+  assert(has(spec, "fc-datatype-missing-hint"), String(spec.error));
+  assert(!has(compat, "fc-datatype-missing-hint"), String(compat.error));
+  assert(compat.output, compat.error);
+  // D45: the Coding's own system and the CodeableConcept text
+  const names = JSON.stringify(compat.output).includes(
+    '"_type":"DV_CODED_TEXT","value":"Ramipril 5mg capsule"',
+  ) || JSON.stringify(compat.output).includes('"value":"Ramipril 5mg capsule"');
+  assert(names, "no CodeableConcept.text value");
+  const news = job("NEWS2_Context", "core");
+  const nspec = await createFhirconnectAdapter({ profile: "spec", root }).run(news);
+  const ncompat = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(news);
+  assert(/integer magnitude/.test(String(nspec.error)), String(nspec.error));
+  assert(ncompat.output, ncompat.error);
+  assert(has(ncompat, "fc-datatype-skipped"));
+});
+
 /** Number of POINT_EVENT / INTERVAL_EVENT objects in canonical JSON. */
 function events(o: unknown): number {
   if (Array.isArray(o)) return o.reduce((n: number, x) => n + events(x), 0);

@@ -88,6 +88,31 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * (`PARTY_REF`, namespace and scheme `N/A`), `display` and `identifier` are left out.
    */
   referenceParty?: "name" | "externalRef";
+  /**
+   * D42 (toOpenEhr): a FHIR `code` for a DV_CODED_TEXT when no terminology id is known (not from the
+   * mapping, the template, the value set reference or the sibling Coding). `error` (spec default):
+   * `fc-datatype-missing-hint`. `local` (openFHIR): the terminology id is `local`.
+   */
+  codeTerminologyFallback?: "error" | "local";
+  /**
+   * D43 (toOpenEhr): a Quantity with a fractional value written to a DV_COUNT (RM: Integer).
+   * `error` (spec default): `fc-datatype-invalid`. `skip` (openFHIR): the value is left out with a
+   * warning `fc-datatype-skipped`.
+   */
+  nonIntegerCount?: "error" | "skip";
+  /**
+   * D44 (toOpenEhr): a CodeableConcept without `coding` for a DV_CODED_TEXT node. `error` (spec
+   * default): `fc-datatype-invalid`, since `defining_code` is mandatory. `text`: written as a DV_TEXT
+   * with `value = text` (the spec's CodeableConcept -> DV_TEXT mapping), with an info diagnostic.
+   */
+  conceptWithoutCoding?: "error" | "text";
+  /**
+   * D45 (toOpenEhr): a rule that maps only the `code` of a Coding (`...coding.code`) to a
+   * DV_CODED_TEXT. `ignore` (spec default): the code alone has no terminology id (see D42). `sibling`
+   * (openFHIR): the terminology id is the `system` of the same Coding and the DV_CODED_TEXT `value`
+   * is the CodeableConcept's `text`, when it has one.
+   */
+  siblingCoding?: "ignore" | "sibling";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /** D17: `1.0.0` only, or also load pre-1.0 grammars. */
@@ -180,9 +205,14 @@ export type EngineProfileKeys =
   | "tolerantComments"
   | "unresolvedName"
   | "missingTemplateNode"
+  | "contextResolution"
   | "textWithoutDisplay"
   | "codeTerminology"
-  | "referenceParty";
+  | "referenceParty"
+  | "codeTerminologyFallback"
+  | "nonIntegerCount"
+  | "conceptWithoutCoding"
+  | "siblingCoding";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -255,12 +285,19 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   unresolvedName: "error",
   // D35 (WP2): emit rules whose path is not in the template
   missingTemplateNode: "keep",
+  // D41: the spec makes metadata.name a unique id
+  contextResolution: "name",
   // D38 (WP8)
   textWithoutDisplay: "error",
   // D39 (WP8)
   codeTerminology: "mapping",
   // D40 (WP8)
   referenceParty: "name",
+  // D42-D44 (WP8)
+  codeTerminologyFallback: "error",
+  nonIntegerCount: "error",
+  conceptWithoutCoding: "error",
+  siblingCoding: "ignore",
 };
 
 /**
@@ -303,12 +340,22 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   unresolvedName: "skip",
   // D35: openFHIR skips mappings whose path is not in the template; measured +F1 on one Laborauftrag job, no regressions
   missingTemplateNode: "skip",
+  // D41: openFHIR keys root contexts by template id (FhirConnectService.findContextByTemplateId)
+  contextResolution: "templateId",
   // D38: openFHIR leaves a display-less Coding out of a DV_TEXT (observed: KDS Medikationsverabreichung)
   textWithoutDisplay: "skip",
   // D39: openFHIR uses the template value set reference as the terminology id (observed: KDS status elements)
   codeTerminology: "template",
   // D40: openFHIR writes only external_ref for a Reference (observed: 138 PARTY_IDENTIFIED in the oracle outputs, none with a name)
   referenceParty: "externalRef",
+  // D42: an EHRbase FLAT `|code` without `|terminology` is `local` (observed: KDS Medikationseintrag name and ingredient codes)
+  codeTerminologyFallback: "local",
+  // D43: the oracle has no DV_COUNT for the fractional NEWS2 temperature Quantity
+  nonIntegerCount: "skip",
+  // D44: openFHIR 3.0.1 notes: "DV_TEXT can implicitly be mapped to/from DV_CODED_TEXT"
+  conceptWithoutCoding: "text",
+  // D45: observed in KDS Medikationseintrag: terminology = Coding.system, value = CodeableConcept.text
+  siblingCoding: "sibling",
 };
 
 /** Profile constants for `options.profile`. */

@@ -162,7 +162,27 @@ class Compiler {
   }
 
   run(contextName: string): { program?: CompiledProgram; diagnostics: Diagnostic[] } {
-    const ctxs = (this.#byName.get(contextName) ?? []).filter((f) => f.kind === "context");
+    let ctxs = (this.#byName.get(contextName) ?? []).filter((f) => f.kind === "context");
+    if (ctxs.length > 1 && this.opts.contextResolution === "templateId") {
+      const same = ctxs.filter((f) =>
+        f.ast.kind === "context" && f.ast.context.template?.id === this.idx.templateId
+      );
+      if (same.length === 1) {
+        this.diag(
+          "info",
+          "fc-compile-context-by-template",
+          `context ${
+            JSON.stringify(contextName)
+          } is defined ${ctxs.length} times; the one for template ${
+            JSON.stringify(this.idx.templateId)
+          } is used`,
+          same[0],
+          "/metadata/name",
+          { divergence: "D41" },
+        );
+        ctxs = same;
+      }
+    }
     if (ctxs.length === 0) {
       this.diag(
         "error",
