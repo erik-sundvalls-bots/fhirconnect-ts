@@ -53,6 +53,10 @@ export interface TreeInput {
   /** D38 */
   textWithoutDisplay: "error" | "skip";
   codeTerminology: "mapping" | "template";
+  codeTerminologyFallback: "error" | "local";
+  nonIntegerCount: "error" | "skip";
+  conceptWithoutCoding: "error" | "text";
+  siblingCoding: "ignore" | "sibling";
   diagnostics: Diagnostic[];
 }
 
@@ -415,6 +419,7 @@ export function runTree(t: TreeInput): void {
     v: unknown,
     idx: ReadonlyMap<string, number>,
     path: string,
+    resource: Obj = t.resource,
   ) => {
     let targetType: string;
     let isElement = false;
@@ -448,7 +453,11 @@ export function runTree(t: TreeInput): void {
     const hinted = r.withType ? WITH_TYPE[String(r.withType).toUpperCase()] : undefined;
     const asType = /\.(?:as|ofType)\((\w+)\)$/.exec(path)?.[1];
     let picked: { rm: string; codec: Any } | undefined;
-    for (const rm of rmCandidates) {
+    // CodeableConcept.text / Coding.display are plain strings: DV_TEXT, not a code
+    const plainText = /\.(?:text|display)$/.test(path) && typeof v === "string";
+    for (
+      const rm of plainText && rmCandidates.includes("DV_CODED_TEXT") ? ["DV_TEXT"] : rmCandidates
+    ) {
       const fts = defaultRegistry.fhirTypesFor(rm);
       const ft = (asType && fts.find((x) => x.toLowerCase() === asType.toLowerCase())) ??
         (hinted && fts.includes(hinted) && looksLike(hinted, v) ? hinted : undefined) ??
@@ -469,16 +478,66 @@ export function runTree(t: TreeInput): void {
       );
     }
     const hints: Record<string, string> = {};
+    // D45: `...coding.code` -> the Coding's own system, and the CodeableConcept's text as the value
+    let sibling: string | undefined;
+    if (
+      t.siblingCoding === "sibling" && picked.rm === "DV_CODED_TEXT" && typeof v === "string" &&
+      /\.coding\.code$/.test(path)
+    ) {
+      const type = String(resource.resourceType);
+      const rel = (p: string) => p.replace(new RegExp(`^${type}\\.?`), "");
+      try {
+        const parent = path.replace(/\.code$/, "");
+        const hit = run(resource, rel(parent), type).find((c) =>
+          (c as Obj | undefined)?.code === v
+        ) as Obj | undefined;
+        if (typeof hit?.system === "string") sibling = hit.system;
+        const text = run(resource, rel(parent.replace(/\.coding$/, ".text")), type)[0];
+        if (typeof text === "string") hints.value = text;
+      } catch {
+        // no sibling to read
+      }
+    }
     const terminology = template.nodes.get(`${tgt.node}/value`)?.valueSet?.terminology ??
       template.nodes.get(`${tgt.node}/value/defining_code`)?.valueSet?.terminology ??
-      t.terminologies?.[path] ?? t.terminologies?.[path.replace(/^[A-Z]\w*\./, "")] ??
+      t.terminologies?.[path] ?? t.terminologies?.[path.replace(/^[A-Z]\w*\./, "")] ?? sibling ??
       (t.codeTerminology === "template"
         ? template.nodes.get(`${tgt.node}/value`)?.referenceSet ??
           template.nodes.get(`${tgt.node}/value/defining_code`)?.referenceSet ??
           template.nodes.get(tgt.node)?.referenceSet
         : undefined);
     if (terminology) hints.terminology = terminology;
-    const res = picked.codec.toOpenEhr(v, { ...t.codecCtx, hints, dataPath: path });
+    else if (t.codeTerminologyFallback === "local" && picked.rm === "DV_CODED_TEXT") {
+      hints.terminology = "local";
+    }
+    const cctx = { ...t.codecCtx, hints, dataPath: path };
+    let res = picked.codec.toOpenEhr(v, cctx);
+    if (
+      !res.ok && t.conceptWithoutCoding === "text" && picked.rm === "DV_CODED_TEXT" &&
+      res.diagnostics.some((d: Diagnostic) => /without coding/.test(d.message))
+    ) {
+      const text = defaultRegistry.get("DV_TEXT", "CodeableConcept")?.toOpenEhr(v, cctx);
+      if (text?.ok) {
+        res = text;
+        info(
+          r,
+          "CodeableConcept without coding written as DV_TEXT (D44)",
+          "fc-datatype-text-fallback",
+          "info",
+        );
+      }
+    }
+    if (
+      !res.ok && t.nonIntegerCount === "skip" && picked.rm === "DV_COUNT" &&
+      res.diagnostics.some((d: Diagnostic) => /integer magnitude/.test(d.message))
+    ) {
+      return info(
+        r,
+        "fractional Quantity left out of DV_COUNT (D43 skip)",
+        "fc-datatype-skipped",
+        "warning",
+      );
+    }
     if (
       !res.ok && t.textWithoutDisplay === "skip" && picked.rm === "DV_TEXT" &&
       res.diagnostics.some((d: Diagnostic) => /without `display`/.test(d.message))
@@ -592,6 +651,18 @@ export function runTree(t: TreeInput): void {
       if (next.length === 0) return;
     }
     const tgt = targetOf(r, ctx);
+    // openehrCondition `type`: the rule only applies to a node whose value has one of the types
+    if (tgt && r.openehrCondition) {
+      try {
+        for (const c of conditionsOf(r.openehrCondition).map(normalise)) {
+          if (c.operator !== "type" || c.attributes.some((a) => a.includes("/"))) continue;
+          const vt = template.nodes.get(`${tgt.node}/value`)?.rmType ?? tgt.rmType;
+          if (!c.criteria.some((x) => x.toUpperCase() === vt.toUpperCase())) return;
+        }
+      } catch (e) {
+        if (!(e instanceof ConditionError)) throw e;
+      }
+    }
     const children = kids.get(r.id) ?? [];
     next.forEach((m, i) => {
       const idx = new Map(ctx.idx);
@@ -618,7 +689,30 @@ export function runTree(t: TreeInput): void {
         if (!writes) {
           // composition-level rule of a joined resource: nothing to write
         } else if (r.manual) {
-          for (const e of r.manual.flatMap((x) => x.openehr ?? [])) {
+          // a manual entry with its own fhirCondition applies only when the matched node satisfies it
+          const holdsFhir = (me: NonNullable<Rule["manual"]>[number]) => {
+            const fc = (me as { fhirCondition?: unknown }).fhirCondition;
+            if (!fc) return true;
+            try {
+              return conditionsOf(fc).map(normalise).every((c) => {
+                if (c.operator === "type") return true;
+                const own = c.root === "" || c.root === "$fhirRoot" ||
+                  c.root === m.path.split(".").pop();
+                if (!own) return true;
+                return holds(
+                  c,
+                  c.attributes.flatMap((a) =>
+                    run(m.node, a, m.path).map((
+                      v,
+                    ) => (v === null || v === undefined ? undefined : String(v)))
+                  ),
+                );
+              });
+            } catch {
+              return true;
+            }
+          };
+          for (const e of r.manual.filter(holdsFhir).flatMap((x) => x.openehr ?? [])) {
             if (tgt) writeConst(r, tgt, e.path === "value" ? "" : e.path, e.value, idx);
           }
         } else if (r.value !== undefined && tgt) {
@@ -628,7 +722,7 @@ export function runTree(t: TreeInput): void {
           (children.length === 0 || (tgt.rmType === "ELEMENT" && !tgt.rest))
         ) {
           // a parent whose target is an ELEMENT also carries the value (openFHIR does the same)
-          writeValue(r, tgt, m.node, idx, m.path);
+          writeValue(r, tgt, m.node, idx, m.path, m.resource);
         }
         if (tgt && writes) stampOpenEhr(r, ctx, idx);
       } catch (e) {
