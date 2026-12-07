@@ -98,8 +98,8 @@ const KNOWN_INVALID: { re: RegExp; why: string }[] = [
     why: "Consent.source[x] needs sourceAttachment/sourceReference, input has `source`",
   },
   {
-    re: /name\[\d+\]\.family\.extension/,
-    why: "family is a string; its extension belongs in `_family`",
+    re: /Patient\)\.contact\[\d+\]\.organization\[\d+\]/,
+    why: "Patient.contact.organization is 0..1 Reference, input has an array",
   },
   {
     re: /AllergyIntolerance\)\.clinicalStatus: expected an object/,

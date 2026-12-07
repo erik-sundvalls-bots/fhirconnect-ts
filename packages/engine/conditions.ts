@@ -1,7 +1,7 @@
 /**
  * FHIRconnect conditions (spec §mapping `fhirCondition` / `openehrCondition`), shared by both
- * executors. Operators: `one of`, `not of`, `empty`, `not empty`, `type` (openEHR only: the RM type
- * of the node's value, e.g. `DV_CODED_TEXT`). Criteria come from `criteria`
+ * executors. Operators: `one of`, `not of`, `empty`, `not empty`, `type` (openEHR RM type or FHIR
+ * type name, e.g. `DV_CODED_TEXT`, `Extension`). Criteria come from `criteria`
  * (a string, optionally `[a, b]`) or `criterias`.
  */
 import type { ConditionSpec } from "@fhirconnect/model";

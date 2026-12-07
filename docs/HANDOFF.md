@@ -125,6 +125,23 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 
   Spec `failed` rises mostly from **D60** (`generateNarrative`, partial dosage codes) where rules used to be silent `fc-engine-unsupported-rule`; compat stays within a few cases of prior pins. Not done: `unique` / `openehr.create` splits, full dosage / narrative mapping-code parity, toFhir link coverage on all composition-level LINK paths.
 
+### Update after compat zero-fail + ehrtslib v0.21 (2026-12-07)
+
+- **ehrtslib** pinned to `@v0.21` (strict implied-`_type` [#341](https://github.com/ErikSundvall/ehrtslib/issues/341), EHRbase FLAT dialect [#342](https://github.com/ErikSundvall/ehrtslib/pull/342)).
+- **Empty Bundle** (inactive Patient filtered in toFhir): `toOpenEhr` emits template defaults only (`fc-engine-empty-bundle`), matching the oracle.
+- **toFhir** primitive extensions: paths like `Patient.gender.extension` use the `_gender` JSON container (FHIR R4).
+- **`fhirCondition` `type`** in `toOpenEhr`: filters on inferred FHIR type names (e.g. `Extension`).
+- **D44** narrowed: `conceptWithoutCoding: text` only writes **DV_TEXT** when the template slot is DV_TEXT; **DV_CODED_TEXT** targets are skipped like openFHIR (fixes Medikationseintrag `MedicationStatement-dosage-custom-mapping` F1 regression).
+- Golden bench before (`main` at `90dbbcb`) → after:
+
+| engine profile | mean F1 | `tofhir` F1 | `toopenehr` F1 | failed jobs |
+|---|---|---|---|---|
+| `spec` | 0.607 → 0.607 | 0.64 → 0.64 | 0.59 → 0.59 | 285 → 285 |
+| `openfhir-compat` | 0.774 → **0.778** | 0.790 → **0.793** | 0.765 → **0.770** | 3 → **0** |
+
+  `bench:matrix` vs oracle (`spec` scoring): F1 0.351 → **0.353**, 276/561 ok.
+- Still open: spec-profile Medikationseintrag loud errors (by design), `mappingCode`, `link`, nested extension values (Diagnosesicherheit), spec `toOpenEhr` F1 lifts that are grammar not divergences. Next free D-id remains **D46**.
+
 ## Critical path
 
 The compiler and both executors are on `main`. Next week is about **raising full-corpus F1**, not about unblocking stubs.
