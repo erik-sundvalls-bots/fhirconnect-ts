@@ -208,6 +208,9 @@ Deno.test("as(DateTime) reads performedDateTime into ACTION.time", async () => {
   assert(r.output, r.error);
   const times = at(r.output, "content/time/value");
   assert(times.includes("2024-08-20T14:00:00Z"), JSON.stringify(times));
+  // Identifier -> DV_CODED_TEXT (case identification)
+  const caseIds = at(r.output, "context/other_context/items/items/value/defining_code/code_string");
+  assert(caseIds.includes("encounter-id-1245"), JSON.stringify(caseIds));
 });
 
 Deno.test("toFhir: type NONE with manual + entry openehrCondition writes Procedure.status", async () => {

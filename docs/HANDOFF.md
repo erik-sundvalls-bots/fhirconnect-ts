@@ -140,14 +140,19 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - **toFhir**: a `type: NONE` (or other structural) rule that carries `manual` is no longer skipped; each entry's own `openehrCondition` is compiled (`manualConditionRoots`) and applied (Procedure.status).
 - **`CompileOptions.contextFile`**: when the caller names the context file, that file wins even if several share `metadata.name`. Not a divergence (D41 still applies when no file is named). The bench adapter always passes the job's file; the 70 prior `fc-compile-ambiguous-name` person jobs now fail as **D37** `fc-compile-unresolved-name` (`KDS_person_data.v0`).
 - **D70** `terminologyIdFormat`: `compact` (`name(version)`, spec) vs `spaced` (`name (version)`, openFHIR).
-- Golden bench before (this branch at the compat zero-fail pin) → after:
+- **`as(DateTime)` / `ofType(DateTime)`**: FhirSource normalises PascalCase / HAPI `*Type` primitives to fhirpath.js camelCase (spec examples write `DateTime`). Fixes ACTION.time from `performedDateTime`.
+- **FLAT `_attr`**: RM attribute lookup accepts a leading underscore (`_end_time` → `end_time`) used in openFHIR-staged mappings.
+- **Identifier → DV_CODED_TEXT**: codec for case_identification (system/value → defining_code); Identifier without `system` stays a warning (`fc-datatype-unpaired`), not a job error.
+- Golden bench before (compat zero-fail pin on this line) → after:
 
 | engine profile | mean F1 | `tofhir` F1 | `toopenehr` F1 | failed jobs |
 |---|---|---|---|---|
-| `spec` | 0.607 → **0.611** | 0.64 → **0.643** | 0.59 → **0.593** | 285 → 285 |
-| `openfhir-compat` | 0.778 → **0.788** | 0.793 → **0.796** | 0.770 → **0.783** | 0 → 0 |
+| `spec` | 0.607 → **0.632** | 0.64 → **0.647** | 0.59 → **0.624** | 285 → 285 |
+| `openfhir-compat` | 0.778 → **0.809** | 0.793 → **0.800** | 0.770 → **0.814** | 0 → 0 |
 
-  Spec failure codes after: 115 `fc-datatype-missing-hint` (D39), 77 `fc-compile-unresolved-name` (D37), 67 `fc-datatype-unpairable` (D40), 26 `fc-datatype-invalid` (mostly D38). Two IPS `tofhir` cases drop ~0.015 (oracle stub vs more complete `type: NONE` manual output). Still open: Identifier→DV_CODED_TEXT unpaired warning, Laborbericht at0015 CLUSTER items, Medikationseintrag Dosis/Frequenz, `content/time`, D32 as a real option, tofhir `missingTemplateNode: keep` Medication fan-out.
+  `bench:matrix` vs oracle (`spec` scoring): F1 0.353 → **0.361**, 276/561 ok.
+- Spec failure codes (intentional strictness): 115 `fc-datatype-missing-hint` (D39), 77 `fc-compile-unresolved-name` (D37), 67 `fc-datatype-unpairable` (D40), 26 `fc-datatype-invalid` (23× D38 Coding without display, 2× D44, 1× D43). Two IPS `tofhir` cases drop ~0.015 (oracle stub vs more complete `type: NONE` manual output).
+- Still open: SNOMED `Coding.version` URI → version_id date (oracle strips the URI), Laborbericht at0015 CLUSTER items, Medikationseintrag Dosis/Frequenz (`mappingCode`/unique — other agents), D32 as a real option, tofhir `missingTemplateNode: keep` Medication fan-out, nested extension leftovers beyond Diagnosesicherheit.
 
 ## Critical path
 

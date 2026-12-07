@@ -5,6 +5,7 @@ import {
   codePhrase,
   ctxStr,
   diag,
+  fail,
   failWith,
   isRec,
   lossy,
@@ -420,6 +421,56 @@ export const codedTextCode: Codec<Rec, string> = {
   },
 };
 
+/**
+ * Identifier → DV_CODED_TEXT when a mapping targets a coded ELEMENT with an Identifier
+ * StructureDefinition (case_identification). Not in the spec datatype tables; system/value
+ * become defining_code and value (as openFHIR does on the public corpus).
+ */
+export const codedTextIdentifier: Codec<Rec, Rec> = {
+  openehrType: "DV_CODED_TEXT",
+  fhirType: "Identifier",
+  toFhir(o, ctx) {
+    if (!isRec(o) || !isRec(o.defining_code) || str(o.defining_code.code_string) === undefined) {
+      return failWith(
+        "fc-datatype-invalid",
+        "DV_CODED_TEXT without defining_code.code_string",
+        ctx,
+      );
+    }
+    const out: Rec = { value: o.defining_code.code_string };
+    const tid = isRec(o.defining_code.terminology_id)
+      ? str(o.defining_code.terminology_id.value)
+      : undefined;
+    if (tid) out.system = tid;
+    return ok(out, dropped(o, TEXT_ONLY_ATTRS, ctx, "R02"));
+  },
+  toOpenEhr(f, ctx) {
+    if (!isRec(f)) return notObject(ctx, "Identifier");
+    const id = str(f.value);
+    if (id === undefined) return failWith("fc-datatype-invalid", "Identifier without value", ctx);
+    const sys = str(f.system);
+    if (sys === undefined) {
+      // same loudness as the previous unpaired path: a warning, not a job-failing error
+      return fail([
+        diag(
+          "warning",
+          "fc-datatype-unpaired",
+          "Identifier without `system` cannot become a DV_CODED_TEXT",
+          ctx,
+        ),
+      ]);
+    }
+    const diags = (["use", "period", "type", "assigner"] as const)
+      .filter((k) => f[k] !== undefined)
+      .map((k) => lossy(ctx, "R02", `Identifier.${k}`));
+    return ok({
+      _type: "DV_CODED_TEXT",
+      value: id,
+      defining_code: codePhrase(sys, id),
+    }, diags);
+  },
+};
+
 export const textCodecs: Codec[] = [
   codePhraseCoding,
   codePhraseString,
@@ -431,4 +482,5 @@ export const textCodecs: Codec[] = [
   codedTextCodeableConcept,
   codedTextCoding,
   codedTextCode,
+  codedTextIdentifier,
 ] as Codec[];

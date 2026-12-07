@@ -117,6 +117,26 @@ Deno.test("DV_CODED_TEXT: value fallbacks and loss diagnostics (D27, R02)", () =
   assertEquals(d.diagnostics[0].dataPath, "/content[0]/value");
 });
 
+Deno.test("DV_CODED_TEXT <-> Identifier (case identification)", () => {
+  const c = codec("DV_CODED_TEXT", "Identifier");
+  const back = good(
+    c.toOpenEhr({ system: "http://hospital.smarthealthit.org", value: "encounter-id-1245" }, ctx()),
+  ).value as any;
+  assertEquals(back, {
+    _type: "DV_CODED_TEXT",
+    value: "encounter-id-1245",
+    defining_code: {
+      _type: "CODE_PHRASE",
+      terminology_id: { _type: "TERMINOLOGY_ID", value: "http://hospital.smarthealthit.org" },
+      code_string: "encounter-id-1245",
+    },
+  });
+  assertEquals(good(c.toFhir(back, ctx())).value, {
+    system: "http://hospital.smarthealthit.org",
+    value: "encounter-id-1245",
+  });
+});
+
 Deno.test("DV_CODED_TEXT <-> Coding and code", () => {
   const cd = codec("DV_CODED_TEXT", "Coding");
   assertEquals(good(cd.toFhir(FEVER, ctx())).value, {
