@@ -1,627 +1,615 @@
 [
- {
-  "context": "ZIB-allergyintolerance-2017",
-  "corpus": "core",
-  "template": "DataHub-AllergyIntolerance-2017",
-  "compiled": true,
-  "rules": 14,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-fhir-version": 1
+  {
+    "context": "ZIB-allergyintolerance-2017",
+    "corpus": "core",
+    "template": "DataHub-AllergyIntolerance-2017",
+    "compiled": true,
+    "rules": 14,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-fhir-version": 1
+    },
+    "paths": {
+      "node": 14,
+      "attribute": 0,
+      "name-mismatch": 0,
+      "none": 0
+    }
   },
-  "paths": {
-   "node": 14,
-   "attribute": 0,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "Blood Pressure",
-  "corpus": "core",
-  "template": "Blood Pressure",
-  "compiled": true,
-  "rules": 21,
-  "errors": [],
-  "diagnostics": {},
-  "paths": {
-   "node": 16,
-   "attribute": 4,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "Blood Pressure coding selection",
-  "corpus": "core",
-  "template": "Blood Pressure",
-  "compiled": true,
-  "rules": 8,
-  "errors": [],
-  "diagnostics": {},
-  "paths": {
-   "node": 7,
-   "attribute": 0,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "eps-patient-summary",
-  "corpus": "core",
-  "template": "EPS Patient Summary",
-  "compiled": true,
-  "rules": 173,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 23,
-   "warning fc-compile-openehr-name-mismatch": 1
+  {
+    "context": "Blood Pressure",
+    "corpus": "core",
+    "template": "Blood Pressure",
+    "compiled": true,
+    "rules": 21,
+    "errors": [],
+    "diagnostics": {},
+    "paths": {
+      "node": 16,
+      "attribute": 4,
+      "name-mismatch": 0,
+      "none": 0
+    }
   },
-  "paths": {
-   "node": 146,
-   "attribute": 0,
-   "name-mismatch": 1,
-   "none": 23
-  }
- },
- {
-  "context": "Growth chart",
-  "corpus": "core",
-  "template": "Growth chart",
-  "compiled": true,
-  "rules": 32,
-  "errors": [],
-  "diagnostics": {
-   "info fc-compile-name-by-archetype-id": 4
+  {
+    "context": "Blood Pressure coding selection",
+    "corpus": "core",
+    "template": "Blood Pressure",
+    "compiled": true,
+    "rules": 8,
+    "errors": [],
+    "diagnostics": {},
+    "paths": {
+      "node": 7,
+      "attribute": 0,
+      "name-mismatch": 0,
+      "none": 0
+    }
   },
-  "paths": {
-   "node": 23,
-   "attribute": 5,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "Advanced Care Planning Bloodpressure",
-  "corpus": "core",
-  "template": "Advanced Care Planning Demo",
-  "compiled": true,
-  "rules": 24,
-  "errors": [],
-  "diagnostics": {},
-  "paths": {
-   "node": 24,
-   "attribute": 0,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "IPS.context",
-  "corpus": "core",
-  "template": "International Patient Summary",
-  "compiled": true,
-  "rules": 10,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-openehr-name-mismatch": 4,
-   "warning fc-compile-slot-name-mismatch": 4
+  {
+    "context": "eps-patient-summary",
+    "corpus": "core",
+    "template": "EPS Patient Summary",
+    "compiled": true,
+    "rules": 173,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-openehr-path-unresolved": 23,
+      "warning fc-compile-openehr-name-mismatch": 1
+    },
+    "paths": {
+      "node": 146,
+      "attribute": 0,
+      "name-mismatch": 1,
+      "none": 23
+    }
   },
-  "paths": {
-   "node": 4,
-   "attribute": 2,
-   "name-mismatch": 4,
-   "none": 0
-  }
- },
- {
-  "context": "KDS_diagnose.context",
-  "corpus": "core",
-  "template": "KDS_Diagnose",
-  "compiled": true,
-  "rules": 68,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 5,
-   "warning fc-compile-slot-cycle": 1
+  {
+    "context": "Growth chart",
+    "corpus": "core",
+    "template": "Growth chart",
+    "compiled": true,
+    "rules": 32,
+    "errors": [],
+    "diagnostics": {
+      "info fc-compile-name-by-archetype-id": 4
+    },
+    "paths": {
+      "node": 23,
+      "attribute": 5,
+      "name-mismatch": 0,
+      "none": 0
+    }
   },
-  "paths": {
-   "node": 41,
-   "attribute": 13,
-   "name-mismatch": 0,
-   "none": 5
-  }
- },
- {
-  "context": "KDS_fall_einfach.context",
-  "corpus": "core",
-  "template": "KDS_Fall_einfach",
-  "compiled": true,
-  "rules": 92,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-ambiguous-name": 3,
-   "warning fc-compile-openehr-path-unresolved": 4
+  {
+    "context": "Advanced Care Planning Bloodpressure",
+    "corpus": "core",
+    "template": "Advanced Care Planning Demo",
+    "compiled": true,
+    "rules": 24,
+    "errors": [],
+    "diagnostics": {},
+    "paths": {
+      "node": 24,
+      "attribute": 0,
+      "name-mismatch": 0,
+      "none": 0
+    }
   },
-  "paths": {
-   "node": 68,
-   "attribute": 16,
-   "name-mismatch": 0,
-   "none": 4
-  }
- },
- {
-  "context": "KDS_laborauftrag.context",
-  "corpus": "core",
-  "template": "KDS_Laborauftrag",
-  "compiled": true,
-  "rules": 44,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-ambiguous-name": 3,
-   "warning fc-compile-openehr-path-unresolved": 18,
-   "warning fc-compile-archetype-not-in-template": 1
+  {
+    "context": "IPS.context",
+    "corpus": "core",
+    "template": "International Patient Summary",
+    "compiled": true,
+    "rules": 10,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-openehr-name-mismatch": 4,
+      "warning fc-compile-slot-name-mismatch": 4
+    },
+    "paths": {
+      "node": 4,
+      "attribute": 2,
+      "name-mismatch": 4,
+      "none": 0
+    }
   },
-  "paths": {
-   "node": 24,
-   "attribute": 2,
-   "name-mismatch": 0,
-   "none": 18
-  }
- },
- {
-  "context": "KDS_laborbericht.context",
-  "corpus": "core",
-  "template": "KDS_Laborbericht",
-  "compiled": true,
-  "rules": 90,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 3
+  {
+    "context": "KDS_diagnose.context",
+    "corpus": "core",
+    "template": "KDS_Diagnose",
+    "compiled": true,
+    "rules": 68,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-openehr-path-unresolved": 5,
+      "warning fc-compile-slot-cycle": 1
+    },
+    "paths": {
+      "node": 41,
+      "attribute": 13,
+      "name-mismatch": 0,
+      "none": 5
+    }
   },
-  "paths": {
-   "node": 61,
-   "attribute": 24,
-   "name-mismatch": 0,
-   "none": 3
-  }
- },
- {
-  "context": "KDS_medikationseintrag.context",
-  "corpus": "core",
-  "template": "KDS_Medikationseintrag",
-  "compiled": true,
-  "rules": 1671,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 665,
-   "warning fc-compile-slot-cycle": 96
+  {
+    "context": "KDS_fall_einfach.context",
+    "corpus": "core",
+    "template": "KDS_Fall_einfach",
+    "compiled": true,
+    "rules": 92,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-ambiguous-name": 3,
+      "warning fc-compile-openehr-path-unresolved": 4
+    },
+    "paths": {
+      "node": 68,
+      "attribute": 16,
+      "name-mismatch": 0,
+      "none": 4
+    }
   },
-  "paths": {
-   "node": 746,
-   "attribute": 11,
-   "name-mismatch": 0,
-   "none": 665
-  }
- },
- {
-  "context": "KDS_medikationsverabreichung.context",
-  "corpus": "core",
-  "template": "KDS_Medikamentenverabreichungen",
-  "compiled": true,
-  "rules": 70,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 17
+  {
+    "context": "KDS_laborauftrag.context",
+    "corpus": "core",
+    "template": "KDS_Laborauftrag",
+    "compiled": true,
+    "rules": 44,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-ambiguous-name": 3,
+      "warning fc-compile-openehr-path-unresolved": 18,
+      "warning fc-compile-archetype-not-in-template": 1
+    },
+    "paths": {
+      "node": 24,
+      "attribute": 2,
+      "name-mismatch": 0,
+      "none": 18
+    }
   },
-  "paths": {
-   "node": 46,
-   "attribute": 8,
-   "name-mismatch": 0,
-   "none": 17
-  }
- },
- {
-  "context": "KDS_Person.context",
-  "corpus": "core",
-  "template": "KDS_Person_Pseudonymisiert",
-  "compiled": false,
-  "rules": 0,
-  "errors": [
-   "fc-compile-unresolved-name: extension mapping \"KDS_person_pseudo_cluster.v1\" is not in the set",
-   "fc-compile-unresolved-name: extension/operational mapping \"KDS_person_pseudo_cluster.v1\" is not in the set",
-   "fc-compile-unresolved-name: model mapping \"COMPOSITION.person.v1\" is not in the set"
-  ],
-  "diagnostics": {
-   "error fc-compile-unresolved-name": 4,
-   "warning fc-compile-ambiguous-name": 3,
-   "warning fc-compile-openehr-path-unresolved": 2,
-   "warning fc-compile-archetype-not-in-template": 2
+  {
+    "context": "KDS_laborbericht.context",
+    "corpus": "core",
+    "template": "KDS_Laborbericht",
+    "compiled": true,
+    "rules": 90,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-openehr-path-unresolved": 3
+    },
+    "paths": {
+      "node": 61,
+      "attribute": 24,
+      "name-mismatch": 0,
+      "none": 3
+    }
   },
-  "paths": {
-   "node": 0,
-   "attribute": 0,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "KDS_Person.context",
-  "corpus": "core",
-  "template": "KDS_Person",
-  "compiled": false,
-  "rules": 0,
-  "errors": [
-   "fc-compile-unresolved-name: extension mapping \"KDS_person_data.v0\" is not in the set",
-   "fc-compile-unresolved-name: extension/operational mapping \"KDS_person_data.v0\" is not in the set"
-  ],
-  "diagnostics": {
-   "error fc-compile-unresolved-name": 3,
-   "warning fc-compile-openehr-path-unresolved": 3,
-   "warning fc-compile-archetype-not-in-template": 1
+  {
+    "context": "KDS_medikationseintrag.context",
+    "corpus": "core",
+    "template": "KDS_Medikationseintrag",
+    "compiled": true,
+    "rules": 1671,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-openehr-path-unresolved": 665,
+      "warning fc-compile-slot-cycle": 96
+    },
+    "paths": {
+      "node": 746,
+      "attribute": 11,
+      "name-mismatch": 0,
+      "none": 665
+    }
   },
-  "paths": {
-   "node": 0,
-   "attribute": 0,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "KDS_Prozedur.context",
-  "corpus": "core",
-  "template": "KDS_Prozedur",
-  "compiled": true,
-  "rules": 54,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-ambiguous-name": 3,
-   "warning fc-compile-openehr-path-unresolved": 1
+  {
+    "context": "KDS_medikationsverabreichung.context",
+    "corpus": "core",
+    "template": "KDS_Medikamentenverabreichungen",
+    "compiled": true,
+    "rules": 70,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-openehr-path-unresolved": 17
+    },
+    "paths": {
+      "node": 46,
+      "attribute": 8,
+      "name-mismatch": 0,
+      "none": 17
+    }
   },
-  "paths": {
-   "node": 28,
-   "attribute": 22,
-   "name-mismatch": 0,
-   "none": 1
-  }
- },
- {
-  "context": "KDS_Studienteilnahme.context",
-  "corpus": "core",
-  "template": "Studienteilnahme",
-  "compiled": true,
-  "rules": 8,
-  "errors": [],
-  "diagnostics": {},
-  "paths": {
-   "node": 6,
-   "attribute": 2,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "KDS_death.context",
-  "corpus": "core",
-  "template": "KDS_Todesursache",
-  "compiled": true,
-  "rules": 32,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-ambiguous-name": 3
+  {
+    "context": "KDS_Person.context",
+    "corpus": "core",
+    "template": "KDS_Person_Pseudonymisiert",
+    "compiled": true,
+    "rules": 43,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-ambiguous-name": 3,
+      "warning fc-compile-openehr-path-unresolved": 2,
+      "warning fc-compile-archetype-not-in-template": 2
+    },
+    "paths": {
+      "node": 34,
+      "attribute": 6,
+      "name-mismatch": 0,
+      "none": 2
+    }
   },
-  "paths": {
-   "node": 16,
-   "attribute": 13,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "KDS_Vitalstatus.context",
-  "corpus": "core",
-  "template": "KDS_Vitalstatus",
-  "compiled": true,
-  "rules": 41,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-ambiguous-name": 3
+  {
+    "context": "KDS_Person.context",
+    "corpus": "core",
+    "template": "KDS_Person",
+    "compiled": true,
+    "rules": 69,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-openehr-path-unresolved": 3,
+      "warning fc-compile-archetype-not-in-template": 1
+    },
+    "paths": {
+      "node": 51,
+      "attribute": 6,
+      "name-mismatch": 0,
+      "none": 3
+    }
   },
-  "paths": {
-   "node": 14,
-   "attribute": 22,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "Blood Pressure",
-  "corpus": "core",
-  "template": "Blood Pressure",
-  "compiled": true,
-  "rules": 21,
-  "errors": [],
-  "diagnostics": {},
-  "paths": {
-   "node": 16,
-   "attribute": 4,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "medication order",
-  "corpus": "core",
-  "template": "medication order",
-  "compiled": true,
-  "rules": 12,
-  "errors": [],
-  "diagnostics": {},
-  "paths": {
-   "node": 8,
-   "attribute": 3,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "NEWS2 Encounter Parent",
-  "corpus": "core",
-  "template": "NEWS2 Encounter Parent",
-  "compiled": true,
-  "rules": 65,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 1
+  {
+    "context": "KDS_Prozedur.context",
+    "corpus": "core",
+    "template": "KDS_Prozedur",
+    "compiled": true,
+    "rules": 54,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-ambiguous-name": 3,
+      "warning fc-compile-openehr-path-unresolved": 1
+    },
+    "paths": {
+      "node": 28,
+      "attribute": 22,
+      "name-mismatch": 0,
+      "none": 1
+    }
   },
-  "paths": {
-   "node": 56,
-   "attribute": 1,
-   "name-mismatch": 0,
-   "none": 1
-  }
- },
- {
-  "context": "Problem_List_NL.context",
-  "corpus": "core",
-  "template": "Problem List NL",
-  "compiled": true,
-  "rules": 35,
-  "errors": [],
-  "diagnostics": {},
-  "paths": {
-   "node": 24,
-   "attribute": 10,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "Blood Pressure single-valued parent reuse",
-  "corpus": "core",
-  "template": "Blood Pressure",
-  "compiled": true,
-  "rules": 6,
-  "errors": [],
-  "diagnostics": {},
-  "paths": {
-   "node": 5,
-   "attribute": 0,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "STU3 Blood Pressure",
-  "corpus": "core",
-  "template": "Blood Pressure",
-  "compiled": true,
-  "rules": 10,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-fhir-version": 1
+  {
+    "context": "KDS_Studienteilnahme.context",
+    "corpus": "core",
+    "template": "Studienteilnahme",
+    "compiled": true,
+    "rules": 8,
+    "errors": [],
+    "diagnostics": {},
+    "paths": {
+      "node": 6,
+      "attribute": 2,
+      "name-mismatch": 0,
+      "none": 0
+    }
   },
-  "paths": {
-   "node": 9,
-   "attribute": 0,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "KDS_diagnose.context",
-  "corpus": "lib",
-  "template": "KDS_Diagnose",
-  "compiled": true,
-  "rules": 73,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 5,
-   "warning fc-compile-slot-cycle": 1
+  {
+    "context": "KDS_death.context",
+    "corpus": "core",
+    "template": "KDS_Todesursache",
+    "compiled": true,
+    "rules": 32,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-ambiguous-name": 3
+    },
+    "paths": {
+      "node": 16,
+      "attribute": 13,
+      "name-mismatch": 0,
+      "none": 0
+    }
   },
-  "paths": {
-   "node": 45,
-   "attribute": 16,
-   "name-mismatch": 0,
-   "none": 5
-  }
- },
- {
-  "context": "KDS_fall_einfach.context",
-  "corpus": "lib",
-  "template": "KDS_Fall_einfach",
-  "compiled": true,
-  "rules": 87,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-ambiguous-name": 3,
-   "warning fc-compile-openehr-path-unresolved": 3
+  {
+    "context": "KDS_Vitalstatus.context",
+    "corpus": "core",
+    "template": "KDS_Vitalstatus",
+    "compiled": true,
+    "rules": 41,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-ambiguous-name": 3
+    },
+    "paths": {
+      "node": 14,
+      "attribute": 22,
+      "name-mismatch": 0,
+      "none": 0
+    }
   },
-  "paths": {
-   "node": 65,
-   "attribute": 18,
-   "name-mismatch": 0,
-   "none": 3
-  }
- },
- {
-  "context": "KDS_laborauftrag.context",
-  "corpus": "lib",
-  "template": "KDS_Laborauftrag",
-  "compiled": true,
-  "rules": 40,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-ambiguous-name": 3,
-   "warning fc-compile-openehr-path-unresolved": 18,
-   "warning fc-compile-archetype-not-in-template": 1
+  {
+    "context": "Blood Pressure",
+    "corpus": "core",
+    "template": "Blood Pressure",
+    "compiled": true,
+    "rules": 21,
+    "errors": [],
+    "diagnostics": {},
+    "paths": {
+      "node": 16,
+      "attribute": 4,
+      "name-mismatch": 0,
+      "none": 0
+    }
   },
-  "paths": {
-   "node": 19,
-   "attribute": 4,
-   "name-mismatch": 0,
-   "none": 18
-  }
- },
- {
-  "context": "KDS_laborbericht.context",
-  "corpus": "lib",
-  "template": "KDS_Laborbericht",
-  "compiled": true,
-  "rules": 91,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 3
+  {
+    "context": "medication order",
+    "corpus": "core",
+    "template": "medication order",
+    "compiled": true,
+    "rules": 12,
+    "errors": [],
+    "diagnostics": {},
+    "paths": {
+      "node": 8,
+      "attribute": 3,
+      "name-mismatch": 0,
+      "none": 0
+    }
   },
-  "paths": {
-   "node": 60,
-   "attribute": 26,
-   "name-mismatch": 0,
-   "none": 3
-  }
- },
- {
-  "context": "KDS_medikationseintrag.context",
-  "corpus": "lib",
-  "template": "KDS_Medikationseintrag",
-  "compiled": true,
-  "rules": 1669,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 665,
-   "warning fc-compile-slot-cycle": 96
+  {
+    "context": "NEWS2 Encounter Parent",
+    "corpus": "core",
+    "template": "NEWS2 Encounter Parent",
+    "compiled": true,
+    "rules": 65,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-openehr-path-unresolved": 1
+    },
+    "paths": {
+      "node": 56,
+      "attribute": 1,
+      "name-mismatch": 0,
+      "none": 1
+    }
   },
-  "paths": {
-   "node": 744,
-   "attribute": 11,
-   "name-mismatch": 0,
-   "none": 665
-  }
- },
- {
-  "context": "KDS_medikationsverabreichung.context",
-  "corpus": "lib",
-  "template": "KDS_Medikamentenverabreichungen",
-  "compiled": true,
-  "rules": 152,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 58,
-   "warning fc-compile-slot-cycle": 6
+  {
+    "context": "Problem_List_NL.context",
+    "corpus": "core",
+    "template": "Problem List NL",
+    "compiled": true,
+    "rules": 35,
+    "errors": [],
+    "diagnostics": {},
+    "paths": {
+      "node": 24,
+      "attribute": 10,
+      "name-mismatch": 0,
+      "none": 0
+    }
   },
-  "paths": {
-   "node": 76,
-   "attribute": 10,
-   "name-mismatch": 0,
-   "none": 58
-  }
- },
- {
-  "context": "KDS_Prozedur.context",
-  "corpus": "lib",
-  "template": "KDS_Prozedur",
-  "compiled": true,
-  "rules": 55,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-ambiguous-name": 3,
-   "warning fc-compile-openehr-path-unresolved": 1
+  {
+    "context": "Blood Pressure single-valued parent reuse",
+    "corpus": "core",
+    "template": "Blood Pressure",
+    "compiled": true,
+    "rules": 6,
+    "errors": [],
+    "diagnostics": {},
+    "paths": {
+      "node": 5,
+      "attribute": 0,
+      "name-mismatch": 0,
+      "none": 0
+    }
   },
-  "paths": {
-   "node": 27,
-   "attribute": 24,
-   "name-mismatch": 0,
-   "none": 1
-  }
- },
- {
-  "context": "KDS_Studienteilnahme.context",
-  "corpus": "lib",
-  "template": "Studienteilnahme",
-  "compiled": true,
-  "rules": 8,
-  "errors": [],
-  "diagnostics": {},
-  "paths": {
-   "node": 6,
-   "attribute": 2,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "KDS_death.context",
-  "corpus": "lib",
-  "template": "KDS_Todesursache",
-  "compiled": true,
-  "rules": 35,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-ambiguous-name": 3
+  {
+    "context": "STU3 Blood Pressure",
+    "corpus": "core",
+    "template": "Blood Pressure",
+    "compiled": true,
+    "rules": 10,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-fhir-version": 1
+    },
+    "paths": {
+      "node": 9,
+      "attribute": 0,
+      "name-mismatch": 0,
+      "none": 0
+    }
   },
-  "paths": {
-   "node": 16,
-   "attribute": 16,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "KDS_Vitalstatus.context",
-  "corpus": "lib",
-  "template": "KDS_Vitalstatus",
-  "compiled": true,
-  "rules": 44,
-  "errors": [],
-  "diagnostics": {
-   "warning fc-compile-ambiguous-name": 3
+  {
+    "context": "KDS_diagnose.context",
+    "corpus": "lib",
+    "template": "KDS_Diagnose",
+    "compiled": true,
+    "rules": 73,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-openehr-path-unresolved": 5,
+      "warning fc-compile-slot-cycle": 1
+    },
+    "paths": {
+      "node": 45,
+      "attribute": 16,
+      "name-mismatch": 0,
+      "none": 5
+    }
   },
-  "paths": {
-   "node": 14,
-   "attribute": 25,
-   "name-mismatch": 0,
-   "none": 0
-  }
- },
- {
-  "context": "eehrxf_lab.context",
-  "corpus": "lib",
-  "template": "EHDS - Laboratory report",
-  "compiled": false,
-  "rules": 0,
-  "errors": [
-   "fc-compile-unresolved-name: model mapping \"COMPOSITION.report-result.v1.DiagnosticReport\" is not in the set"
-  ],
-  "diagnostics": {
-   "error fc-compile-unresolved-name": 2,
-   "warning fc-compile-openehr-path-unresolved": 39,
-   "warning fc-compile-slot-cycle": 4
+  {
+    "context": "KDS_fall_einfach.context",
+    "corpus": "lib",
+    "template": "KDS_Fall_einfach",
+    "compiled": true,
+    "rules": 87,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-ambiguous-name": 3,
+      "warning fc-compile-openehr-path-unresolved": 3
+    },
+    "paths": {
+      "node": 65,
+      "attribute": 18,
+      "name-mismatch": 0,
+      "none": 3
+    }
   },
-  "paths": {
-   "node": 0,
-   "attribute": 0,
-   "name-mismatch": 0,
-   "none": 0
+  {
+    "context": "KDS_laborauftrag.context",
+    "corpus": "lib",
+    "template": "KDS_Laborauftrag",
+    "compiled": true,
+    "rules": 40,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-ambiguous-name": 3,
+      "warning fc-compile-openehr-path-unresolved": 18,
+      "warning fc-compile-archetype-not-in-template": 1
+    },
+    "paths": {
+      "node": 19,
+      "attribute": 4,
+      "name-mismatch": 0,
+      "none": 18
+    }
+  },
+  {
+    "context": "KDS_laborbericht.context",
+    "corpus": "lib",
+    "template": "KDS_Laborbericht",
+    "compiled": true,
+    "rules": 91,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-openehr-path-unresolved": 3
+    },
+    "paths": {
+      "node": 60,
+      "attribute": 26,
+      "name-mismatch": 0,
+      "none": 3
+    }
+  },
+  {
+    "context": "KDS_medikationseintrag.context",
+    "corpus": "lib",
+    "template": "KDS_Medikationseintrag",
+    "compiled": true,
+    "rules": 1669,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-openehr-path-unresolved": 665,
+      "warning fc-compile-slot-cycle": 96
+    },
+    "paths": {
+      "node": 744,
+      "attribute": 11,
+      "name-mismatch": 0,
+      "none": 665
+    }
+  },
+  {
+    "context": "KDS_medikationsverabreichung.context",
+    "corpus": "lib",
+    "template": "KDS_Medikamentenverabreichungen",
+    "compiled": true,
+    "rules": 152,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-openehr-path-unresolved": 58,
+      "warning fc-compile-slot-cycle": 6
+    },
+    "paths": {
+      "node": 76,
+      "attribute": 10,
+      "name-mismatch": 0,
+      "none": 58
+    }
+  },
+  {
+    "context": "KDS_Prozedur.context",
+    "corpus": "lib",
+    "template": "KDS_Prozedur",
+    "compiled": true,
+    "rules": 55,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-ambiguous-name": 3,
+      "warning fc-compile-openehr-path-unresolved": 1
+    },
+    "paths": {
+      "node": 27,
+      "attribute": 24,
+      "name-mismatch": 0,
+      "none": 1
+    }
+  },
+  {
+    "context": "KDS_Studienteilnahme.context",
+    "corpus": "lib",
+    "template": "Studienteilnahme",
+    "compiled": true,
+    "rules": 8,
+    "errors": [],
+    "diagnostics": {},
+    "paths": {
+      "node": 6,
+      "attribute": 2,
+      "name-mismatch": 0,
+      "none": 0
+    }
+  },
+  {
+    "context": "KDS_death.context",
+    "corpus": "lib",
+    "template": "KDS_Todesursache",
+    "compiled": true,
+    "rules": 35,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-ambiguous-name": 3
+    },
+    "paths": {
+      "node": 16,
+      "attribute": 16,
+      "name-mismatch": 0,
+      "none": 0
+    }
+  },
+  {
+    "context": "KDS_Vitalstatus.context",
+    "corpus": "lib",
+    "template": "KDS_Vitalstatus",
+    "compiled": true,
+    "rules": 44,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-ambiguous-name": 3
+    },
+    "paths": {
+      "node": 14,
+      "attribute": 25,
+      "name-mismatch": 0,
+      "none": 0
+    }
+  },
+  {
+    "context": "eehrxf_lab.context",
+    "corpus": "lib",
+    "template": "EHDS - Laboratory report",
+    "compiled": true,
+    "rules": 168,
+    "errors": [],
+    "diagnostics": {
+      "warning fc-compile-openehr-path-unresolved": 39,
+      "warning fc-compile-slot-cycle": 4
+    },
+    "paths": {
+      "node": 95,
+      "attribute": 32,
+      "name-mismatch": 0,
+      "none": 39
+    }
   }
- }
 ]

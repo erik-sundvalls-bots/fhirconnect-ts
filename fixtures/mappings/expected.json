@@ -98,13 +98,7 @@
   "projects/org.highmed/KDS/vitalstatus/KDS_composition.yml|KDS_composition"
  ],
  "libDanglingRefs": [
-  "`extends` target \"COMPOSITION.person.v1\" is not defined in the set",
-  "`extends` target \"COMPOSITION.report_result.v1.Condition\" is not defined in the set",
-  "context archetypes entry \"COMPOSITION.report-result.v1.DiagnosticReport\" is not defined in the set",
-  "context extensions entry \"KDS_person_data.v0\" is not defined in the set",
-  "context extensions entry \"KDS_person_pseudo_cluster.v1\" is not defined in the set",
-  "slotArchetype \"COMPOSITION.person.v1\" is not defined in the set",
-  "slotArchetype \"COMPOSITION.report-result.v1.DiagnosticReport\" is not defined in the set"
+  "`extends` target \"COMPOSITION.report_result.v1.Condition\" is not defined in the set"
  ],
  "libUnknownMappingCodes": [
   "mappingCode \"dosageQuantityToRange\" is not registered",
@@ -124,8 +118,7 @@
    "KDS_composition"
   ],
   "danglingRef": [
-   "COMPOSITION.report_result.v1.Condition",
-   "KDS_person_data.v0"
+   "COMPOSITION.report_result.v1.Condition"
   ],
   "unknownMappingCode": [
    "generateNarrative"

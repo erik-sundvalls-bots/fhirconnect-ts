@@ -15,7 +15,7 @@ mappings:
     with:
       fhir: $resource
       openehr: $composition
-    slotArchetype: COMPOSITION.report-result.v1.DiagnosticReport
+    slotArchetype: COMPOSITION.report_result.v1.DiagnosticReport  # fixture-patch D114: was report-result (hyphen); model metadata.name uses underscore
 
   - name: status
     extension: overwrite

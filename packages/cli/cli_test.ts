@@ -71,7 +71,7 @@ Deno.test("cli check: KDS Vitalstatus compiles under openfhir-compat", async () 
   assertEquals(code, 0);
 });
 
-Deno.test("cli check: dangling name fails under spec (D37)", async () => {
+Deno.test("cli check: person context compiles under spec after D111", async () => {
   const code = await main([
     "check",
     "--models",
@@ -86,5 +86,51 @@ Deno.test("cli check: dangling name fails under spec (D37)", async () => {
     "--profile",
     "spec",
   ]);
-  assertEquals(code, 1);
+  assertEquals(code, 0);
+});
+
+Deno.test("cli check: dangling name fails under spec (D37)", async () => {
+  // Synthetic dead extension list entry — corpus no longer ships one after D111–D114.
+  const tmp = await Deno.makeTempDir({ prefix: "fc-d37-" });
+  try {
+    const ctx = join(tmp, "bad.context.yaml");
+    await Deno.writeTextFile(
+      ctx,
+      `grammar: FHIRConnect/v1.0.0
+type: context
+metadata:
+  name: bad.context
+  version: 0.0.1
+spec:
+  system: FHIR
+  version: R4
+context:
+  profile:
+    url: http://example.org/Patient
+    version: "0"
+  template:
+    id: KDS_Person
+    sem_ver: "0"
+  archetypes:
+    - ADMIN_ENTRY.person_data.v0
+  extensions:
+    - definitely_missing_extension.v0
+  start: ADMIN_ENTRY.person_data.v0
+`,
+    );
+    const code = await main([
+      "check",
+      "--models",
+      join(root, "fixtures/stage/core/kds/core"),
+      "--context",
+      ctx,
+      "--opt",
+      join(root, "fixtures/stage/core/kds/person/KDS_Person.opt"),
+      "--profile",
+      "spec",
+    ]);
+    assertEquals(code, 1);
+  } finally {
+    await Deno.remove(tmp, { recursive: true });
+  }
 });

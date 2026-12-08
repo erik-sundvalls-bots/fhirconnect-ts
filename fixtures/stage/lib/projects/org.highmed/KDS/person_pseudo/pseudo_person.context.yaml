@@ -24,7 +24,9 @@ context:
   extensions:
     - KDS_address_pseudo
     - KDS_admin_entry_perso_pseudo
-    - KDS_person_pseudo_cluster.v1
+    # fixture-patch D112: was KDS_person_pseudo_cluster.v1 (typo vs metadata.name)
+
+    - person_pseudo_cluster.v1
     - KDS_gender.v1
     - KDS_composition
   start: ADMIN_ENTRY.person_data.v0

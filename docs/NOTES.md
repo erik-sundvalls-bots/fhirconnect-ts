@@ -183,11 +183,43 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D107 | `Composition.author.display` vs composer | map composer | IPS/EPS shell oracles invent `author.display = "openFHIR"` [observed] | (omitted: BUSL) | ? | IPS/EPS | `authorDisplay: 'composer'` (default; `'openfhir-literal'` not implemented — D86 sibling) |
 | D108 | IPS tofhir clinical extras vs Composition-shell oracle | full slotContext output (D86 `full`) | oracle is a 12–13 leaf document shell (no `section`) [observed: n=2]; remaining precision gap after D88/D89 | (omitted: BUSL) | ? | IPS | documentation-only under D86 — no stub-matching |
 | D109 | Compile coverage after D88/D89 | n/a | rule/path pins drop when SECTION.adhoc fan-out stops (5328→4801 rules; name-mismatch 137→3) | (omitted: BUSL) | ? | compile corpus | pin update only |
-| D110 | EPS context lists unused dangling archetype | list only mappings that exist (`context-mappings.adoc`: `archetypes` reference model mappings *by their header name*) | openFHIR `unresolvedName: skip` dropped `SECTION.adhoc.v1_medication_summary` and still ran [observed: EPS F1 0 under spec / 0.898 compat] | (omitted: BUSL) | ? | EPS | **corpus fix** — remove the stale `archetypes` entry (its `slotArchetype` was already commented out in `eps.health_summary.v1.yml`; no mapping file exists). Not an alias invent (D37 stays loud for person/lab). |
+| D110 | EPS context lists unused dangling archetype | list only mappings that exist (`context-mappings.adoc`: `archetypes` reference model mappings *by their header name*) | openFHIR `unresolvedName: skip` dropped `SECTION.adhoc.v1_medication_summary` and still ran [observed: EPS F1 0 under spec / 0.898 compat] | (omitted: BUSL) | ? | EPS | **corpus fix** — remove the stale `archetypes` entry (its `slotArchetype` was already commented out in `eps.health_summary.v1.yml`; no mapping file exists). Not an alias invent. |
+| D111 | Person context lists dead extension `KDS_person_data.v0` | extensions reference existing extension `metadata.name` (`context-mappings.adoc` § Archetypes & Extensions) | openFHIR skipped the name (D37 skip); `KDS_admin_entry_person.v0` already listed and extends `ADMIN_ENTRY.person_data.v0` | (omitted: BUSL) | ? | person (35 jobs) | **fixture-patch (a)** — remove the dead list entry |
+| D112 | Pseudo context typo `KDS_person_pseudo_cluster.v1` | exact `metadata.name` | file declares `person_pseudo_cluster.v1`; openFHIR skipped | (omitted: BUSL) | ? | pseudo (part of 35) | **fixture-patch (b)** — retarget context.extensions to the existing name |
+| D113 | Pseudo `extends` / `slotArchetype` `COMPOSITION.person.v1` | exact header name | model is `COMPOSITION.person.v0` (and context.archetypes already lists `.v0`) | (omitted: BUSL) | ? | pseudo | **fixture-patch (b)** — `.v1` → `.v0` in `KDS_composition.yml` + `KDS_pseudo_admin_person.yml` |
+| D114 | EEHRxF lab refs `COMPOSITION.report-result.v1.DiagnosticReport` (hyphen) | exact header name | model `metadata.name` is underscore `COMPOSITION.report_result.v1.DiagnosticReport`; laborbericht already uses underscore | (omitted: BUSL) | ? | lab (6 jobs) | **fixture-patch (b)** — hyphen → underscore in `lab.context.yml` + `lab_result.yml` (do **not** rename the model: would break laborbericht) |
+| D115 | D37 audit taxonomy (a/b/c/d) | n/a | n/a | n/a | n/a | D37 bucket | documentation — see § D37 audit below |
+| D116 | After D111–D114, person/pseudo compile then hit D39 | D39 `codeTerminology` | ESD-D39 absorbs the former whole-job D37 aborts (94 → 140) | (omitted: BUSL) | ? | person/pseudo | expected — leaf terminology stays other-agent / D93–D99 |
+| D117 | Compat pseudo F1 drop after applying previously skipped extensions | exact name resolution | under skip, cluster/composition slots were omitted; after D112–D113 they run and diverge from oracle leaves | (omitted: BUSL) | ? | pseudo | documentation — not an engine bug; leaf fidelity out of scope |
+| D118 | No engine name-resolution bug in the D37 bucket | lookup by `metadata.name` (+ archetype-id fallback for models) | hyphen/underscore and prefix typos are corpus, not resolver soft-match | (omitted: BUSL) | ? | compile | **no code change** — keep strict lookup; leniency remains `unresolvedName: skip` |
+| D119 | Compile coverage pins after D111–D114 | n/a | 33→36 compiled; 4855→5135 rules; dangling warnings 9→0 under skip | (omitted: BUSL) | ? | compile corpus | pin update only |
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
-D46–D59 reserved. **D64–D89**, **D90–D92**, and **D100–D110** are taken. **D93–D99** reserved for another agent (lowest non-IPS contexts). **Next free id is D111**.
+D46–D59 reserved. **D64–D89**, **D90–D92**, **D100–D119** are taken. **D93–D99** reserved for another agent (lowest non-IPS/EPS contexts — leaf fidelity, not these D37 name patches). **Next free id is D120**.
+
+### Fixture-patches (re-sync list)
+
+Apply after `deno task bench:stage` / mapping-lib re-vendor so D37 aborts do not return. Ids below are the NOTES §6 rows (written `patch-D###` here so the §6 uniqueness pin stays clean):
+
+| patch | class | path(s) (stage + mappings twins) | edit |
+|---|---|---|---|
+| patch-D110 | (a) | `…/eps/eps-patient-summary.context.yml` | remove unused `SECTION.adhoc.v1_medication_summary` from `archetypes` |
+| patch-D111 | (a) | `…/KDS/person/person.context.yaml` | remove `KDS_person_data.v0` from `extensions` |
+| patch-D112 | (b) | `…/KDS/person_pseudo/pseudo_person.context.yaml` | `KDS_person_pseudo_cluster.v1` → `person_pseudo_cluster.v1` |
+| patch-D113 | (b) | `…/person_pseudo/KDS_composition.yml`, `KDS_pseudo_admin_person.yml` | `COMPOSITION.person.v1` → `COMPOSITION.person.v0` |
+| patch-D114 | (b) | `…/EEHRxF/lab/bundle/lab.context.yml`, `lab_result.yml` | `report-result` → `report_result` in DiagnosticReport mapping name |
+
+### D37 audit (2026-12-08) — 76 expected jobs classified
+
+| class | jobs | contexts | verdict |
+|---|---|---|---|
+| **(a)** stale/dead vendored entry | **35** | `core/person.context` | fixed D111 |
+| **(b)** upstream/vendored name typo | **41** | pseudo 35 + lab 6 | fixed D112–D114 |
+| **(c)** engine name-resolution bug | **0** | — | none (D118) |
+| **(d)** genuine spec-strict divergence | **0** | — | no residual D37; ESD-D37 removed |
+
+Spec cite: `context-mappings.adoc` § Archetypes & Extensions + `basics/main.adoc` Metadata (`metadata.name` unique id). Leniency stays `unresolvedName: 'skip'` (`openfhir-compat`).
 
 ### D87 research note (HISTORY ↔ Timing.frequency) — **no-go**, 2026-12-08
 
@@ -208,31 +240,30 @@ Evidence for freezing frequency off the HISTORY whole-object codec (no gated fre
 
 **D60/D68 — mappingCode empty (32 jobs, all `dosageDurationToAdministrationDuration`).** `concept-mappings.adoc` Programmed mappings: vendor code, silent on empty return. Inputs have `Timing.repeat` with frequency/period only — no duration. `engine/Fail.adoc` argues fail-loud for missing *mandatory* 1..1 children, not optional Timing fields. Strict default remains `mappingCodeEmpty: 'error'` (ESD stays); **D92** wires that option for toOpenEhr (was only toFhir / D68).
 
-### Compile-name failures (D37), pinned 2026-12-08 (EPS cleared D110)
+### Compile-name failures (D37), cleared 2026-12-08 (D110 + D111–D114)
 
-Three oracle (context, OPT) combos fail with `unresolvedName: 'error'` because the mapping corpus names files that do not exist under those names:
+All oracle (context, OPT) combos now compile under `unresolvedName: 'error'` (36/36; see D119 pins). Historical dangling names and fixture-patches:
 
-| corpus | context | dangling name(s) | near miss in the same set? |
-|---|---|---|---|
-| core | `KDS_Person.context` (person) | `KDS_person_data.v0` | none (`ADMIN_ENTRY.person_data.v0` is a model, not that extension) |
-| core | `KDS_Person.context` (pseudo) | `KDS_person_pseudo_cluster.v1`, `COMPOSITION.person.v1` | `person_pseudo_cluster.v1`; model is `COMPOSITION.person.v0` |
-| lib | `eehrxf_lab.context` | `COMPOSITION.report-result.v1.DiagnosticReport` | `COMPOSITION.report-result.v1.Composition` |
+| corpus | context | was dangling | class | patch |
+|---|---|---|---|---|
+| core | EPS | `SECTION.adhoc.v1_medication_summary` | (a) | D110 remove |
+| core | person | `KDS_person_data.v0` | (a) | D111 remove |
+| core | pseudo | `KDS_person_pseudo_cluster.v1`, `COMPOSITION.person.v1` | (b) | D112–D113 retarget |
+| lib | `eehrxf_lab.context` | `COMPOSITION.report-result.v1.DiagnosticReport` (hyphen) | (b) | D114 → underscore |
 
-**D110 (2026-12-08):** `eps-patient-summary` listed `SECTION.adhoc.v1_medication_summary` in `context.archetypes` while the medication `slotArchetype` in `eps.health_summary.v1.yml` was already commented out and no mapping file with that header name exists. Spec `context-mappings.adoc` § Archetypes: list entries are model mappings *by header name* — a missing name is an error under D37. Fix: drop the stale list entry (corpus hygiene), not invent an alias to `SECTION.adhoc.v1`. openFHIR previously skipped the name (D37 `skip`) so compat EPS already scored.
-
-openFHIR drops remaining dangling names (`unresolvedName: 'skip'`). Inventing aliases for person/lab stays out of scope (other agent / D93–D99).
+Person/pseudo leaf gaps after compile (D39 ESD) and compat pseudo F1 drop stay with the other agent (D93–D99). No engine soft-match (D118).
 
 
 ### Spec check: D37 / D39 / D40 expected-divergence buckets (2026-12-08)
 
 Checked against FHIRconnect v1.0.0 prose (not openFHIR behaviour alone).
 
-**D37 — unresolved mapping names (77 jobs).** `types-of-mapping-files/context-mappings.adoc` says
+**D37 — unresolved mapping names (was 76 jobs; now 0).** `types-of-mapping-files/context-mappings.adoc` says
 context `archetypes` / `extensions` / `start` reference mappings *by their header name*;
 `basics/main.adoc` Metadata: `metadata.name` "is a unique id used to identify the mapping and
 reference it". No lookup fallback, alias, or near-miss rule is defined (naming-convention suffixes
 are authoring guidance only). Spec posture: keep `unresolvedName: 'error'`. openFHIR's skip stays
-`unresolvedName: 'skip'` (existing D37). No D9x alias inventing.
+`unresolvedName: 'skip'` (existing D37). Corpus fixed via fixture-patches D110–D114; ESD-D37 removed.
 
 **D39 — FHIR `code` without terminology (ESD primary-tag count rises when D40 no longer aborts).**
 `DV_CODED_TEXT.adoc` / `CODE_PHRASE.adoc` pair Coding.`system` → `terminology_id`; there is no table

@@ -28,24 +28,10 @@ function codeIs(error: string, code: string): boolean {
   return error === code || error.startsWith(`${code}:`);
 }
 
-/** Contexts whose dangling mapping names are pinned under D37 (NOTES). */
-const D37_CONTEXTS = [
-  "person.context",
-  "pseudo_person.context",
-  // D110: eps-patient-summary removed — stale unused `SECTION.adhoc.v1_medication_summary` entry dropped
-  "lab.context",
-] as const;
+// D37 person/pseudo/lab compile aborts cleared by fixture-patches D111–D114 (NOTES).
+// A reintroduced `fc-compile-unresolved-name` should fail the golden harness loudly.
 
 export const EXPECTED_SPEC_DIVERGENCES: readonly ExpectedSpecDivergence[] = [
-  {
-    id: "ESD-D37-unresolved-name",
-    dids: ["D37"],
-    reason:
-      "Mapping corpus dangling names (NOTES § Compile-name failures). Spec unresolvedName=error; openFHIR skips.",
-    match: (job, error) =>
-      codeIs(error, "fc-compile-unresolved-name") &&
-      D37_CONTEXTS.some((c) => job.contextLabel.includes(c)),
-  },
   {
     id: "ESD-D39-code-terminology",
     dids: ["D39"],

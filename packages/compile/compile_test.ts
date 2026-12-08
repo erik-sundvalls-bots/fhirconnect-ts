@@ -18,57 +18,17 @@ Deno.test("every oracle (context, OPT) combination compiles or fails with the pi
   const got = [];
   for (const c of cs) got.push(await coverage(c, compile as never));
   assertEquals(got.length, 36);
-  assertEquals(got.filter((g) => g.compiled).length, 33);
-  // D88 none + D89 skip + D110 EPS dangling archetype removed from context list.
-  assertEquals(got.reduce((n, g) => n + g.rules, 0), 4855);
+  // D111–D114 fixture-patches cleared the last D37 compile aborts (person/pseudo/lab).
+  assertEquals(got.filter((g) => g.compiled).length, 36);
+  assertEquals(got.reduce((n, g) => n + g.rules, 0), 5135);
   const sum = got.reduce((a, g) => ({
     node: a.node + g.paths.node,
     attribute: a.attribute + g.paths.attribute,
     "name-mismatch": a["name-mismatch"] + g.paths["name-mismatch"],
     none: a.none + g.paths.none,
   }), { node: 0, attribute: 0, "name-mismatch": 0, none: 0 });
-  assertEquals(sum, { node: 2474, attribute: 314, "name-mismatch": 5, none: 1490 });
-  // three contexts still cannot compile (mapping-lib dangling names; D37)
-  assertEquals(got.filter((g) => !g.compiled).map((g) => g.context), [
-    "KDS_Person.context",
-    "KDS_Person.context",
-    "eehrxf_lab.context",
-  ]);
-  // pin the dangling names (mapping-lib defects; D37). Near-misses exist for some
-  // (`person_pseudo_cluster.v1`, `COMPOSITION.report-result.v1.Composition`) but the
-  // referenced names are absent as written — openFHIR drops them (unresolvedName=skip).
-  // D110: EPS no longer listed — its only dangling name was an unused medication section.
-  const dangling = got.filter((g) => !g.compiled).map((g) => ({
-    corpus: g.corpus,
-    context: g.context,
-    errors: g.errors,
-  }));
-  assertEquals(dangling, [
-    {
-      corpus: "core",
-      context: "KDS_Person.context",
-      errors: [
-        'fc-compile-unresolved-name: extension mapping "KDS_person_pseudo_cluster.v1" is not in the set',
-        'fc-compile-unresolved-name: extension/operational mapping "KDS_person_pseudo_cluster.v1" is not in the set',
-        'fc-compile-unresolved-name: model mapping "COMPOSITION.person.v1" is not in the set',
-      ],
-    },
-    {
-      corpus: "core",
-      context: "KDS_Person.context",
-      errors: [
-        'fc-compile-unresolved-name: extension mapping "KDS_person_data.v0" is not in the set',
-        'fc-compile-unresolved-name: extension/operational mapping "KDS_person_data.v0" is not in the set',
-      ],
-    },
-    {
-      corpus: "lib",
-      context: "eehrxf_lab.context",
-      errors: [
-        'fc-compile-unresolved-name: model mapping "COMPOSITION.report-result.v1.DiagnosticReport" is not in the set',
-      ],
-    },
-  ]);
+  assertEquals(sum, { node: 2654, attribute: 358, "name-mismatch": 5, none: 1534 });
+  assertEquals(got.filter((g) => !g.compiled), []);
   // exact per-context snapshot (rules, diagnostics by code, path resolution counts)
   assertEquals(got, expected);
 });
@@ -459,7 +419,7 @@ Deno.test("name shorthand and name-mismatch, D35 skip omits the rule and its chi
   );
 });
 
-Deno.test("D37 unresolvedName=skip: all 36 oracle combinations compile; dangling names are warnings", async () => {
+Deno.test("D37 unresolvedName=skip: all 36 oracle combinations compile; no dangling-name warnings after D111–D114", async () => {
   const cs = await combos();
   const got = [];
   for (const c of cs) got.push(await coverage(c, compile as never, { unresolvedName: "skip" }));
@@ -469,8 +429,8 @@ Deno.test("D37 unresolvedName=skip: all 36 oracle combinations compile; dangling
     (n, g) => n + (g.diagnostics["warning fc-compile-unresolved-name"] ?? 0),
     0,
   );
-  assertEquals(got.reduce((n, g) => n + g.rules, 0), 5099);
-  assertEquals(dangling, 9);
+  assertEquals(got.reduce((n, g) => n + g.rules, 0), 5135);
+  assertEquals(dangling, 0);
   assertEquals(
     got.reduce((a, g) => ({
       node: a.node + g.paths.node,
@@ -479,8 +439,8 @@ Deno.test("D37 unresolvedName=skip: all 36 oracle combinations compile; dangling
       none: a.none + g.paths.none,
     }), { node: 0, attribute: 0, "name-mismatch": 0, none: 0 }),
     {
-      node: 2634,
-      attribute: 343,
+      node: 2654,
+      attribute: 358,
       "name-mismatch": 5,
       none: 1534,
     },
