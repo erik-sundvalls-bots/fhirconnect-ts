@@ -643,6 +643,67 @@ Deno.test("PARTY_SELF / PARTY_RELATED / PARTICIPATION", () => {
   });
 });
 
+Deno.test("POINT_EVENT / INTERVAL_EVENT / HISTORY whole-object codecs", () => {
+  const point = codec("POINT_EVENT", "dateTime");
+  const pe = {
+    _type: "POINT_EVENT",
+    time: { _type: "DV_DATE_TIME", value: "2024-02-21T09:55:00+01:00" },
+  };
+  assertEquals(good(point.toFhir(pe, ctx())).value, "2024-02-21T09:55:00+01:00");
+  const back = good(point.toOpenEhr("2024-02-21T09:55:00+01:00", ctx()));
+  assertEquals(back.value._type, "POINT_EVENT");
+  assertEquals((back.value.time as { value: string }).value, "2024-02-21T09:55:00+01:00");
+  assertEquals(back.value.math_function, undefined);
+
+  const interval = codec("INTERVAL_EVENT", "Period");
+  const ie = {
+    _type: "INTERVAL_EVENT",
+    time: { _type: "DV_DATE_TIME", value: "2024-01-01T00:00:00Z" },
+    width: { _type: "DV_DURATION", value: "P1D" },
+  };
+  assertEquals(good(interval.toFhir(ie, ctx())).value, {
+    start: "2024-01-01T00:00:00Z",
+    end: "2024-01-02T00:00:00Z",
+  });
+  const ib = good(
+    interval.toOpenEhr(
+      { start: "2024-01-01T00:00:00Z", end: "2024-01-02T00:00:00Z" },
+      ctx({
+        eventDefaults: true,
+      }),
+    ),
+  );
+  assertEquals(ib.value._type, "INTERVAL_EVENT");
+  assertEquals((ib.value.width as { value: string }).value, "P1D");
+  assertEquals((ib.value.math_function as { value: string }).value, "actual");
+
+  const event = codec("EVENT", "Period");
+  assertEquals(good(event.toOpenEhr({ start: "2020-01-01" }, ctx())).value._type, "INTERVAL_EVENT");
+
+  const hist = codec("HISTORY", "Timing");
+  const hf = good(hist.toFhir({
+    _type: "HISTORY",
+    origin: { _type: "DV_DATE_TIME", value: "2020-01-01T00:00:00Z" },
+    events: [pe],
+  }, ctx()));
+  assertEquals(hf.value, { event: ["2024-02-21T09:55:00+01:00"] });
+  assert(hf.codes.includes("fc-datatype-unspecified"));
+  const hb = good(hist.toOpenEhr({ event: ["2020-01-01T12:00:00Z"] }, ctx()));
+  assertEquals(hb.value._type, "HISTORY");
+  assertEquals((hb.value.events as unknown[]).length, 1);
+});
+
+Deno.test("DV_ORDINAL <-> Quantity (D72)", () => {
+  const c = codec("DV_ORDINAL", "Quantity");
+  assertEquals(
+    good(c.toFhir({ _type: "DV_ORDINAL", value: 3, symbol: { value: "three" } }, ctx())).value,
+    {
+      value: 3,
+    },
+  );
+  assertEquals(good(c.toOpenEhr({ value: 2 }, ctx())).value.value, 2);
+});
+
 Deno.test("DV_INTERVAL <-> Range (R05)", () => {
   const c = codec("DV_INTERVAL", "Range");
   const iv = {

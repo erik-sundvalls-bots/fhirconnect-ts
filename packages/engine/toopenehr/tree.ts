@@ -234,7 +234,14 @@ function rmAttr(rmType: string, name: string): Any {
 function attrChain(rmType: string, path: string): { name: string; type: string; list: boolean }[] {
   const out: { name: string; type: string; list: boolean }[] = [];
   let t = rmType;
-  for (const name of path.split("/").filter(Boolean)) {
+  const segs = path.split("/").filter(Boolean);
+  for (let i = 0; i < segs.length; i++) {
+    const name = segs[i];
+    // When the next attribute is defining_code, treat DATA_VALUE / DV_TEXT as DV_CODED_TEXT
+    // so rmAttr succeeds (Laborauftrag manuals). Do not rewrite earlier segments.
+    if ((t === "DATA_VALUE" || t === "DV_TEXT") && name === "defining_code") {
+      t = "DV_CODED_TEXT";
+    }
     const a = rmAttr(t, name);
     const raw = String(a.typeName).trim();
     const list = raw.startsWith("List<") || (a.multiplicity?.max ?? 2) !== 1;
@@ -252,6 +259,7 @@ const CONCRETE: Record<string, string> = {
   DATA_VALUE: "DV_TEXT",
   OBJECT_ID: "GENERIC_ID",
   UID_BASED_ID: "HIER_OBJECT_ID",
+  EVENT: "POINT_EVENT",
 };
 const concrete = (t: string) => (meta.isAbstractType(t) ? CONCRETE[t] ?? t : t);
 const PRIMITIVE = new Set(["String", "Integer", "Boolean", "Real", "Double", "Integer64"]);
@@ -484,16 +492,18 @@ export function runTree(t: TreeInput): void {
     let type = obj._type ?? rmType;
     let parent: Any, key: string | number | undefined;
     let prefix = node;
-    for (const a of rest ? attrChain(type, rest) : []) {
+    const chain = rest ? attrChain(type, rest) : [];
+    for (let i = 0; i < chain.length; i++) {
+      const a = chain[i];
       prefix += `/${a.name}`;
       const ct = concrete(a.type);
       if (a.list) {
         const arr: Any[] = (obj[a.name] ??= []);
-        const i = idx.get(prefix) ?? 0;
-        while (arr.length <= i) arr.push(PRIMITIVE.has(ct) ? undefined : { _type: ct });
+        const iOcc = idx.get(prefix) ?? 0;
+        while (arr.length <= iOcc) arr.push(PRIMITIVE.has(ct) ? undefined : { _type: ct });
         parent = arr;
-        key = i;
-        obj = arr[i];
+        key = iOcc;
+        obj = arr[iOcc];
       } else {
         if (PRIMITIVE.has(ct)) {
           parent = obj;
@@ -506,7 +516,16 @@ export function runTree(t: TreeInput): void {
         key = a.name;
         obj = obj[a.name] ??= { _type: ct };
       }
-      type = ct;
+      // A prior DV_TEXT write must upgrade before defining_code is attached (Laborauftrag /
+      // Diagnose manuals). attrChain already returns DV_CODED_TEXT for that walk.
+      if (
+        obj && typeof obj === "object" && obj._type === "DV_TEXT" &&
+        (ct === "DV_CODED_TEXT" || chain.slice(i + 1).some((x) => x.name === "defining_code"))
+      ) {
+        obj._type = "DV_CODED_TEXT";
+      }
+      if (obj && typeof obj === "object" && !obj._type && ct) obj._type = ct;
+      type = obj?._type ?? ct;
     }
     return { obj, type, parent, key };
   };
@@ -544,7 +563,18 @@ export function runTree(t: TreeInput): void {
       const segs = rest.split("/").filter(Boolean);
       const last = segs.pop()!;
       const at = reach(node, tgt.rmType, segs.join("/"), idx);
-      const a = rmAttr(at.type, last);
+      // Defining_code forces DV_CODED_TEXT even when a prior leaf wrote DV_TEXT into the same ELEMENT.
+      if (/defining_code/.test(rest) && tgt.rmType === "ELEMENT") {
+        const el = builder.objectOf(ensure(node, idx));
+        if (el.value && el.value._type === "DV_TEXT") el.value._type = "DV_CODED_TEXT";
+      }
+      if (/defining_code/.test(rest) && at.obj && at.obj._type === "DV_TEXT") {
+        at.obj._type = "DV_CODED_TEXT";
+      }
+      const a = rmAttr(
+        at.obj?._type === "DV_CODED_TEXT" ? "DV_CODED_TEXT" : at.type,
+        last,
+      );
       const ct = concrete(String(a.typeName).replace(/<.*>$/, ""));
       if (PRIMITIVE.has(ct)) {
         at.obj[a.name] = ct === "Integer"
@@ -555,6 +585,13 @@ export function runTree(t: TreeInput): void {
       } else if (meta.attributesFor(ct).some((x: Any) => x.name === "value")) {
         at.obj[a.name] = { ...(at.obj[a.name] ?? {}), _type: ct, value: String(value) };
       } else throw new Error(`cannot write a constant into ${ct} (${a.name})`);
+      // Final guard: never leave defining_code on a DV_TEXT (ehrtslib rejects it).
+      if (tgt.rmType === "ELEMENT") {
+        const el = builder.objectOf(ensure(node, idx));
+        if (el.value?.defining_code && el.value._type === "DV_TEXT") {
+          el.value._type = "DV_CODED_TEXT";
+        }
+      }
     } catch (e) {
       info(r, `constant ${path}: ${(e as Error).message}`, "fc-engine-openehr-write", "warning");
     }
@@ -597,6 +634,8 @@ export function runTree(t: TreeInput): void {
         "DV_COUNT",
         "DV_IDENTIFIER",
       ]
+      : targetType === "EVENT"
+      ? ["INTERVAL_EVENT", "POINT_EVENT", "EVENT"]
       : [targetType];
     const hinted = r.withType ? WITH_TYPE[String(r.withType).toUpperCase()] : undefined;
     const asType = /\.(?:as|ofType)\((\w+)\)$/.exec(path)?.[1];
@@ -718,6 +757,20 @@ export function runTree(t: TreeInput): void {
         const at = reach(tgt.node, tgt.rmType, tgt.rest, idx);
         if (at.parent === undefined) throw new Error("no attribute to write");
         at.parent[at.key!] = res.value;
+      } else if (
+        typeof res.value === "object" && res.value &&
+        /^(POINT_|INTERVAL_)?EVENT$/.test(String((res.value as Obj)._type ?? tgt.rmType))
+      ) {
+        // Whole-object EVENT codec (eventTime → $openehrRoot): merge time/width/math_function
+        // into the existing EVENT node without replacing data/state written by siblings.
+        // Builder defaults EVENT → POINT_EVENT; a Period input must upgrade to INTERVAL_EVENT
+        // before `width` is written (POINT_EVENT has no width).
+        const node = builder.objectOf(ensure(tgt.node, idx));
+        const v = res.value as Obj;
+        if (typeof v._type === "string") node._type = v._type;
+        if (v.time !== undefined) node.time = v.time;
+        if (v.math_function !== undefined) node.math_function = v.math_function;
+        if (v.width !== undefined && node._type === "INTERVAL_EVENT") node.width = v.width;
       } else {
         info(r, `value into ${tgt.rmType} node`, "fc-engine-openehr-write", "warning");
       }

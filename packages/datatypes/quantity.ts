@@ -83,7 +83,13 @@ export const quantityQuantity: Codec<Rec, Rec> = {
       );
     }
     const out: Rec = { _type: "DV_QUANTITY", magnitude: value, units };
-    if (str(f.system)) out.units_system = f.system;
+    if (str(f.system)) {
+      if (ctx.omitQuantityUnitsSystem) {
+        diags.push(
+          lossy(ctx, "R01", "Quantity.system (omitted per D74)", "info", "D74"),
+        );
+      } else out.units_system = f.system;
+    }
     if (str(f.code) !== undefined && str(f.unit) !== undefined && f.unit !== f.code) {
       out.units_display_name = f.unit;
     }

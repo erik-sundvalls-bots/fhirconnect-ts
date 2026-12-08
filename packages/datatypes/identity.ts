@@ -18,16 +18,22 @@ export const identifierIdentifier: Codec<Rec, Rec> = {
       return failWith("fc-datatype-invalid", "DV_IDENTIFIER without id", ctx);
     }
     const diags: Diagnostic[] = [];
-    if (str(o.issuer) !== undefined) {
-      diags.push(
-        lossy(
-          ctx,
-          "R10",
-          "`issuer` (spec maps only `assigner`; `system` is not derivable from it)",
-        ),
-      );
-    }
     const out: Rec = { value: o.id };
+    const issuer = str(o.issuer);
+    if (issuer !== undefined) {
+      if (ctx.identifierIssuerAsSystem) out.system = issuer;
+      else {
+        diags.push(
+          lossy(
+            ctx,
+            "R10",
+            "`issuer` (spec maps only `assigner`; `system` is not derivable from it)",
+            "warning",
+            "D73",
+          ),
+        );
+      }
+    }
     const type = str(o.type);
     if (type !== undefined) out.type = typeToCoding(type);
     const assigner = str(o.assigner);
@@ -39,10 +45,14 @@ export const identifierIdentifier: Codec<Rec, Rec> = {
     const id = str(f.value);
     if (id === undefined) return failWith("fc-datatype-invalid", "Identifier without value", ctx);
     const diags: Diagnostic[] = [];
-    for (const k of ["use", "period", "system"] as const) {
+    for (const k of ["use", "period"] as const) {
       if (f[k] !== undefined) diags.push(lossy(ctx, "R10", `Identifier.${k}`));
     }
     const out: Rec = { _type: "DV_IDENTIFIER", id };
+    if (str(f.system) !== undefined) {
+      if (ctx.identifierIssuerAsSystem) out.issuer = f.system;
+      else diags.push(lossy(ctx, "R10", "Identifier.system", "warning", "D73"));
+    }
     if (isRec(f.type)) {
       const c = Array.isArray(f.type.coding) ? f.type.coding.find(isRec) : undefined; // first appearance
       if (isRec(c) && str(c.code) !== undefined) {

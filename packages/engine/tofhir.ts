@@ -90,14 +90,94 @@ interface SplitPass {
   nested?: { owner: string; owners: ReadonlySet<string>; first: boolean; res?: unknown };
 }
 
-/** The Bundle a split run or a Bundle-profile context produces has no empty `Bundle` entries. */
-function finish(bundle: FhirBundle): FhirBundle {
-  const entry = (bundle.entry ?? []).filter((e) => {
+/** Keys that do not count as clinical content on a referenced Medication/Substance shell. */
+const SHELL_KEYS = new Set([
+  "resourceType",
+  "id",
+  "meta",
+  "implicitRules",
+  "language",
+  "text",
+]);
+
+/** True when a Medication/Substance has only meta/profile and empty/extension shells (D77). */
+function isEmptyMedShell(r: Obj): boolean {
+  const t = r.resourceType;
+  if (t !== "Medication" && t !== "Substance") return false;
+  for (const [k, v] of Object.entries(r)) {
+    if (SHELL_KEYS.has(k)) continue;
+    if (k === "extension") {
+      if (!Array.isArray(v)) return false;
+      // empty extension shells (url only, or url + empty nested extension) still count as shells
+      for (const ext of v) {
+        if (!ext || typeof ext !== "object") return false;
+        const ek = Object.keys(ext as Obj).filter((x) => x !== "id");
+        if (ek.some((x) => x.startsWith("value"))) return false;
+        if (ek.includes("extension")) {
+          const nested = (ext as Obj).extension;
+          if (
+            Array.isArray(nested) &&
+            nested.some((n) =>
+              n && typeof n === "object" &&
+              Object.keys(n as Obj).some((x) => x.startsWith("value"))
+            )
+          ) return false;
+        }
+      }
+      continue;
+    }
+    if (k === "ingredient" && Array.isArray(v) && v.length === 0) continue;
+    return false;
+  }
+  return true;
+}
+
+/**
+ * The Bundle a split run or a Bundle-profile context produces has no empty `Bundle` entries.
+ * With D77 `prune`, also drop Medication/Substance shells and dangling urn:uuid references.
+ */
+function finish(
+  bundle: FhirBundle,
+  pruneShells = false,
+): FhirBundle {
+  let entry = (bundle.entry ?? []).filter((e) => {
     const r = e.resource as Obj | undefined;
     return !(r?.resourceType === "Bundle" &&
       Object.keys(r).every((k) => k === "resourceType" || k === "id"));
   });
+  if (pruneShells) {
+    const drop = new Set<string>();
+    for (const e of entry) {
+      const r = e.resource as Obj | undefined;
+      if (r && isEmptyMedShell(r) && typeof e.fullUrl === "string") drop.add(e.fullUrl);
+    }
+    if (drop.size) {
+      entry = entry.filter((e) => !drop.has(String(e.fullUrl)));
+      const scrub = (v: unknown): void => {
+        if (Array.isArray(v)) return v.forEach(scrub);
+        if (!v || typeof v !== "object") return;
+        const o = v as Obj;
+        for (const [k, val] of Object.entries(o)) {
+          if (
+            k.endsWith("Reference") || k === "medicationReference" || k === "itemReference" ||
+            k === "substanceReference"
+          ) {
+            if (isRec(val) && typeof val.reference === "string" && drop.has(val.reference)) {
+              delete o[k];
+            }
+          } else if (k === "reference" && typeof val === "string" && drop.has(val)) {
+            delete o[k];
+          } else scrub(val);
+        }
+      };
+      for (const e of entry) scrub(e.resource);
+    }
+  }
   return { ...bundle, entry };
+}
+
+function isRec(v: unknown): v is Obj {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
 /** `n` lies at or below `o` (same path prefix, same occurrence indexes along it). */
@@ -115,6 +195,8 @@ export function runToFhir(
 ): ToFhirResult {
   const diagnostics: Diagnostic[] = [];
   const defaults = defaultsFor(options.profile);
+  const pruneShells =
+    (options.emptyReferencedResource ?? defaults.emptyReferencedResource) === "prune";
   const resourceType = resourceTypeOf(program);
   if (!resourceType) {
     throw new Error(
@@ -133,6 +215,11 @@ export function runToFhir(
     proportionExtensions: options.proportionExtensions ?? defaults.proportionExtensions,
     userSelected: options.codedText?.userSelected ?? defaults.codedText.userSelected,
     termMappingMatch: options.codedText?.termMappingMatch ?? defaults.codedText.termMappingMatch,
+    identifierIssuerAsSystem:
+      (options.identifierIssuer ?? defaults.identifierIssuer) === "as-system",
+    omitQuantityUnitsSystem:
+      (options.quantityUnitsSystem ?? defaults.quantityUnitsSystem) === "omit",
+    eventDefaults: (options.eventDefaults ?? defaults.eventDefaults) === "actual",
     dataPath,
   });
 
@@ -195,7 +282,7 @@ export function runToFhir(
         });
         diagnostics.push(...r.diagnostics);
       }
-      return { bundle: finish(b.bundle("collection")), diagnostics };
+      return { bundle: finish(b.bundle("collection"), pruneShells), diagnostics };
     }
     if (nested.length && all.length > 0) {
       // owner of a nested split: the `reference` rule around the slot rule that entered the model
@@ -228,7 +315,7 @@ export function runToFhir(
           diagnostics.push(...r.diagnostics);
         }
       }
-      return { bundle: finish(b.bundle("collection")), diagnostics };
+      return { bundle: finish(b.bundle("collection"), pruneShells), diagnostics };
     }
   }
   const firstOwn = b.resources().length;
@@ -267,6 +354,21 @@ export function runToFhir(
     return undefined;
   };
   const referenced = new Map<string, ReturnType<typeof b.create>>();
+  const autoChoiceRef =
+    (options.untypedChoiceReference ?? defaults.untypedChoiceReference) === "auto";
+  const shellIngredient =
+    (options.ingredientReferenceDepth ?? defaults.ingredientReferenceDepth) === "shell";
+  /** D79: nested Medication/Substance under an ingredient/wirkstoffrelation reference slot. */
+  const isIngredientShellRef = (ref: Rule): boolean => {
+    if (!shellIngredient) return false;
+    const rt = ref.referenceResourceType;
+    if (rt !== "Medication" && rt !== "Substance") return false;
+    // nested under another Medication/Substance reference (not the start resource's medication)
+    const outer = ownerOf(ref);
+    return !!outer &&
+      (outer.referenceResourceType === "Medication" ||
+        outer.referenceResourceType === "Substance");
+  };
   /** Resource handle a rule writes into; referenced resources are created (and linked) lazily. */
   const handleFor = (r: Rule): ReturnType<typeof b.create> => {
     const ref = ownerOf(r);
@@ -277,7 +379,23 @@ export function runToFhir(
       referenced.set(ref.id, h);
       const from = handleFor(ref);
       try {
-        b.link(from, restamp(relOf(ref), stamps.get(ref.id) ?? []), h);
+        let path = restamp(relOf(ref), stamps.get(ref.id) ?? []);
+        // D78: choice elements that include Reference — prefer ofType(Reference).
+        if (autoChoiceRef && !/\.(?:as|ofType)\(Reference\)$/i.test(path)) {
+          try {
+            b.link(from, path, h);
+          } catch (err) {
+            if (
+              err instanceof FhirError &&
+              (err.code === "fc-fhir-choice-ambiguous" || err.code === "fc-fhir-link")
+            ) {
+              path = `${path}.ofType(Reference)`;
+              b.link(from, path, h);
+            } else throw err;
+          }
+        } else {
+          b.link(from, path, h);
+        }
       } catch (err) {
         if (!(err instanceof FhirError)) throw err;
         diagnostics.push({
@@ -407,6 +525,18 @@ export function runToFhir(
       const o = splitOwnerOf(r);
       if (o ? o !== pass.nested.owner : !pass.nested.first) continue;
       inSplit = o !== undefined;
+    }
+    // D79: skip nested Medication/Substance under wirkstoffrelation (and their children).
+    {
+      const own = ownerOf(r);
+      if (own && isIngredientShellRef(own)) {
+        skipped.add(r.id);
+        continue;
+      }
+      if (r.referenceResourceType && isIngredientShellRef(r)) {
+        skipped.add(r.id);
+        continue;
+      }
     }
     if (r.parent && skipped.has(r.parent)) {
       skipped.add(r.id);
@@ -557,7 +687,7 @@ export function runToFhir(
       const found = select(r.openehrPath);
       if (found.length === 0) continue;
       const all = options.occurrences === "first" ? found.slice(0, 1) : found;
-      const bundleMid = finish(b.bundle("collection"));
+      const bundleMid = finish(b.bundle("collection"), pruneShells);
       let refOcc = 0;
       for (const node of all) {
         const canon = canonicalValue(node);
@@ -697,7 +827,7 @@ export function runToFhir(
       });
     }
   }
-  return { bundle: finish(b.bundle("collection")), diagnostics };
+  return { bundle: finish(b.bundle("collection"), pruneShells), diagnostics };
 
   function mapValue(r: Rule, target: string, node: OpenEhrValue, occ: number): void {
     const dv = canonicalValue(node);

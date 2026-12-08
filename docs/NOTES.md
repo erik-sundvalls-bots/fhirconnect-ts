@@ -152,10 +152,18 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D69 | Sibling rules targeting the same repeating FHIR element (e.g. `dosage.route` beside a `dosage` slot) | silent; occurrence index shared | route and dosage-slot content become separate `Dosage` entries [observed: every KDS Medikationseintrag tofhir golden has dosage[0]=route, dosage[1]=slot] | (omitted: BUSL) | ? | medication_statement | `repeatingSiblingIndex: 'merge'` (default) or `'family-append'` (`openfhir-compat`; scoped to `MedicationStatement.dosage` only — not `MedicationAdministration.dosage` 0..1) |
 | D70 | `Coding.version` in openEHR `TERMINOLOGY_ID.value` | openEHR TERMINOLOGY_ID syntax is `name(version)` (no space) [observed: BASE ITS] | openFHIR writes `name (version)` [observed: every oracle TERMINOLOGY_ID that carries a version, e.g. `http://snomed.info/sct (20230131)`] | (omitted: BUSL) | ? | n/a | `terminologyIdFormat: 'compact'` (default) or `'spaced'` (`openfhir-compat`) |
 | D71 | SNOMED `Coding.version` edition URI | FHIR R4: version SHOULD be `http://snomed.info/sct/{edition}/version/{YYYYMMDD}`; openEHR TERMINOLOGY_ID carries that string as `(version)` | openFHIR writes only the date (`YYYYMMDD`) [observed: Laborbericht / Diagnose / Medikationseintrag oracles: input URI → `http://snomed.info/sct (20230731)`] | (omitted: BUSL) | ? | n/a | `snomedVersionUri: 'keep'` (default) or `'date'` (`openfhir-compat`) |
+| D72 | `DV_ORDINAL` ↔ FHIR `Quantity` | spec pairs ordinal only with CodeableConcept (`DV_ORDINAL.adoc`) | NEWS2 (and similar) write the numeric score as `Quantity.value` and drop the coded symbol [observed] | (omitted: BUSL) | ? | NEWS2 | `ordinalQuantity: 'refuse'` (default; document-only — codec still registered when a mapping targets Quantity) or `'pair'` (`openfhir-compat`) |
+| D73 | `DV_IDENTIFIER.issuer` ↔ `Identifier.system` | spec maps only `assigner`; `issuer` / `system` have no counterpart (R10) | openFHIR copies `system` ↔ `issuer` both ways [observed: KDS Medikationseintrag identifiers] | (omitted: BUSL) | ? | n/a | `identifierIssuer: 'lossy'` (default) or `'as-system'` |
+| D74 | `Quantity.system` → `DV_QUANTITY.units_system` | copy when present | openFHIR omits `units_system` on toOpenEhr [observed: lab / NEWS2 / Medikationseintrag] | (omitted: BUSL) | ? | n/a | `quantityUnitsSystem: 'copy'` (default) or `'omit'` |
+| D75 | Composition `context.setting` under D10 legacy defaults | caller-supplied; no hard-coded setting | every oracle toopenehr composition has `setting` = `238` / `other care` [observed: 369/369] | (omitted: BUSL) | ? | n/a | `legacySetting: 'none'` (default) or `'other-care'` (only when `legacyDefaults: 'openfhir'`) |
+| D76 | `INTERVAL_EVENT.math_function` on toOpenEhr | do not invent | openFHIR sets `math_function` = `actual` on INTERVAL_EVENT [observed]; POINT_EVENT has no `math_function` in the RM | (omitted: BUSL) | ? | n/a | `eventDefaults: 'none'` (default) or `'actual'` (INTERVAL_EVENT only) |
+| D77 | Empty nested Medication/Substance Bundle entries | keep every referenced resource that received a write | openFHIR keeps empty wirkstoffrelation extension shells on the parent Medication and does not emit nested Medication/Substance Bundle entries [observed: KDS Medikationseintrag] | (omitted: BUSL) | ? | medication.v2 | `emptyReferencedResource: 'keep'` (default) or `'prune'` |
+| D78 | `reference` rule linking into a choice element (`medication[x]`) | leave the path; `fc-fhir-choice-ambiguous` if untyped | openFHIR / KDS intent is Reference; KDS overrides use `medication.as(Reference)` [observed] | (omitted: BUSL) | ? | KDS medikationseintrag | `untypedChoiceReference: 'error'` (default) or `'auto'` (rewrite as `.ofType(Reference)`) |
+| D79 | Recursive `CLUSTER.medication.v2` `reference` slots under wirkstoffrelation | walk every nested reference (full fan-out) | openFHIR does not create nested Medication/Substance for ingredient relation slots [observed] | (omitted: BUSL) | ? | KDS_medication.yml | `ingredientReferenceDepth: 'full'` (default) or `'shell'` |
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
-D46–D59 are reserved for parallel agents. **D64–D69** and **D70–D71** are taken. **Next free id is D72** (dangling-name aliases still rejected under D37; would also start at D72+).
+D46–D59 are reserved for parallel agents. **D64–D79** are taken. **Next free id is D80**.
 
 ### Compile-name failures (D37), pinned 2026-12-08
 
@@ -168,7 +176,7 @@ Four oracle (context, OPT) combos fail with `unresolvedName: 'error'` because th
 | core | `KDS_Person.context` (pseudo) | `KDS_person_pseudo_cluster.v1`, `COMPOSITION.person.v1` | `person_pseudo_cluster.v1`; model is `COMPOSITION.person.v0` |
 | lib | `eehrxf_lab.context` | `COMPOSITION.report-result.v1.DiagnosticReport` | `COMPOSITION.report-result.v1.Composition` |
 
-openFHIR drops dangling names (`unresolvedName: 'skip'`). Inventing aliases would be a new divergence (D72+); not added — keep the loud D37 pin.
+openFHIR drops dangling names (`unresolvedName: 'skip'`). Inventing aliases would be a new divergence (D80+); not added — keep the loud D37 pin.
 
 ### WP10 REST (2026-12-08)
 

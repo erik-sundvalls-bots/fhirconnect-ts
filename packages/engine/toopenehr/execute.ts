@@ -166,10 +166,14 @@ export function toOpenEhrSlice(
     });
   }
   // D10: `legacyDefaults: "openfhir"` writes language de / territory DE / composer PARTY_SELF.
+  // D75: also setting 238 / other care when `legacySetting: other-care`.
   const legacy = opt.legacyDefaults === "openfhir";
   const builder = new CompositionBuilder(template, {
     composer: { name: "fhirconnect-ts" },
     ...(legacy ? { language: "de", territory: "DE" } : {}),
+    ...(legacy && opt.legacySetting === "other-care"
+      ? { setting: { code: "238", value: "other care" } }
+      : {}),
     ...opt.compositionDefaults,
   });
   if (legacy) builder.set(builder.ensure("/"), "composer", { _type: "PARTY_SELF" });
@@ -181,6 +185,9 @@ export function toOpenEhrSlice(
     referenceExternalRef: opt.referenceParty === "externalRef",
     terminologyIdSpaced: opt.terminologyIdFormat === "spaced",
     snomedVersionDate: opt.snomedVersionUri === "date",
+    identifierIssuerAsSystem: opt.identifierIssuer === "as-system",
+    omitQuantityUnitsSystem: opt.quantityUnitsSystem === "omit",
+    eventDefaults: opt.eventDefaults === "actual",
   };
   const common = {
     program,
@@ -242,6 +249,9 @@ export function toOpenEhrSlice(
       });
     }
   } else runTree({ ...common, resource });
+  // Manual / condition stamps can attach defining_code after a DV_TEXT leaf write; the RM
+  // only allows defining_code on DV_CODED_TEXT (Diagnose / Laborauftrag).
+  upgradeTextWithCode(builder.root);
   let canonicalJson: CanonicalJson | undefined;
   let composition: unknown;
   try {
@@ -252,6 +262,15 @@ export function toOpenEhrSlice(
     return { canonicalJson, diagnostics };
   }
   return { canonicalJson, composition, diagnostics };
+}
+
+/** Promote DV_TEXT that gained a defining_code to DV_CODED_TEXT before deserialize. */
+function upgradeTextWithCode(o: unknown): void {
+  if (!o || typeof o !== "object") return;
+  if (Array.isArray(o)) return o.forEach(upgradeTextWithCode);
+  const r = o as Record<string, unknown>;
+  if (r._type === "DV_TEXT" && r.defining_code !== undefined) r._type = "DV_CODED_TEXT";
+  for (const v of Object.values(r)) upgradeTextWithCode(v);
 }
 
 const stripUndefined = <T extends object>(o: T): Partial<T> =>

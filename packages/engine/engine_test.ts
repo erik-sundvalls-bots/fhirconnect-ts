@@ -113,3 +113,22 @@ Deno.test("D67–D69 profile defaults", () => {
   assertEquals(OPENFHIR_COMPAT.mappingCodeEmpty, "skip");
   assertEquals(OPENFHIR_COMPAT.repeatingSiblingIndex, "family-append");
 });
+
+Deno.test("D72–D79 profile defaults", () => {
+  assertEquals(SPEC_DEFAULTS.ordinalQuantity, "refuse");
+  assertEquals(SPEC_DEFAULTS.identifierIssuer, "lossy");
+  assertEquals(SPEC_DEFAULTS.quantityUnitsSystem, "copy");
+  assertEquals(SPEC_DEFAULTS.legacySetting, "none");
+  assertEquals(SPEC_DEFAULTS.eventDefaults, "none");
+  assertEquals(SPEC_DEFAULTS.emptyReferencedResource, "keep");
+  assertEquals(SPEC_DEFAULTS.untypedChoiceReference, "error");
+  assertEquals(SPEC_DEFAULTS.ingredientReferenceDepth, "full");
+  assertEquals(OPENFHIR_COMPAT.ordinalQuantity, "pair");
+  assertEquals(OPENFHIR_COMPAT.identifierIssuer, "as-system");
+  assertEquals(OPENFHIR_COMPAT.quantityUnitsSystem, "omit");
+  assertEquals(OPENFHIR_COMPAT.legacySetting, "other-care");
+  assertEquals(OPENFHIR_COMPAT.eventDefaults, "actual");
+  assertEquals(OPENFHIR_COMPAT.emptyReferencedResource, "prune");
+  assertEquals(OPENFHIR_COMPAT.untypedChoiceReference, "auto");
+  assertEquals(OPENFHIR_COMPAT.ingredientReferenceDepth, "shell");
+});

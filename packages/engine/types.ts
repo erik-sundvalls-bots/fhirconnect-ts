@@ -195,6 +195,49 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * `MedicationStatement.dosage` (not `MedicationAdministration.dosage`, which is 0..1).
    */
   repeatingSiblingIndex?: "merge" | "family-append";
+  /**
+   * D72: DV_ORDINAL ↔ Quantity pairing (NEWS2). Registered as a codec either way; this flag is
+   * documentation-only for the profile table (the codec is always available). Kept so D-ids stay
+   * unique and profiles can cite it.
+   */
+  ordinalQuantity?: "refuse" | "pair";
+  /**
+   * D73: DV_IDENTIFIER.issuer ↔ Identifier.system. `lossy` (spec): R10, do not invent. `as-system`
+   * (openFHIR): copy both ways.
+   */
+  identifierIssuer?: "lossy" | "as-system";
+  /**
+   * D74: Quantity.system → DV_QUANTITY.units_system. `copy` (spec) or `omit` (openFHIR).
+   */
+  quantityUnitsSystem?: "copy" | "omit";
+  /**
+   * D75: extend D10 `legacyDefaults: openfhir` with composition `context.setting` =
+   * `238` / `other care` (observed on every oracle toopenehr output). Spec leaves setting unset.
+   * When `legacyDefaults` is `none`, this option is ignored.
+   */
+  legacySetting?: "none" | "other-care";
+  /**
+   * D76: invent EVENT.math_function = actual on toOpenEhr (openFHIR). `none` (spec) or `actual`.
+   */
+  eventDefaults?: "none" | "actual";
+  /**
+   * D77: drop referenced Medication/Substance Bundle entries that only carry meta/profile and
+   * empty extension shells (openFHIR keeps shells on the parent Medication instead of nested
+   * resources). `keep` (spec) or `prune`.
+   */
+  emptyReferencedResource?: "keep" | "prune";
+  /**
+   * D78: when a `reference` rule links into a choice element that includes Reference (e.g.
+   * `medication[x]`), rewrite the path as `.ofType(Reference)`. `error` (spec: leave the path
+   * and fail with `fc-fhir-choice-ambiguous`) or `auto` (openFHIR / KDS intent).
+   */
+  untypedChoiceReference?: "error" | "auto";
+  /**
+   * D79: recursive medication.v2 `reference` slots under wirkstoffrelation. `full` (spec: walk
+   * every nested reference) or `shell` (openFHIR: do not create nested Medication/Substance for
+   * ingredient relation slots — parent keeps empty extension shells).
+   */
+  ingredientReferenceDepth?: "full" | "shell";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /**
@@ -314,7 +357,15 @@ export type EngineProfileKeys =
   | "inventCodingDisplay"
   | "timingEventWhen"
   | "mappingCodeEmpty"
-  | "repeatingSiblingIndex";
+  | "repeatingSiblingIndex"
+  | "ordinalQuantity"
+  | "identifierIssuer"
+  | "quantityUnitsSystem"
+  | "legacySetting"
+  | "eventDefaults"
+  | "emptyReferencedResource"
+  | "untypedChoiceReference"
+  | "ingredientReferenceDepth";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -426,6 +477,22 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   mappingCodeEmpty: "error",
   // D69
   repeatingSiblingIndex: "merge",
+  // D72
+  ordinalQuantity: "refuse",
+  // D73
+  identifierIssuer: "lossy",
+  // D74
+  quantityUnitsSystem: "copy",
+  // D75
+  legacySetting: "none",
+  // D76
+  eventDefaults: "none",
+  // D77
+  emptyReferencedResource: "keep",
+  // D78
+  untypedChoiceReference: "error",
+  // D79
+  ingredientReferenceDepth: "full",
 };
 
 /**
@@ -510,6 +577,22 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   mappingCodeEmpty: "skip",
   // D69: observed KDS Medikationseintrag — route and dosage-slot content are separate Dosage entries
   repeatingSiblingIndex: "family-append",
+  // D72: NEWS2 (and similar) write ordinal scores as Quantity.value
+  ordinalQuantity: "pair",
+  // D73: observed — Identifier.system ↔ DV_IDENTIFIER.issuer
+  identifierIssuer: "as-system",
+  // D74: observed — oracle omits units_system on DV_QUANTITY
+  quantityUnitsSystem: "omit",
+  // D75: observed — every oracle toopenehr composition has setting 238 / other care
+  legacySetting: "other-care",
+  // D76: observed — POINT/INTERVAL_EVENT.math_function = actual
+  eventDefaults: "actual",
+  // D77: observed — nested Medication/Substance shells are not separate Bundle entries
+  emptyReferencedResource: "prune",
+  // D78: KDS medication.as(Reference) intent; bare `medication` choice must still link
+  untypedChoiceReference: "auto",
+  // D79: openFHIR keeps empty wirkstoffrelation extension shells on the parent Medication
+  ingredientReferenceDepth: "shell",
 };
 
 /** Profile constants for `options.profile`. */
