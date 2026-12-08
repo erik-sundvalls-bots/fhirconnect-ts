@@ -46,6 +46,10 @@ engines commonly differ. The **spec** column is the library default; **compat** 
 | D38 | `textWithoutDisplay` | `error`, `skip`, `code` | `error` | `skip` | Coding without display into DV_TEXT |
 | D39 | `codeTerminology` | `mapping`, `template` | `mapping` | `template` | Terminology id for FHIR code → DV_CODED_TEXT |
 | D90 | `codeFromHl7ValueSet` | `none`, `hl7-system` | `none` | `none` | Derive HL7 CodeSystem from ValueSet/$expand OPT nodes |
+| D93 | `contextBundleMeta` | `ignore`, `apply` | `ignore` | `apply` | Context profile._bundleMetadata stamps Bundle type/identifier/timestamp |
+| D94 | `proportionQuantity` | `refuse`, `percent` | `refuse` | `percent` | Percent Quantity into DV_PROPORTION |
+| D95 | `partyIdentifiedIdentifier` | `refuse`, `pair` | `refuse` | `pair` | PARTY_IDENTIFIED paired with Identifier |
+| D96 | `eventEffective` | `period-when-width`, `point-first` | `period-when-width` | `period-when-width` | Abstract EVENT with width into effective[x] |
 | D40 | `referenceParty` | `name`, `externalRef` | `name` | `externalRef` | Bare Reference → PARTY_IDENTIFIED |
 | D42 | `codeTerminologyFallback` | `error`, `local` | `error` | `local` | Fallback when no terminology id is known |
 | D43 | `nonIntegerCount` | `error`, `skip` | `error` | `skip` | Fractional Quantity into DV_COUNT |
