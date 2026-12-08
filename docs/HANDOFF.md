@@ -290,7 +290,8 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 | `openfhir-compat` | 0.886 → **0.897** | 0.841 → **0.842** | 0.909 → **0.925** | 0 | — |
 
   Context gains (compat): Studienteilnahme 0.814 → **0.939**, Medikationseintrag 0.855 → **0.869**, IPS 0.114 → **0.154**, EPS 0.875 → **0.894**.
-- Still open: IPS stub clinical content (oracle shell); Timing.repeat frequency stays on mappingCodes; next free D-id **D87** (D90+ reserved).
+- Still open: IPS stub clinical content (oracle shell).
+- **D87 (2026-12-08):** researched moving `Timing.repeat.frequency` onto the HISTORY ↔ Timing codec — **no-go**. Spec `HISTORY.adoc` is WIP (no field table); RM HISTORY has no frequency; goldens/openFHIR use `timingToDaily` → `CLUSTER.timing_daily` only. Documented freeze/refuse option; D88–D89 not opened. Next free D-id **D88** (D90+ reserved).
 
 ## Critical path
 
@@ -321,7 +322,7 @@ These can be done from a clone of `main` plus the golden fixtures already in git
 |---|---|---|
 | First | **WP7 / WP8 next slices** | Raise full-corpus F1. Start with conditions, then `reference`/`link`/Bundle ids, then hierarchy split, then FLAT if cheap. Score with `deno task bench` against `fixtures/golden`. No need to regenerate the oracle. |
 | Parallel | **WP2 leftovers** | Unresolved/ambiguous names (person, IPS, lab, NEWS2); merger snapshots; compile-time `manual`/`hierarchy`. Fixtures already staged. |
-| Parallel | **WP6 remainders** | Done through D81; Timing.repeat frequency stays on mappingCodes. |
+| Parallel | **WP6 remainders** | Done through D81; D87 freezes Timing.repeat frequency on mappingCodes (no HISTORY move). |
 | After F1 moves | **WP10** | Options already named; add per-D tests and a thin REST Parameters handler. |
 | After a broader slice is stable | **WP11** (CLI + brief docs + browser demo, no publish) | Uses public fixtures only. |
 | Optional, your call | **ehrtslib #341** on the bot fork, PR to you for upstream | Isolated TypeScript, existing reference branch. |

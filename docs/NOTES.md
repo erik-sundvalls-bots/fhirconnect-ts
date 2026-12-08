@@ -167,6 +167,7 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D84 | `ratio_to_dosage` toFhir | emit Rate as Ratio | KDS Medikationseintrag tofhir goldens never contain `rateRatio` [observed: 0/55] | (omitted: BUSL) | ? | KDS dosage | `ratioToFhir: 'emit'` (default) or `'skip'` |
 | D85 | `dosageDurationToAdministrationDuration` toFhir | emit `Timing.repeat.duration` | no Medikationseintrag tofhir oracle has `duration`/`durationUnit` [observed: 0/55] | (omitted: BUSL) | ? | KDS dosage | `dosageDurationToFhir: 'emit'` (default) or `'omit'` |
 | D86 | IPS slotContext tofhir oracle | full slotContext / section entries | oracle is a Composition-shell `document` Bundle (no sections) [observed: n=2] | (omitted: BUSL) | ? | IPS | `ipsOracleStub: 'full'` (default; document-only — `match-stub` not implemented) |
+| D87 | `Timing.repeat.frequency` / `frequencyMax` / `when` on HISTORY ↔ Timing | **not specified** — `HISTORY.adoc` is WIP (title + links only at pin `5046a6d`); `data-mappings.adoc` says Timing ↔ HISTORY + `timing_daily` / `timing_nondaily` is still a `PROGRAMMED_MAPPING` for a later FHIRconnect version. openEHR `HISTORY` has only `origin` / `period` / `duration` / `events` / `summary` — no frequency slot (RM `period` = sample spacing, not “N times per unit”) | frequency lands only on `CLUSTER.timing_daily` `items[at0003]` via `timingToDaily` [observed: openFHIR `DosageCustomMappings`; 32 Medikationseintrag oracles; 0/105 HISTORY-like nodes carry `period`/`duration`] | (omitted: BUSL) | ? | KDS dosage | `historyTimingFrequency: 'mapping-code'` (default / freeze) or `'refuse'` (document-only — codec already keeps frequency off HISTORY) |
 | D90 | FHIR `code` → DV_CODED_TEXT terminology from an HL7 `ValueSet/$expand` OPT constraint | spec silent on bare `code` (only Coding.system in `CODE_PHRASE.adoc`); error without a mapping hint | uses `ValueSet/$expand?url=…` verbatim as TERMINOLOGY_ID (D39 `template`) [observed] | (omitted: BUSL) | ? | n/a | `codeFromHl7ValueSet: 'none'` (default) or `'hl7-system'` (derive `http://hl7.org/fhir/X` from `http://hl7.org/fhir/ValueSet/X` only) |
 | D91 | Coding without `display` → DV_TEXT via `code` | `DV_TEXT.adoc` Coding table has no `code`→`value` row; `DV_CODED_TEXT.adoc` does (`code` when `display` empty) | openFHIR omits the leaf (D38 skip) [observed: Medikationsverabreichung] | (omitted: BUSL) | ? | n/a | `textWithoutDisplay: 'code'` (opt-in; default stays `error`) |
 | D92 | Registered `mappingCode` declines on toOpenEhr (optional Timing fields) | PROGRAMMED silent (`concept-mappings.adoc`); `Fail.adoc` is about mandatory 1..1 children, not optional `Timing.repeat.duration` | DosageCustomMappings returns null when duration absent [observed: all 32 ESD-D60 jobs are `dosageDurationToAdministrationDuration wrote nothing`] | (omitted: BUSL) | ? | KDS dosage | same `mappingCodeEmpty` as D68 (`error` default / `skip` compat) wired for toOpenEhr |
@@ -178,7 +179,18 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
-D46–D59 reserved. **D64–D86**, **D90–D92**, and **D100–D104** are taken. **D87–D89** and **D93–D99** free (IPS line uses D87–D89 / D105–D109). **Next free id is D93** (or D110 after D109).
+D46–D59 reserved. **D64–D87**, **D90–D92**, and **D100–D104** are taken. **D88–D89** free on this line (IPS fidelity next); **D93–D99** reserved for another agent. **Next free id is D88** (or D105 after D104).
+
+### D87 research note (HISTORY ↔ Timing.frequency) — **no-go**, 2026-12-08
+
+Evidence for freezing frequency off the HISTORY whole-object codec (no gated frequency-on-HISTORY mode):
+
+1. **Spec** (`SevKohler/FHIRconnect-spec@5046a6d`):
+   - `modules/ROOT/pages/types-of-mappings/data-type/HISTORY.adoc` body is only `== TIMING` / `WIP` plus FHIR Timing and openEHR HISTORY links — **no field table**, no `frequency`.
+   - `data-mappings.adoc` § Dosage and Timing: Timing “relates to” HISTORY + CKM Timing-daily / Timing non-daily; “covered with a `PROGRAMMED_MAPPING`” and “should be covered in more detail as part of the next version”.
+   - Unmerged `Dosage.adoc` draft (branch `add_dosage_mapping`) maps `timing.repeat.frequency` → `CLUSTER.timing_daily` `items[at0003]`, not HISTORY.
+2. **RM**: `HISTORY` properties are `origin`, `period`, `duration`, `summary`, `events` (+ `is_periodic()`). FHIR `Timing.repeat.frequency` is a count-per-period; it does not fit `HISTORY.period` (DV_DURATION sample spacing) or any other HISTORY attribute (`openehr://spec/type/RM/HISTORY`).
+3. **Oracle / openFHIR** (`openfhir@554a83b` `DosageCustomMappings`): `toOpenEhrTimingDaily` writes frequency to FLAT `…/frequenz`; goldens show `DV_QUANTITY` on `timing_daily` `at0003` (`1/d`). No HISTORY-like node (`events`+`origin`) in the committed goldens carries `period` or `duration` (0/105).
 
 **Bug fixes (not divergences):** bare `$archetype` join no longer appends `/` (Studienteilnahme period → study_details collision); `fhirpathTypeBase` maps `*.doseAndRate` → `Dosage.doseAndRate` (Medikationseintrag dose/rate under followedBy); **D25** `reference` fan-out keys referenced resources by openEHR parent occurrence so Laborbericht emits one Observation per analyte CLUSTER (`FollowedBy.adoc` 0..n).
 
@@ -199,7 +211,7 @@ Four oracle (context, OPT) combos fail with `unresolvedName: 'error'` because th
 | core | `KDS_Person.context` (pseudo) | `KDS_person_pseudo_cluster.v1`, `COMPOSITION.person.v1` | `person_pseudo_cluster.v1`; model is `COMPOSITION.person.v0` |
 | lib | `eehrxf_lab.context` | `COMPOSITION.report-result.v1.DiagnosticReport` | `COMPOSITION.report-result.v1.Composition` |
 
-openFHIR drops dangling names (`unresolvedName: 'skip'`). Inventing aliases would be a new divergence (D87+); not added — keep the loud D37 pin.
+openFHIR drops dangling names (`unresolvedName: 'skip'`). Inventing aliases would be a new divergence (D105+); not added — keep the loud D37 pin.
 
 
 ### Spec check: D37 / D39 / D40 expected-divergence buckets (2026-12-08)
