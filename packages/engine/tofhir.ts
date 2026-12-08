@@ -132,6 +132,47 @@ function isEmptyMedShell(r: Obj): boolean {
   return true;
 }
 
+/** IPS/EPS patient-summary Composition (LOINC 60591-5) → document Bundle. */
+function isPatientSummaryComposition(r: Obj): boolean {
+  if (r.resourceType !== "Composition") return false;
+  const coding = (r.type as Obj | undefined)?.coding;
+  const list = Array.isArray(coding) ? coding : coding ? [coding] : [];
+  return list.some((c) => isRec(c) && c.system === "http://loinc.org" && c.code === "60591-5");
+}
+
+/** D82/D83: Bundle.type (+ optional openFHIR document identifier). */
+function emitBundle(
+  b: {
+    bundle: (type?: "collection" | "transaction" | "document") => FhirBundle;
+    resources: () => unknown[];
+  },
+  _resourceType: string,
+  options: EngineOptions,
+  defaults: ReturnType<typeof defaultsFor>,
+  pruneShells: boolean,
+): FhirBundle {
+  const mode = options.documentBundle ?? defaults.documentBundle;
+  const type = mode === "document-composition" &&
+      b.resources().some((r) => isRec(r) && isPatientSummaryComposition(r))
+    ? "document"
+    : "collection";
+  const bundle = finish(b.bundle(type), pruneShells);
+  if (
+    type === "document" &&
+    (options.documentBundleMeta ?? defaults.documentBundleMeta) === "openfhir"
+  ) {
+    const id = (bundle.identifier ?? {}) as Obj;
+    return {
+      ...bundle,
+      identifier: {
+        system: typeof id.system === "string" ? id.system : "urn:oid:2.16.840.1.113883.3.72",
+        value: typeof id.value === "string" ? id.value : crypto.randomUUID(),
+      },
+    };
+  }
+  return bundle;
+}
+
 /**
  * The Bundle a split run or a Bundle-profile context produces has no empty `Bundle` entries.
  * With D77 `prune`, also drop Medication/Substance shells and dangling urn:uuid references.
@@ -220,6 +261,8 @@ export function runToFhir(
     omitQuantityUnitsSystem:
       (options.quantityUnitsSystem ?? defaults.quantityUnitsSystem) === "omit",
     eventDefaults: (options.eventDefaults ?? defaults.eventDefaults) === "actual",
+    historyTimingMode: options.historyTimingMode ?? defaults.historyTimingMode,
+    historyTimingFields: options.historyTimingFields ?? defaults.historyTimingFields,
     dataPath,
   });
 
@@ -282,7 +325,10 @@ export function runToFhir(
         });
         diagnostics.push(...r.diagnostics);
       }
-      return { bundle: finish(b.bundle("collection"), pruneShells), diagnostics };
+      return {
+        bundle: emitBundle(b, resourceType, options, defaults, pruneShells),
+        diagnostics,
+      };
     }
     if (nested.length && all.length > 0) {
       // owner of a nested split: the `reference` rule around the slot rule that entered the model
@@ -315,7 +361,10 @@ export function runToFhir(
           diagnostics.push(...r.diagnostics);
         }
       }
-      return { bundle: finish(b.bundle("collection"), pruneShells), diagnostics };
+      return {
+        bundle: emitBundle(b, resourceType, options, defaults, pruneShells),
+        diagnostics,
+      };
     }
   }
   const firstOwn = b.resources().length;
@@ -679,6 +728,8 @@ export function runToFhir(
           emptyNarrative: options.emptyNarrative ?? defaults.emptyNarrative,
           narrativeXml: options.narrativeXml ?? defaults.narrativeXml,
           timingEventWhen: options.timingEventWhen ?? defaults.timingEventWhen,
+          ratioToFhir: options.ratioToFhir ?? defaults.ratioToFhir,
+          dosageDurationToFhir: options.dosageDurationToFhir ?? defaults.dosageDurationToFhir,
           diagnostics,
         });
         if (ok) anyOk = true;
@@ -853,7 +904,10 @@ export function runToFhir(
       });
     }
   }
-  return { bundle: finish(b.bundle("collection"), pruneShells), diagnostics };
+  return {
+    bundle: emitBundle(b, resourceType, options, defaults, pruneShells),
+    diagnostics,
+  };
 
   function mapValue(r: Rule, target: string, node: OpenEhrValue, occ: number): void {
     const dv = canonicalValue(node);

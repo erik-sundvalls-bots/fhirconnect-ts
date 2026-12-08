@@ -198,14 +198,14 @@
   "rules": 1671,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 647,
+   "warning fc-compile-openehr-path-unresolved": 665,
    "warning fc-compile-slot-cycle": 96
   },
   "paths": {
-   "node": 764,
+   "node": 746,
    "attribute": 11,
    "name-mismatch": 0,
-   "none": 647
+   "none": 665
   }
  },
  {
@@ -512,14 +512,14 @@
   "rules": 1669,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 647,
+   "warning fc-compile-openehr-path-unresolved": 665,
    "warning fc-compile-slot-cycle": 96
   },
   "paths": {
-   "node": 762,
+   "node": 744,
    "attribute": 11,
    "name-mismatch": 0,
-   "none": 647
+   "none": 665
   }
  },
  {
@@ -530,14 +530,14 @@
   "rules": 152,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 57,
+   "warning fc-compile-openehr-path-unresolved": 58,
    "warning fc-compile-slot-cycle": 6
   },
   "paths": {
-   "node": 77,
+   "node": 76,
    "attribute": 10,
    "name-mismatch": 0,
-   "none": 57
+   "none": 58
   }
  },
  {

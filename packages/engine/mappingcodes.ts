@@ -73,6 +73,10 @@ export interface MappingCodeToFhirCtx {
   narrativeXml?: "strip" | "keep";
   /** D67 */
   timingEventWhen?: "leaf" | "both";
+  /** D84 */
+  ratioToFhir?: "emit" | "skip";
+  /** D85 */
+  dosageDurationToFhir?: "emit" | "omit";
   diagnostics: Diagnostic[];
 }
 

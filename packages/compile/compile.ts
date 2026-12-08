@@ -56,10 +56,15 @@ function deepFreeze<T>(o: T): T {
   return o;
 }
 
-const join = (base: string, rest: string) =>
-  base === "/" || base === ""
-    ? `/${rest.replace(/^\//, "")}`
-    : `${base}/${rest.replace(/^\//, "")}`;
+/** Join an openEHR base path with a relative rest. Empty `rest` must not add a trailing `/`
+ * (that turned bare `$archetype` + `items[at0003]` into a descendant `//` axis and collided
+ * with nested CLUSTER ids — Studienteilnahme period → study_details). */
+const join = (base: string, rest: string) => {
+  const r = rest.replace(/^\//, "");
+  if (base === "/" || base === "") return r ? `/${r}` : "/";
+  if (!r) return base;
+  return `${base}/${r}`;
+};
 
 export const compile: Compile = (set: MappingSet, contextName, template, opts = {}) => {
   const c = new Compiler(set, template, opts);

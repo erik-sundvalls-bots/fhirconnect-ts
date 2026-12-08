@@ -16,7 +16,7 @@ Repo: [erik-sundvalls-bots/fhirconnect-ts](https://github.com/erik-sundvalls-bot
 | **WP3** template index + canonical JSON | [#3](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/3) | Implied `_type` is a deserializer config, not an ehrtslib change. Still open: browser terminology hook, `{ webTemplate }` input, and [ehrtslib #341](https://github.com/ErikSundvall/ehrtslib/issues/341) (strict mode vs untagged `DV_TEXT`). |
 | **WP4** openEHR source + builder | [#8](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/8) | In use by the executors. |
 | **WP5** FHIR model | [#6](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/6) | R4 element tables, fhirpath.js reader, creation-path builder. |
-| **WP6** datatype codecs | [#4](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/4), [DATATYPES.md](DATATYPES.md); parties in [#43](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/43); EVENT/HISTORY in this branch | HISTORY ↔ Timing beyond `event[]` waits on the spec (HISTORY.adoc WIP). |
+| **WP6** datatype codecs | [#4](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/4), [DATATYPES.md](DATATYPES.md); parties in [#43](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/43); EVENT/HISTORY in #46; D80–D81 beyond `event[]` | Timing.repeat frequency stays on mappingCodes; D81 `period-duration` optional. |
 | **WP7** `toFhir` | [#10](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/10), [#15](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/15) | Wired on `main`. KDS Vitalstatus and KDS Todesursache pin at F1 **1.0** in `openfhir-compat`. Full-corpus `tofhir` is still **0.345**. Biggest gaps: `fhirCondition`/`openehrCondition`, `reference` + `link` + Bundle `urn:uuid`, hierarchy split (one Observation per event), FLAT inputs. **D32**: invent `Coding.display` from `DV_CODED_TEXT.value` only in `openfhir-compat`. **D33**: Period on a choice element may be deferred/dropped. |
 | **WP8** `toOpenEhr` | [#12](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/12), wired in [#18](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/18) | KDS Vitalstatus `toopenehr` **F1 99.1 %** in `openfhir-compat` (P3 gate for that slice). Full-corpus `toopenehr` is still **0.263**. Same rule gaps as WP7. **D34**: our codec writes `preferred_term` from `Coding.display`; ignored only in the compat bench profile. |
 | **WP9** bench harness | [#7](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/7), pairwise matrix [#14](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/14), D10 tag fix [#16](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/16), real adapter [#20](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/20), [BENCH.md](BENCH.md) | `deno task bench` runs the real engine in-process, no JVM. openFHIR and .NET adapters exist for a box with those binaries. No FerroBRIDGE adapter (BUSL). Atlas and extra corpora are evaluated, not staged. |
@@ -275,6 +275,23 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
   Biggest context gains (compat): Medikationseintrag 0.764 → **0.855**, laborauftrag 0.790 → **0.863**, NEWS2 0.635 → **0.702**, Diagnose 0.901 → **0.955**.
 - Still open: IPS oracle-stub parity (n=2, low ROI); nested study_participation path collision (Studienteilnahme period); HISTORY Timing beyond `event[]`; dosage dose/rate mappingCode gaps on some Medikationseintrag fixtures; next free D-id **D80**.
 
+### Update after D80–D86 (Studienteilnahme, doseAndRate, HISTORY, IPS envelope) (2026-12-08)
+
+- **Bug fixes:** bare `$archetype` join no longer adds trailing `/` (Studienteilnahme period → study_details); `fhirpathTypeBase` maps `*.doseAndRate` → `Dosage.doseAndRate`; dosage mappingCodes write via CLUSTER root when the rule targets an ELEMENT.
+- **D80–D81** HISTORY ↔ Timing modes (`event`/`refuse`, `none`/`period-duration`).
+- **D82–D83** document Bundle when Composition.type is LOINC `60591-5` + openFHIR identifier.
+- **D84–D85** skip `rateRatio` / `Timing.repeat.duration` on toFhir in compat.
+- **D86** IPS oracle stub documented (`full` only; no stub-matching).
+- Golden before (`main` @ #46 / `5bc8635`) → after (`cursor/d80-ips-history-studie-med-2f07`):
+
+| engine profile | mean F1 | `tofhir` F1 | `toopenehr` F1 | failed | matrix F1 |
+|---|---|---|---|---|---|
+| `spec` | 0.669 → **0.680** | 0.650 | 0.679 → **0.695** | 285 | 0.374 → **0.378** |
+| `openfhir-compat` | 0.886 → **0.897** | 0.841 → **0.842** | 0.909 → **0.925** | 0 | — |
+
+  Context gains (compat): Studienteilnahme 0.814 → **0.939**, Medikationseintrag 0.855 → **0.869**, IPS 0.114 → **0.154**, EPS 0.875 → **0.894**.
+- Still open: IPS stub clinical content (oracle shell); Timing.repeat frequency stays on mappingCodes; next free D-id **D87** (D90+ reserved).
+
 ## Critical path
 
 The compiler and both executors are on `main`. Next week is about **raising full-corpus F1**, not about unblocking stubs.
@@ -304,7 +321,7 @@ These can be done from a clone of `main` plus the golden fixtures already in git
 |---|---|---|
 | First | **WP7 / WP8 next slices** | Raise full-corpus F1. Start with conditions, then `reference`/`link`/Bundle ids, then hierarchy split, then FLAT if cheap. Score with `deno task bench` against `fixtures/golden`. No need to regenerate the oracle. |
 | Parallel | **WP2 leftovers** | Unresolved/ambiguous names (person, IPS, lab, NEWS2); merger snapshots; compile-time `manual`/`hierarchy`. Fixtures already staged. |
-| Parallel | **WP6 remainders** | Mostly done (parties + EVENT/HISTORY); Timing beyond `event[]` waits on the spec. |
+| Parallel | **WP6 remainders** | Done through D81; Timing.repeat frequency stays on mappingCodes. |
 | After F1 moves | **WP10** | Options already named; add per-D tests and a thin REST Parameters handler. |
 | After a broader slice is stable | **WP11** (CLI + brief docs + browser demo, no publish) | Uses public fixtures only. |
 | Optional, your call | **ehrtslib #341** on the bot fork, PR to you for upstream | Isolated TypeScript, existing reference branch. |

@@ -188,6 +188,8 @@ export function toOpenEhrSlice(
     identifierIssuerAsSystem: opt.identifierIssuer === "as-system",
     omitQuantityUnitsSystem: opt.quantityUnitsSystem === "omit",
     eventDefaults: opt.eventDefaults === "actual",
+    historyTimingMode: opt.historyTimingMode,
+    historyTimingFields: opt.historyTimingFields,
   };
   const common = {
     program,

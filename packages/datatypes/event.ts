@@ -198,20 +198,57 @@ export const eventPeriod: Codec<Rec, Rec> = {
   },
 };
 
+/** ISO duration ↔ FHIR Timing.repeat unit helpers (D81). */
+function histDurationIso(n: number, unit: string): string | undefined {
+  const u = unit.toLowerCase();
+  if (u === "s") return `PT${n}S`;
+  if (u === "min") return `PT${n}M`;
+  if (u === "h") return `PT${n}H`;
+  if (u === "d") return `P${n}D`;
+  if (u === "wk") return `P${n}W`;
+  if (u === "mo") return `P${n}M`;
+  if (u === "a") return `P${n}Y`;
+  return undefined;
+}
+
+function histFromIso(iso: string): { n: number; unit: string } | undefined {
+  const m =
+    /^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i
+      .exec(iso);
+  if (!m) return undefined;
+  const [, y, mo, w, d, h, mi, s] = m;
+  if (y) return { n: Number(y), unit: "a" };
+  if (mo) return { n: Number(mo), unit: "mo" };
+  if (w) return { n: Number(w), unit: "wk" };
+  if (d) return { n: Number(d), unit: "d" };
+  if (h) return { n: Number(h), unit: "h" };
+  if (mi) return { n: Number(mi), unit: "min" };
+  if (s) return { n: Number(s), unit: "s" };
+  return undefined;
+}
+
 /**
- * HISTORY ↔ Timing (HISTORY.adoc: WIP). Maps Timing.event[] to POINT_EVENTs; Timing.repeat and
- * Timing.code are reported as R11. Origin is the first event time when present.
+ * HISTORY ↔ Timing (HISTORY.adoc: WIP). Default (D80 `event`): Timing.event[] ↔ POINT_EVENTs.
+ * D81 `period-duration` also maps HISTORY.period/duration and Timing.repeat.boundsPeriod.
+ * Frequency/when stay on programmed mappingCodes (`timingToDaily`), not this codec.
  */
 export const historyTiming: Codec<Rec, Rec> = {
   openehrType: "HISTORY",
   fhirType: "Timing",
   toFhir(o, ctx) {
     if (!isRec(o)) return notObject(ctx, "HISTORY");
+    if (ctx.historyTimingMode === "refuse") {
+      return failWith(
+        "fc-datatype-unpairable",
+        "HISTORY ↔ Timing refused (D80 historyTimingMode=refuse; HISTORY.adoc WIP)",
+        ctx,
+      );
+    }
     const diags: Diagnostic[] = [
       diag(
         "info",
         "fc-datatype-unspecified",
-        "HISTORY ↔ Timing is WIP in the FHIRconnect spec; only Timing.event is paired",
+        "HISTORY ↔ Timing is WIP in the FHIRconnect spec; only Timing.event is paired by default",
         ctx,
       ),
     ];
@@ -219,6 +256,7 @@ export const historyTiming: Codec<Rec, Rec> = {
     const out: Rec = {};
     const fhirEvents: string[] = [];
     for (const ev of events) {
+      if (ev._type === "INTERVAL_EVENT") continue;
       const t = eventTime(ev);
       if (!t || str(t.value) === undefined) continue;
       const r = dateTimeDateTime.toFhir(t, ctx);
@@ -226,9 +264,40 @@ export const historyTiming: Codec<Rec, Rec> = {
       if (r.ok) fhirEvents.push(r.value);
     }
     if (fhirEvents.length) out.event = fhirEvents;
+    const fields = ctx.historyTimingFields ?? "none";
+    if (fields === "period-duration") {
+      const repeat: Rec = {};
+      const period = isRec(o.period) ? str(o.period.value) : undefined;
+      if (period) {
+        const p = histFromIso(period);
+        if (p) {
+          repeat.period = p.n;
+          repeat.periodUnit = p.unit;
+        }
+      }
+      const duration = isRec(o.duration) ? str(o.duration.value) : undefined;
+      if (duration) {
+        const d = histFromIso(duration);
+        if (d) {
+          repeat.duration = d.n;
+          repeat.durationUnit = d.unit;
+        }
+      }
+      for (const ev of events) {
+        if (ev._type !== "INTERVAL_EVENT") continue;
+        const ir = intervalEventPeriod.toFhir(ev, ctx);
+        diags.push(...ir.diagnostics);
+        if (ir.ok) {
+          repeat.boundsPeriod = ir.value;
+          break;
+        }
+      }
+      if (Object.keys(repeat).length) out.repeat = repeat;
+    } else {
+      if (o.period !== undefined) diags.push(lossy(ctx, "R11", "`period`"));
+      if (o.duration !== undefined) diags.push(lossy(ctx, "R11", "`duration`"));
+    }
     if (o.origin !== undefined) diags.push(lossy(ctx, "R11", "`origin` (no Timing field)"));
-    if (o.period !== undefined) diags.push(lossy(ctx, "R11", "`period`"));
-    if (o.duration !== undefined) diags.push(lossy(ctx, "R11", "`duration`"));
     if (o.summary !== undefined) diags.push(lossy(ctx, "R11", "`summary`"));
     if (Object.keys(out).length === 0) {
       return failWith(
@@ -243,16 +312,28 @@ export const historyTiming: Codec<Rec, Rec> = {
   },
   toOpenEhr(f, ctx) {
     if (!isRec(f)) return notObject(ctx, "Timing");
+    if (ctx.historyTimingMode === "refuse") {
+      return failWith(
+        "fc-datatype-unpairable",
+        "HISTORY ↔ Timing refused (D80 historyTimingMode=refuse; HISTORY.adoc WIP)",
+        ctx,
+      );
+    }
     const diags: Diagnostic[] = [
       diag(
         "info",
         "fc-datatype-unspecified",
-        "HISTORY ↔ Timing is WIP in the FHIRconnect spec; only Timing.event is paired",
+        "HISTORY ↔ Timing is WIP in the FHIRconnect spec; only Timing.event is paired by default",
         ctx,
       ),
     ];
-    for (const k of ["repeat", "code"] as const) {
-      if (f[k] !== undefined) diags.push(lossy(ctx, "R11", `Timing.${k}`));
+    const fields = ctx.historyTimingFields ?? "none";
+    if (fields === "none") {
+      for (const k of ["repeat", "code"] as const) {
+        if (f[k] !== undefined) diags.push(lossy(ctx, "R11", `Timing.${k}`));
+      }
+    } else if (f.code !== undefined) {
+      diags.push(lossy(ctx, "R11", "Timing.code"));
     }
     const raw = f.event;
     const list = Array.isArray(raw) ? raw : raw !== undefined ? [raw] : [];
@@ -263,7 +344,29 @@ export const historyTiming: Codec<Rec, Rec> = {
       diags.push(...r.diagnostics);
       if (r.ok) events.push({ _type: "POINT_EVENT", time: r.value });
     }
-    if (events.length === 0) {
+    const out: Rec = { _type: "HISTORY" };
+    if (fields === "period-duration" && isRec(f.repeat)) {
+      const rep = f.repeat;
+      if (typeof rep.period === "number" && typeof rep.periodUnit === "string") {
+        const iso = histDurationIso(rep.period, rep.periodUnit);
+        if (iso) out.period = { _type: "DV_DURATION", value: iso };
+      }
+      if (typeof rep.duration === "number" && typeof rep.durationUnit === "string") {
+        const iso = histDurationIso(rep.duration, rep.durationUnit);
+        if (iso) out.duration = { _type: "DV_DURATION", value: iso };
+      }
+      if (isRec(rep.boundsPeriod)) {
+        const ir = intervalEventPeriod.toOpenEhr(rep.boundsPeriod, ctx);
+        diags.push(...ir.diagnostics);
+        if (ir.ok) events.push(ir.value);
+      }
+      for (const k of Object.keys(rep)) {
+        if (!["period", "periodUnit", "duration", "durationUnit", "boundsPeriod"].includes(k)) {
+          diags.push(lossy(ctx, "R11", `Timing.repeat.${k}`));
+        }
+      }
+    }
+    if (events.length === 0 && out.period === undefined && out.duration === undefined) {
       return failWith(
         "fc-datatype-invalid",
         "Timing without event[] for HISTORY",
@@ -272,11 +375,12 @@ export const historyTiming: Codec<Rec, Rec> = {
         diags,
       );
     }
-    const out: Rec = {
-      _type: "HISTORY",
-      origin: events[0].time,
-      events,
-    };
+    if (events.length) {
+      out.origin = events[0].time;
+      out.events = events;
+    } else {
+      diags.push(lossy(ctx, "R11", "`origin` (no Timing.event to seed it)"));
+    }
     return ok(out, diags);
   },
 };
@@ -301,4 +405,7 @@ export const eventCodecs: Codec[] = [
 ] as Codec[];
 
 /** Re-export for CodecCtx typing consumers. */
-export type EventCodecCtx = Pick<CodecCtx, "eventDefaults">;
+export type EventCodecCtx = Pick<
+  CodecCtx,
+  "eventDefaults" | "historyTimingMode" | "historyTimingFields"
+>;
