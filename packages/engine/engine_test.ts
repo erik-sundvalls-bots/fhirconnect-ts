@@ -162,3 +162,8 @@ Deno.test("D100–D104 narrative profile defaults", () => {
   assertEquals(OPENFHIR_COMPAT.emptyNarrative, "omit");
   assertEquals(OPENFHIR_COMPAT.narrativeXml, "strip");
 });
+
+Deno.test("D90 codeFromHl7ValueSet defaults to none (strict)", () => {
+  assertEquals(SPEC_DEFAULTS.codeFromHl7ValueSet, "none");
+  assertEquals(OPENFHIR_COMPAT.codeFromHl7ValueSet, "none");
+});

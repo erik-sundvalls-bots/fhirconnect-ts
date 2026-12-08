@@ -201,6 +201,7 @@ export function toOpenEhrSlice(
     terminologies: options.terminologies,
     textWithoutDisplay: opt.textWithoutDisplay,
     codeTerminology: opt.codeTerminology,
+    codeFromHl7ValueSet: opt.codeFromHl7ValueSet,
     codeTerminologyFallback: opt.codeTerminologyFallback,
     nonIntegerCount: opt.nonIntegerCount,
     conceptWithoutCoding: opt.conceptWithoutCoding,

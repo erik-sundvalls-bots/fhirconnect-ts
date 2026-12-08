@@ -82,10 +82,21 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    */
   codeTerminology?: "mapping" | "template";
   /**
+   * D90 (toOpenEhr): when a FHIR `code` has no mapping terminology and the OPT only has a
+   * `C_CODE_REFERENCE` (`referenceSetUri` like `ValueSet/$expand?url=http://hl7.org/fhir/ValueSet/X`),
+   * optionally derive the HL7 FHIR CodeSystem `http://hl7.org/fhir/X`. Spec is silent on bare
+   * `code` → terminology (`DV_CODED_TEXT.adoc` / `CODE_PHRASE.adoc` only pair Coding.system).
+   * `none` (spec default): leave D39/`fc-datatype-missing-hint`. `hl7-system`: use that CodeSystem.
+   * Does not invent systems for non-HL7 ValueSets (MII, etc.).
+   */
+  codeFromHl7ValueSet?: "none" | "hl7-system";
+  /**
    * D40 (toOpenEhr): a FHIR Reference written to a PARTY_IDENTIFIED. `name` (spec default): `display`
-   * becomes `name`, `identifier` becomes `identifiers`; a Reference with neither is an error
-   * (`fc-datatype-unpairable`). `externalRef` (openFHIR): `reference` becomes `external_ref`
-   * (`PARTY_REF`, namespace and scheme `N/A`), `display` and `identifier` are left out.
+   * becomes `name`, `identifier` becomes `identifiers`; bare References are enriched from the
+   * Bundle / contained target or `?identifier=` query (`demographics.adoc`) before that pairing.
+   * A Reference that still has neither is an error (`fc-datatype-unpairable`).
+   * `externalRef` (openFHIR): `reference` becomes `external_ref` (`PARTY_REF`, namespace/scheme
+   * `N/A`), `display` and `identifier` are left out — Bundle enrichment is skipped.
    */
   referenceParty?: "name" | "externalRef";
   /**
@@ -409,6 +420,7 @@ export type EngineProfileKeys =
   | "contextResolution"
   | "textWithoutDisplay"
   | "codeTerminology"
+  | "codeFromHl7ValueSet"
   | "referenceParty"
   | "codeTerminologyFallback"
   | "nonIntegerCount"
@@ -525,6 +537,8 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   textWithoutDisplay: "error",
   // D39 (WP8)
   codeTerminology: "mapping",
+  // D90
+  codeFromHl7ValueSet: "none",
   // D40 (WP8)
   referenceParty: "name",
   // D42-D44 (WP8)
@@ -646,6 +660,8 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   textWithoutDisplay: "skip",
   // D39: openFHIR uses the template value set reference as the terminology id (observed: KDS status elements)
   codeTerminology: "template",
+  // D90: unused under template terminology
+  codeFromHl7ValueSet: "none",
   // D40: openFHIR writes only external_ref for a Reference (observed: 138 PARTY_IDENTIFIED in the oracle outputs, none with a name)
   referenceParty: "externalRef",
   // D42: an EHRbase FLAT `|code` without `|terminology` is `local` (observed: KDS Medikationseintrag name and ingredient codes)

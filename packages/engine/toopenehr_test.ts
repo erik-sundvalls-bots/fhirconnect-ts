@@ -97,6 +97,23 @@ Deno.test("D39 / D40: template value set reference and Reference -> external_ref
   );
 });
 
+Deno.test("D40: Bundle-enriched bare Reference becomes PARTY_IDENTIFIED (spec)", async () => {
+  // Procedure.recorder → PractitionerRole in the same Bundle: demographics.adoc says resolve
+  // the Bundle target; without a demographics service use the FHIR-server id.
+  const j = job("procedure", "lib");
+  const spec = await createFhirconnectAdapter({ profile: "spec", root }).run(j);
+  assert(!spec.error?.includes("fc-datatype-unpairable"), String(spec.error));
+  assert(spec.output, spec.error);
+  const ids = at(spec.output, "composer/identifiers/id");
+  const names = at(spec.output, "composer/name");
+  assert(
+    ids.length > 0 || names.length > 0,
+    `expected composer identifiers or name, got ids=${JSON.stringify(ids)} names=${
+      JSON.stringify(names)
+    }`,
+  );
+});
+
 Deno.test("D41: duplicate context names are an error (spec) or resolved by template id (compat)", async () => {
   // two contexts are named KDS_Person.context; they differ in context.template.id.
   // The bench adapter names the job's file (`contextFile`, not a divergence), so D41 is

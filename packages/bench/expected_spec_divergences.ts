@@ -3,7 +3,7 @@
  *
  * These cases fail the golden replay under `spec` because fhirconnect-ts follows
  * the FHIRconnect / openEHR / FHIR specs (loud D37–D44 / D60–D61 diagnostics),
- * while the oracle succeeds via documented openFHIR quirks. They stay reviewable
+ * while the oracle succeeds via documented openFHIR quirks. D40 Bundle enrichment (spec demographics) removed most bare-Reference jobs; residual ESD-D40 is unresolvable. They stay reviewable
  * here so they do not inflate `failed` and do not hide real engine bugs.
  *
  * Match carefully: only intentional strictness, never silent skips of unknown errors.
