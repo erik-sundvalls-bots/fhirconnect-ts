@@ -382,6 +382,26 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * display `"openFHIR"` to chase IPS/EPS shell oracles — not implemented (D86 sibling).
    */
   authorDisplay?: "composer" | "openfhir-literal";
+  /**
+   * D97: toOpenEhr fan-out of a `reference` (or other rule) that matches several FHIR nodes but
+   * adds no repeating openEHR node itself (`openehr: $reference`, e.g. DiagnosticReport.result).
+   * `occurrence` (spec, `FollowedBy.adoc` 0..n): each match fills its own occurrence of the
+   * first repeating node a descendant writes (one analyte CLUSTER per result Observation).
+   * `merge`: all matches write occurrence 0, later values overwrite earlier ones.
+   */
+  referenceFanOut?: "occurrence" | "merge";
+  /**
+   * D98: FHIR Coding / CodeableConcept into a template node constrained to DV_TEXT.
+   * `mappings` (spec, `DV_TEXT.adoc`): `display`/`text` → value, codings → TERM_MAPPING.
+   * `coded`: write the RM subtype DV_CODED_TEXT with `defining_code` (openFHIR).
+   */
+  textNodeCoding?: "mappings" | "coded";
+  /**
+   * D99: FHIRPath `as(T)` on a repeating element (toOpenEhr). FHIRPath R4 (N1) makes `as` a
+   * singleton operation: `error` (spec) reports the rule and writes nothing; `filter` evaluates
+   * it per item like `ofType(T)` (openFHIR; `Timing.repeat.when.as(Enumeration)`).
+   */
+  asOnCollection?: "error" | "filter";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /**
@@ -532,7 +552,10 @@ export type EngineProfileKeys =
   | "eventEffective"
   | "emptyReasonWithEntries"
   | "documentBundleTimestamp"
-  | "authorDisplay";
+  | "authorDisplay"
+  | "referenceFanOut"
+  | "textNodeCoding"
+  | "asOnCollection";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -705,6 +728,12 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   documentBundleTimestamp: "omit",
   // D107: author follows composer mapping
   authorDisplay: "composer",
+  // D97: one openEHR occurrence per matched referenced resource
+  referenceFanOut: "occurrence",
+  // D98: DV_TEXT node keeps codings as term mappings
+  textNodeCoding: "mappings",
+  // D99: `as(T)` stays a singleton operation
+  asOnCollection: "error",
 };
 
 /**
@@ -843,6 +872,12 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   documentBundleTimestamp: "stamp",
   // D107: do not invent author.display = "openFHIR"
   authorDisplay: "composer",
+  // D97: openFHIR writes every result Observation into one analyte CLUSTER (lib/lab)
+  referenceFanOut: "merge",
+  // D98: DV_TEXT node with a Coding becomes DV_CODED_TEXT (lab Requested test)
+  textNodeCoding: "coded",
+  // D99: `as(T)` on Timing.repeat.when filters per item (KDS dosage events)
+  asOnCollection: "filter",
 };
 
 /** Profile constants for `options.profile`. */

@@ -410,7 +410,12 @@ class Compiler {
       this.#rootsCache.set(archetype, all);
     }
     if (within === undefined || within === "/") return all;
-    return all.filter((n) => n.path === within || n.path.startsWith(within + "/"));
+    const under = all.filter((n) => n.path === within || n.path.startsWith(within + "/"));
+    // A slot path names the archetype root(s) it fills; a deeper occurrence of the same
+    // archetype (CLUSTER.laboratory_test_analyte inside itself) belongs to the inner slot's
+    // own mapping, not to this one (FHIRconnect `slotArchetype`: the model applies at the
+    // slot's openEHR path). Keep only the outermost matches.
+    return under.filter((n) => !under.some((o) => o !== n && n.path.startsWith(o.path + "/")));
   }
 
   compileModel(

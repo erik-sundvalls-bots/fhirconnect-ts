@@ -177,6 +177,9 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D94 | FHIR percent Quantity → DV_PROPORTION | Ratio only (`DV_PROPORTION.adoc`) | accepts Quantity with unit `%` / `percent` as numerator/100 [observed: NEWS2 SpO₂] | (omitted: BUSL) | ? | NEWS2 | `proportionQuantity: 'refuse'` (default) or `'percent'` |
 | D95 | PARTY_IDENTIFIED ↔ Identifier | Reference only (`PARTY_IDENTIFIED.adoc`) | maps `identifiers[0]` ↔ Identifier [observed: medication-order composer] | (omitted: BUSL) | ? | medication-order | `partyIdentifiedIdentifier: 'refuse'` (default) or `'pair'` |
 | D96 | Abstract EVENT with `width` → `effective[x]` | prefer Period (INTERVAL_EVENT) | same lean Period preference; `'point-first'` kept the old dateTime-before-Period registry order | (omitted: BUSL) | ? | interoplab | `eventEffective: 'period-when-width'` (default) or `'point-first'` |
+| D97 | `reference` fan-out that adds no repeating node (`openehr: $reference`, DiagnosticReport.result → analyte CLUSTER) | each of the 0..n matches is its own occurrence of the first repeating node a descendant writes [`FollowedBy.adoc` 0..n; `recurrence/PopulatingAnEntry.adoc`] | every result Observation writes occurrence 0 of one analyte CLUSTER; later values overwrite earlier ones (oracle keeps the last analyte, with an earlier analyte's interpretation) [observed: lib/lab] | (omitted: BUSL) | ? | lib/lab | `referenceFanOut: 'occurrence'` (default) or `'merge'` |
+| D98 | Coding / CodeableConcept into a template node constrained to DV_TEXT | `DV_TEXT.adoc`: `display`/`text` → value, codings → `mappings` (TERM_MAPPING) | writes the RM subtype DV_CODED_TEXT with `defining_code` [observed: lib/lab Requested test / Analyte name, KDS Medikation] | (omitted: BUSL) | ? | lab, Medikationseintrag, Medikationsverabreichung | `textNodeCoding: 'mappings'` (default) or `'coded'` (display-less codings stay D38) |
+| D99 | FHIRPath `as(T)` on a repeating element (toOpenEhr) | FHIRPath R4 (N1): `as` is a singleton operation; a multi-item input is an error (rule reported, nothing written) | evaluated per item like `ofType(T)` [observed: KDS `Timing.repeat.when.as(Enumeration)` → one `Bestimmtes Ereignis` per `when`] | (omitted: BUSL) | ? | Medikationseintrag | `asOnCollection: 'error'` (default) or `'filter'` |
 | D100 | `mappingCode` write path under a BackboneElement slot with `fhirCondition` (e.g. `Composition.section.text`) | inherit the parent's `where()` stamp so each section narrative lands on its own section | same (oracle: one narrative per EPS section) [observed] | (omitted: BUSL) | ? | EPS / IPS sections | `mappingCodeFhirStamp: 'inherit'` (default) or `'bare'` (occurrence-0 only; previous bug) |
 | D101 | `generateNarrative(entry, …)` resource selection | resolve `section.entry[].reference` against Bundle `fullUrl` / id, scoped to the owning section | same (oracle Device table has 1 row) [observed] | (omitted: BUSL) | ? | EPS devices | `narrativeEntryScope: 'section'` (default) or `'bundle'` (profile-scan fallback; previous bug) |
 | D102 | Devices column in `hapi-table` narratives | `DeviceUseStatement.device` is a Reference: resolve → `deviceName` → `type`; only DUS rows | same [observed: Ceramic hip implant] | (omitted: BUSL) | ? | EPS medical devices | `narrativeDeviceColumn: 'reference'` (default) or `'codeable'` (treat `device` as CodeableConcept; previous bug) |
@@ -210,7 +213,7 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
-D46–D59 reserved. **D64–D96** and **D100–D129** are taken. **D97–D99** free (remaining lowest-context leaf fidelity: lab + Medikationseintrag). **Next free id is D97** (or **D130** after D129).
+D46–D59 reserved. **D64–D129** are taken. **D130–D139** are reserved for the lowest-context round (lab / Medikationseintrag / interoplab). **Next free id is D140** (or the first unused id in D130–D139).
 
 ### Fixture-patches (re-sync list)
 
@@ -264,6 +267,17 @@ Evidence for freezing frequency off the HISTORY whole-object codec (no gated fre
 3. **Oracle / openFHIR** (`openfhir@554a83b` `DosageCustomMappings`): `toOpenEhrTimingDaily` writes frequency to FLAT `…/frequenz`; goldens show `DV_QUANTITY` on `timing_daily` `at0003` (`1/d`). No HISTORY-like node (`events`+`origin`) in the committed goldens carries `period` or `duration` (0/105).
 
 **Bug fixes (not divergences):** bare `$archetype` join no longer appends `/` (Studienteilnahme period → study_details collision); `fhirpathTypeBase` maps `*.doseAndRate` → `Dosage.doseAndRate` (Medikationseintrag dose/rate under followedBy); **D25** `reference` fan-out keys referenced resources by openEHR parent occurrence so Laborbericht emits one Observation per analyte CLUSTER (`FollowedBy.adoc` 0..n); **preprocessor `fhirCondition(s)` on slotted models** gate toOpenEhr (`Conditions.adoc` §preprocessor — NEWS2 one Observation per Bundle.entry × slot); **builder `clampGaps` overshoot** reuses the last sibling instead of appending (NEWS2 BP systolic/diastolic).
+
+**Bug fixes, lowest-context round (2026-12-08, not divergences):**
+- **Slot roots.** A `slotArchetype` model is applied only at the outermost template occurrences under its slot path. Before this, CLUSTER.laboratory_test_analyte, which nests itself in the OPT, also compiled at the nested `items[analyte]/items[analyte]` path below the outer slot. That made every Observation write a nested analyte copy (lib/lab). Compile rules across the corpus went from 5135 to 3487, unresolved paths from 1534 to 793, and slot cycles fell.
+- **Archetype root name.** The root is named from its own `node_id` term (`at0000.1` "Generic laboratory report" in a specialisation), not always from `at0000`.
+- **Clamped occurrences stay bound.** When builder `clampGaps` maps a requested occurrence to an existing or new sibling, later writes of the same match join that sibling. Before this, KDS `dosage[1]` text and timing split into two Dosierung CLUSTERs whenever `dosage[0]` wrote nothing.
+- **A fan-out picks the deepest node the template lets repeat.** A node with max 1 doesn't count, so each `Timing.repeat.when` gets its own `at0039` CLUSTER instead of a second `at0026` (max 1) inside one CLUSTER.
+- **`math_function` "actual" is openEHR code 640.** It was written as 145, which is "minimum".
+- **`fhirpathTypeBase` types `*.dosage.timing[.repeat]` as `Timing`.** Before this, typed filters on `repeat.when` found nothing.
+- **toFhir `manual` constant stamps run once per parent occurrence.** interoplab now writes `code.coding` system and display on every component, not only on component[0].
+- **Choice elements hold one type.** The FHIR builder refuses a second `x[x]` type (`fc-fhir-choice-filled`, a warning): interoplab no longer emits both effectivePeriod and effectiveDateTime.
+- **INTERVAL_EVENT `time + width` → Period.end keeps the start's lexical zone and precision.** A zone-less start was shifted through the host time zone and written as UTC `Z`.
 
 ### Spec check: D60/D68 + D38 buckets (2026-12-08)
 

@@ -20,14 +20,14 @@ Deno.test("every oracle (context, OPT) combination compiles or fails with the pi
   assertEquals(got.length, 36);
   // D111–D114 fixture-patches cleared the last D37 compile aborts (person/pseudo/lab).
   assertEquals(got.filter((g) => g.compiled).length, 36);
-  assertEquals(got.reduce((n, g) => n + g.rules, 0), 5135);
+  assertEquals(got.reduce((n, g) => n + g.rules, 0), 3487);
   const sum = got.reduce((a, g) => ({
     node: a.node + g.paths.node,
     attribute: a.attribute + g.paths.attribute,
     "name-mismatch": a["name-mismatch"] + g.paths["name-mismatch"],
     none: a.none + g.paths.none,
   }), { node: 0, attribute: 0, "name-mismatch": 0, none: 0 });
-  assertEquals(sum, { node: 2654, attribute: 358, "name-mismatch": 5, none: 1534 });
+  assertEquals(sum, { node: 1990, attribute: 355, "name-mismatch": 5, none: 793 });
   assertEquals(got.filter((g) => !g.compiled), []);
   // exact per-context snapshot (rules, diagnostics by code, path resolution counts)
   assertEquals(got, expected);
@@ -429,7 +429,7 @@ Deno.test("D37 unresolvedName=skip: all 36 oracle combinations compile; no dangl
     (n, g) => n + (g.diagnostics["warning fc-compile-unresolved-name"] ?? 0),
     0,
   );
-  assertEquals(got.reduce((n, g) => n + g.rules, 0), 5135);
+  assertEquals(got.reduce((n, g) => n + g.rules, 0), 3487);
   assertEquals(dangling, 0);
   assertEquals(
     got.reduce((a, g) => ({
@@ -439,10 +439,10 @@ Deno.test("D37 unresolvedName=skip: all 36 oracle combinations compile; no dangl
       none: a.none + g.paths.none,
     }), { node: 0, attribute: 0, "name-mismatch": 0, none: 0 }),
     {
-      node: 2654,
-      attribute: 358,
+      node: 1990,
+      attribute: 355,
       "name-mismatch": 5,
-      none: 1534,
+      none: 793,
     },
   );
 });

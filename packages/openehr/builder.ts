@@ -101,6 +101,15 @@ export class CompositionBuilder implements OpenEhrBuilder {
     if (this.root._type !== "COMPOSITION") throw new Error("Template root is not a COMPOSITION");
   }
 
+  #aliases = new WeakMap<object, Map<string, Map<number, Any>>>();
+  #clampAlias(parent: object, prefix: string): Map<number, Any> {
+    let byPath = this.#aliases.get(parent);
+    if (!byPath) this.#aliases.set(parent, byPath = new Map());
+    let m = byPath.get(prefix);
+    if (!m) byPath.set(prefix, m = new Map());
+    return m;
+  }
+
   /** `clampGaps`: an index past the last sibling appends instead of failing. */
   ensure(
     path: ArchetypePath,
@@ -143,6 +152,16 @@ export class CompositionBuilder implements OpenEhrBuilder {
         const arr: Any[] = (cur[attr] ??= []);
         const sibs = arr.filter(matchesPred);
         let idx = occurrence[occ++] ?? 0;
+        // A clamped occurrence stays bound to the node it first landed on, so every later write
+        // of the same match joins it (KDS dosage[1] text and timing in one CLUSTER when
+        // dosage[0] wrote nothing) instead of the second write appending a new sibling.
+        const aliases = clampGaps ? this.#clampAlias(cur, prefix) : undefined;
+        const bound = aliases?.get(idx);
+        if (bound && arr.includes(bound)) {
+          cur = bound;
+          continue;
+        }
+        const requested = idx;
         // Overshoot (e.g. Bundle.entry index 6 when only match 0 exists) must reuse the last
         // sibling — clamping to `sibs.length` appended a new node per leaf write (NEWS2 BP
         // systolic/diastolic each spawned their own EVENT). Append remains `idx === sibs.length`.
@@ -162,6 +181,7 @@ export class CompositionBuilder implements OpenEhrBuilder {
           arr.push(created);
           cur = created;
         } else cur = sibs[idx];
+        if (aliases && requested !== idx) aliases.set(requested, cur);
       } else {
         cur = cur[attr] ??= createNode(
           node,

@@ -30,6 +30,10 @@ export function fhirpathTypeBase(base: string): string {
   // Dosage.doseAndRate (and MedicationStatement/Administration.dosage.doseAndRate) is typed
   // on Dosage; fhirpath.js only resolves dose[x]/rate[x] choice filters with that base.
   if (/(?:^|\.)doseAndRate$/.test(cleaned)) return "Dosage.doseAndRate";
+  // Dosage.timing is a Timing; fhirpath.js loses the type below `dosage.timing`, so typed
+  // filters on `repeat.when` (code) found nothing.
+  const timing = /(?:^|\.)dosage\.timing((?:\.repeat)?)$/.exec(cleaned);
+  if (timing) return `Timing${timing[1]}`;
   return cleaned;
 }
 

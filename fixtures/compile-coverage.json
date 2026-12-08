@@ -191,17 +191,17 @@
     "corpus": "core",
     "template": "KDS_Medikationseintrag",
     "compiled": true,
-    "rules": 1671,
+    "rules": 901,
     "errors": [],
     "diagnostics": {
-      "warning fc-compile-openehr-path-unresolved": 665,
-      "warning fc-compile-slot-cycle": 96
+      "warning fc-compile-openehr-path-unresolved": 319,
+      "warning fc-compile-slot-cycle": 44
     },
     "paths": {
-      "node": 746,
+      "node": 440,
       "attribute": 11,
       "name-mismatch": 0,
-      "none": 665
+      "none": 319
     }
   },
   {
@@ -209,16 +209,16 @@
     "corpus": "core",
     "template": "KDS_Medikamentenverabreichungen",
     "compiled": true,
-    "rules": 70,
+    "rules": 57,
     "errors": [],
     "diagnostics": {
-      "warning fc-compile-openehr-path-unresolved": 17
+      "warning fc-compile-openehr-path-unresolved": 6
     },
     "paths": {
-      "node": 46,
+      "node": 44,
       "attribute": 8,
       "name-mismatch": 0,
-      "none": 17
+      "none": 6
     }
   },
   {
@@ -496,17 +496,17 @@
     "corpus": "lib",
     "template": "KDS_Medikationseintrag",
     "compiled": true,
-    "rules": 1669,
+    "rules": 899,
     "errors": [],
     "diagnostics": {
-      "warning fc-compile-openehr-path-unresolved": 665,
-      "warning fc-compile-slot-cycle": 96
+      "warning fc-compile-openehr-path-unresolved": 319,
+      "warning fc-compile-slot-cycle": 44
     },
     "paths": {
-      "node": 744,
+      "node": 438,
       "attribute": 11,
       "name-mismatch": 0,
-      "none": 665
+      "none": 319
     }
   },
   {
@@ -514,17 +514,17 @@
     "corpus": "lib",
     "template": "KDS_Medikamentenverabreichungen",
     "compiled": true,
-    "rules": 152,
+    "rules": 113,
     "errors": [],
     "diagnostics": {
-      "warning fc-compile-openehr-path-unresolved": 58,
-      "warning fc-compile-slot-cycle": 6
+      "warning fc-compile-openehr-path-unresolved": 33,
+      "warning fc-compile-slot-cycle": 3
     },
     "paths": {
-      "node": 76,
+      "node": 66,
       "attribute": 10,
       "name-mismatch": 0,
-      "none": 58
+      "none": 33
     }
   },
   {
@@ -599,17 +599,17 @@
     "corpus": "lib",
     "template": "EHDS - Laboratory report",
     "compiled": true,
-    "rules": 168,
+    "rules": 112,
     "errors": [],
     "diagnostics": {
-      "warning fc-compile-openehr-path-unresolved": 39,
-      "warning fc-compile-slot-cycle": 4
+      "warning fc-compile-openehr-path-unresolved": 26,
+      "warning fc-compile-slot-cycle": 1
     },
     "paths": {
-      "node": 95,
-      "attribute": 32,
+      "node": 55,
+      "attribute": 29,
       "name-mismatch": 0,
-      "none": 39
+      "none": 26
     }
   }
 ]

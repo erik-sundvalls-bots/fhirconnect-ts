@@ -541,6 +541,24 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
     values: ["composer", "openfhir-literal"],
     rationale: "Composition.author.display vs composer",
   },
+  {
+    id: "D97",
+    option: "referenceFanOut",
+    values: ["occurrence", "merge"],
+    rationale: "Several referenced resources under one openEHR path: own occurrence or merged",
+  },
+  {
+    id: "D98",
+    option: "textNodeCoding",
+    values: ["mappings", "coded"],
+    rationale: "Coding into a DV_TEXT node: term mappings or DV_CODED_TEXT subtype",
+  },
+  {
+    id: "D99",
+    option: "asOnCollection",
+    values: ["error", "filter"],
+    rationale: "FHIRPath as(T) on a repeating element: singleton error or per-item filter",
+  },
 ] as const;
 
 /** Live catalogue: registry rows filled with current profile defaults. */
