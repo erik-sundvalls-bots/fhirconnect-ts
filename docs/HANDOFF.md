@@ -330,6 +330,13 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - D90 would clear **43** HL7-ValueSet D39 jobs if enabled — stays opt-in. `pseudo_person` compat **0.731** not liftably vs these goldens (D126).
 - Bench unchanged: spec **0.789** / exp **200**; compat **0.892**. Next free D-id **D130**.
 
+### Update after D140–D144 (compat parity) (2026-12-08)
+
+- Grouped compat-vs-oracle leaf diffs by root cause (lab/ and Medikationseintrag left to another worker). New compat options: D140 date → `T00:00:00`, D141 followedBy parent value to FHIR, D98 (`textNodeCoding`, from #59) widened to coded concepts into DATA_VALUE choices (D142 was folded into it and is unused), D143 openEHR rubric values, D144 wall-clock `start_time`; D34 got its option (`definingCodePreferredTerm`); D10 language = OPT language.
+- Bugs fixed in both profiles: composition name uses the root name constraint / specialised `at0000.x` term (Diagnose, Laborbericht, Studienteilnahme, Person); `math_function` default code `640`.
+- `bench:matrix` vs oracle: compat **0.885 → 0.920**, spec **0.500 → 0.502**. Golden: compat **0.893 → 0.920**, spec **0.789 → 0.792**, exp **199**.
+- Perf: template `resolve` reuses parsed node paths, `asCanonical` memoised — EPS tofhir cold **287 → ~170 ms**, warm **49 → 24 ms**. Next free D-id **D145**.
+
 ## Critical path
 
 The compiler and both executors are on `main`. Next week is about **raising full-corpus F1**, not about unblocking stubs.

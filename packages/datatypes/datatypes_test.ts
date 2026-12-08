@@ -1044,3 +1044,15 @@ Deno.test("DV_TEXT <-> code (EventTiming / when.as(Enumeration))", () => {
   assertEquals(good(c.toFhir({ _type: "DV_TEXT", value: "CD" }, ctx())).value, "CD");
   assertEquals(good(c.toOpenEhr("HS", ctx())).value, { _type: "DV_TEXT", value: "HS" });
 });
+
+Deno.test("D140: a FHIR date into DV_DATE_TIME keeps its lexical form or gains T00:00:00", () => {
+  const c = reg.get("DV_DATE_TIME", "dateTime")!;
+  const keep = c.toOpenEhr("2024-02-14", ctx());
+  const mid = c.toOpenEhr("2024-02-14", ctx({ dateOnlyMidnight: true }));
+  assert(keep.ok && mid.ok);
+  assertEquals((keep.value as { value: string }).value, "2024-02-14");
+  assertEquals((mid.value as { value: string }).value, "2024-02-14T00:00:00");
+  const full = c.toOpenEhr("2024-02-14T10:00:00+01:00", ctx({ dateOnlyMidnight: true }));
+  assert(full.ok);
+  assertEquals((full.value as { value: string }).value, "2024-02-14T10:00:00+01:00");
+});
