@@ -193,10 +193,20 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D117 | Compat pseudo F1 drop after applying previously skipped extensions | exact name resolution | under skip, cluster/composition slots were omitted; after D112–D113 they run and diverge from oracle leaves | (omitted: BUSL) | ? | pseudo | documentation — not an engine bug; leaf fidelity out of scope |
 | D118 | No engine name-resolution bug in the D37 bucket | lookup by `metadata.name` (+ archetype-id fallback for models) | hyphen/underscore and prefix typos are corpus, not resolver soft-match | (omitted: BUSL) | ? | compile | **no code change** — keep strict lookup; leniency remains `unresolvedName: skip` |
 | D119 | Compile coverage pins after D111–D114 | n/a | 33→36 compiled; 4855→5135 rules; dangling warnings 9→0 under skip | (omitted: BUSL) | ? | compile corpus | pin update only |
+| D120 | D39 FHIR `code` → DV_CODED_TEXT without mapping terminology (140 jobs) | mapping must name terminology (`DV_CODED_TEXT.adoc` / codec); no FHIR `code` table | openFHIR uses OPT `C_CODE_REFERENCE` URI (`codeTerminology: template`) | (omitted: BUSL) | ? | status/gender/address.type across Vitalstatus, Fall, Laborbericht, person, pseudo, Medikationseintrag | **genuine** — keep `codeTerminology: mapping`; do **not** patch mappings with invented terminology (openFHIR convenience) |
+| D121 | D39 subset on HL7 `ValueSet/$expand` OPT nodes (43 jobs) | same as D120 | D90 `codeFromHl7ValueSet: hl7-system` derives `http://hl7.org/fhir/X` (clears Vitalstatus+Laborbericht only) | (omitted: BUSL) | ? | Vitalstatus `Observation.status`, Laborbericht `DiagnosticReport.status` | **option remains** — not default; not a fixture edit |
+| D122 | Residual ESD-D40 bare Reference (1 job) | display/identifier or Bundle demographics | openFHIR `external_ref` N/A | (omitted: BUSL) | ? | Medikationseintrag `informationSource` → `Patient/…` absent from Bundle | **genuine** — unresolvable |
+| D123 | Residual ESD-D44 CodeableConcept without coding (1 job) | `defining_code` mandatory on DV_CODED_TEXT | openFHIR omit / DV_TEXT fallback | (omitted: BUSL) | ? | Medikationseintrag `Medication.code` text-only | **genuine** |
+| D124 | Residual ESD-D61 unresolved `link` (2 jobs) | no fallback target | openFHIR never runs `link` (D62) | (omitted: BUSL) | ? | Medikationseintrag `partOf` → `Procedure/…` absent from Bundle | **genuine** |
+| D125 | Residual ESD-D43 fractional Quantity → DV_COUNT (1 job) | magnitude Integer | openFHIR skips | (omitted: BUSL) | ? | NEWS2 temperature 37.5 | **genuine** |
+| D126 | `pseudo_person` compat F1 0.731 after D112–D113 | exact name resolution applies cluster/composition slots | oracle goldens were produced under openFHIR skip of dangling names → fewer leaves | (omitted: BUSL) | ? | pseudo | **no legitimate F1 lift vs these goldens** — extras are real mapped content; suppressing them would be openFHIR skip convenience |
+| D127 | D39/D40/D44/D61/D43 audit: no engine bug | lookup/hints already use OPT local `valueSet.terminology`; Bundle enrichment already on | n/a | n/a | n/a | engine | **no code change** |
+| D128 | Five-lowest contexts left alone this round | n/a | n/a | n/a | n/a | lab, Medikationseintrag×2, NEWS2, interoplab | coordination — D93–D99 |
+| D129 | Bench flat after D120–D128 (docs-only) | n/a | n/a | n/a | n/a | harness | pin/doc update only — mean F1 unchanged |
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
-D46–D59 reserved. **D64–D89**, **D90–D92**, **D100–D119** are taken. **D93–D99** reserved for another agent (lowest non-IPS/EPS contexts — leaf fidelity, not these D37 name patches). **Next free id is D120**.
+D46–D59 reserved. **D64–D89**, **D90–D92**, **D100–D129** are taken. **D93–D99** reserved for another agent (lowest non-IPS/EPS contexts). **Next free id is D130**.
 
 ### Fixture-patches (re-sync list)
 
@@ -210,6 +220,8 @@ Apply after `deno task bench:stage` / mapping-lib re-vendor so D37 aborts do not
 | patch-D113 | (b) | `…/person_pseudo/KDS_composition.yml`, `KDS_pseudo_admin_person.yml` | `COMPOSITION.person.v1` → `COMPOSITION.person.v0` |
 | patch-D114 | (b) | `…/EEHRxF/lab/bundle/lab.context.yml`, `lab_result.yml` | `report-result` → `report_result` in DiagnosticReport mapping name |
 
+No new fixture-patches in D120–D129 (D39/residuals audit found no clear corpus defects).
+
 ### D37 audit (2026-12-08) — 76 expected jobs classified
 
 | class | jobs | contexts | verdict |
@@ -220,6 +232,21 @@ Apply after `deno task bench:stage` / mapping-lib re-vendor so D37 aborts do not
 | **(d)** genuine spec-strict divergence | **0** | — | no residual D37; ESD-D37 removed |
 
 Spec cite: `context-mappings.adoc` § Archetypes & Extensions + `basics/main.adoc` Metadata (`metadata.name` unique id). Leniency stays `unresolvedName: 'skip'` (`openfhir-compat`).
+
+### D39 + residual ESD audit (2026-12-08) — D120–D129
+
+| bucket | jobs | class | paths / notes | action |
+|---|---|---|---|---|
+| **ESD-D39** | **140** | **genuine** (0 corpus defect, 0 engine bug) | `Observation.status` (16), `DiagnosticReport.status` (27), `Encounter.status`+`location.status` (25), `Patient.gender` / `address.type` (46), `MedicationStatement.status` (26) | keep loud; ESD stays |
+| └ HL7 ValueSet subset | 43 | still genuine under defaults; optionally D90 | Vitalstatus + Laborbericht only | `codeFromHl7ValueSet: hl7-system` opt-in (D121) |
+| └ MII / other ValueSet | 97 | genuine | Fall, person, pseudo, Medikationseintrag | need mapping terminology or `codeTerminology: template` |
+| **ESD-D40** | **1** | **genuine** | `MedicationStatement.informationSource` → Patient not in Bundle | leave |
+| **ESD-D44** | **1** | **genuine** | `Medication.code` text-only | leave |
+| **ESD-D61** | **2** | **genuine** | `partOf` → Procedure not in Bundle | leave |
+| **ESD-D43** | **1** | **genuine** | NEWS2 Qty 37.5 → DV_COUNT | leave |
+| **pseudo compat** | n/a | not a defect | F1 0.731 = high recall, low precision from applying D112–D113 slots the oracle never ran | no F1 chase (D126) |
+
+Five lowest at audit time (left alone / D128): `lib/lab`, `lib|core/KDS_medikationseintrag`, `NEWS2`, `interoplab`.
 
 ### D87 research note (HISTORY ↔ Timing.frequency) — **no-go**, 2026-12-08
 

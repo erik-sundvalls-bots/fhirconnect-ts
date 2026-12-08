@@ -34,16 +34,16 @@ function codeIs(error: string, code: string): boolean {
 export const EXPECTED_SPEC_DIVERGENCES: readonly ExpectedSpecDivergence[] = [
   {
     id: "ESD-D39-code-terminology",
-    dids: ["D39"],
+    dids: ["D39", "D120", "D121"],
     reason:
-      "FHIR `code` → DV_CODED_TEXT needs a terminology id from the mapping (spec). openFHIR invents one from the template value set (D39 template).",
+      "FHIR `code` → DV_CODED_TEXT needs mapping terminology (D120; no FHIR `code` table). openFHIR uses OPT ValueSet URI (template). D90 hl7-system optionally clears 43 HL7-bound jobs — not default.",
     match: (_job, error) => codeIs(error, "fc-datatype-missing-hint"),
   },
   {
     id: "ESD-D40-reference-party",
-    dids: ["D40"],
+    dids: ["D40", "D122"],
     reason:
-      "Bare FHIR Reference (no display/identifier) cannot become PARTY_IDENTIFIED under the spec. openFHIR writes external_ref (D40 externalRef).",
+      "Bare FHIR Reference (no display/identifier; Bundle target absent) cannot become PARTY_IDENTIFIED under the spec (D122). openFHIR writes external_ref.",
     match: (_job, error) =>
       codeIs(error, "fc-datatype-unpairable") &&
       /neither display nor identifier|resolve `reference`/i.test(error),
@@ -58,16 +58,17 @@ export const EXPECTED_SPEC_DIVERGENCES: readonly ExpectedSpecDivergence[] = [
   },
   {
     id: "ESD-D43-non-integer-count",
-    dids: ["D43"],
-    reason: "Fractional Quantity into DV_COUNT is an error under the spec. openFHIR skips (D43).",
+    dids: ["D43", "D125"],
+    reason:
+      "Fractional Quantity into DV_COUNT is an error under the spec (D125 NEWS2). openFHIR skips.",
     match: (_job, error) =>
       codeIs(error, "fc-datatype-invalid") && /DV_COUNT needs an integer/i.test(error),
   },
   {
     id: "ESD-D44-concept-without-coding",
-    dids: ["D44"],
+    dids: ["D44", "D123"],
     reason:
-      "CodeableConcept without coding cannot become DV_CODED_TEXT under the spec. openFHIR skips or falls back (D44).",
+      "CodeableConcept without coding cannot become DV_CODED_TEXT under the spec (D123). openFHIR skips or falls back.",
     match: (_job, error) => codeIs(error, "fc-datatype-invalid") && /without coding/i.test(error),
   },
   {
@@ -81,9 +82,9 @@ export const EXPECTED_SPEC_DIVERGENCES: readonly ExpectedSpecDivergence[] = [
   },
   {
     id: "ESD-D61-unresolved-link",
-    dids: ["D61"],
+    dids: ["D61", "D124"],
     reason:
-      "Unresolved `link` Reference is an error under spec (D61). openFHIR never executes link (D62 ignore).",
+      "Unresolved `link` Reference is an error under spec (D124; target absent from Bundle). openFHIR never executes link (D62).",
     match: (_job, error) => codeIs(error, "fc-engine-link"),
   },
 ];
