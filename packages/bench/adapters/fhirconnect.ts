@@ -114,6 +114,8 @@ export function createFhirconnectAdapter(
       unresolvedName: d.unresolvedName,
       missingTemplateNode: d.missingTemplateNode,
       contextResolution: d.contextResolution,
+      nameMismatchResolve: d.nameMismatchResolve,
+      slotNameMismatch: d.slotNameMismatch,
       // the job names its context file: two files may share a name (KDS_Person.context)
       contextFile: contextPath,
     });

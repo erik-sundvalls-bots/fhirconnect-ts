@@ -167,6 +167,9 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D84 | `ratio_to_dosage` toFhir | emit Rate as Ratio | KDS Medikationseintrag tofhir goldens never contain `rateRatio` [observed: 0/55] | (omitted: BUSL) | ? | KDS dosage | `ratioToFhir: 'emit'` (default) or `'skip'` |
 | D85 | `dosageDurationToAdministrationDuration` toFhir | emit `Timing.repeat.duration` | no Medikationseintrag tofhir oracle has `duration`/`durationUnit` [observed: 0/55] | (omitted: BUSL) | ? | KDS dosage | `dosageDurationToFhir: 'emit'` (default) or `'omit'` |
 | D86 | IPS slotContext tofhir oracle | full slotContext / section entries | oracle is a Composition-shell `document` Bundle (no sections) [observed: n=2] | (omitted: BUSL) | ? | IPS | `ipsOracleStub: 'full'` (default; document-only — `match-stub` not implemented) |
+| D87 | `Timing.repeat.frequency` / `frequencyMax` / `when` on HISTORY ↔ Timing | **not specified** — `HISTORY.adoc` is WIP (title + links only at pin `5046a6d`); `data-mappings.adoc` says Timing ↔ HISTORY + `timing_daily` / `timing_nondaily` is still a `PROGRAMMED_MAPPING` for a later FHIRconnect version. openEHR `HISTORY` has only `origin` / `period` / `duration` / `events` / `summary` — no frequency slot (RM `period` = sample spacing, not “N times per unit”) | frequency lands only on `CLUSTER.timing_daily` `items[at0003]` via `timingToDaily` [observed: openFHIR `DosageCustomMappings`; 32 Medikationseintrag oracles; 0/105 HISTORY-like nodes carry `period`/`duration`] | (omitted: BUSL) | ? | KDS dosage | `historyTimingFrequency: 'mapping-code'` (default / freeze) or `'refuse'` (document-only — codec already keeps frequency off HISTORY) |
+| D88 | openEHR path `name/value` vs OPT constrained name | exact match — `sub-contexts.adoc` writes `name/value='Problem List'` (the OPT text); no soft/suffix rule | IPS mapping-lib uses `IPS Problem List` while the OPT constrains `Problem List` (and siblings) — id hits, name misses → `name-mismatch` [observed] | (omitted: BUSL) | ? | IPS sections | `nameMismatchResolve: 'none'` (spec default) or `'unique-suffix'` (`openfhir-compat`: bind the unique trailing-phrase OPT name) |
+| D89 | `slotContext` / `slotArchetype` under a residual name-mismatch | do not invent a composition-root within (slot must bind the named SECTION) | previous engine fell back to composition root → SECTION.adhoc compiled ×14 per IPS slot (emptyReason / code multiset) [observed] | (omitted: BUSL) | ? | IPS | `slotNameMismatch: 'skip'` (default, both profiles — fan-out is a bug) or `'fan-out'` (legacy) |
 | D90 | FHIR `code` → DV_CODED_TEXT terminology from an HL7 `ValueSet/$expand` OPT constraint | spec silent on bare `code` (only Coding.system in `CODE_PHRASE.adoc`); error without a mapping hint | uses `ValueSet/$expand?url=…` verbatim as TERMINOLOGY_ID (D39 `template`) [observed] | (omitted: BUSL) | ? | n/a | `codeFromHl7ValueSet: 'none'` (default) or `'hl7-system'` (derive `http://hl7.org/fhir/X` from `http://hl7.org/fhir/ValueSet/X` only) |
 | D91 | Coding without `display` → DV_TEXT via `code` | `DV_TEXT.adoc` Coding table has no `code`→`value` row; `DV_CODED_TEXT.adoc` does (`code` when `display` empty) | openFHIR omits the leaf (D38 skip) [observed: Medikationsverabreichung] | (omitted: BUSL) | ? | n/a | `textWithoutDisplay: 'code'` (opt-in; default stays `error`) |
 | D92 | Registered `mappingCode` declines on toOpenEhr (optional Timing fields) | PROGRAMMED silent (`concept-mappings.adoc`); `Fail.adoc` is about mandatory 1..1 children, not optional `Timing.repeat.duration` | DosageCustomMappings returns null when duration absent [observed: all 32 ESD-D60 jobs are `dosageDurationToAdministrationDuration wrote nothing`] | (omitted: BUSL) | ? | KDS dosage | same `mappingCodeEmpty` as D68 (`error` default / `skip` compat) wired for toOpenEhr |
@@ -175,10 +178,26 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D102 | Devices column in `hapi-table` narratives | `DeviceUseStatement.device` is a Reference: resolve → `deviceName` → `type`; only DUS rows | same [observed: Ceramic hip implant] | (omitted: BUSL) | ? | EPS medical devices | `narrativeDeviceColumn: 'reference'` (default) or `'codeable'` (treat `device` as CodeableConcept; previous bug) |
 | D103 | `generateNarrative` with an empty resource list under `narrativeFailure: 'error'` | write nothing; warning `fc-engine-narrative` | openFHIR `skip` already writes nothing [observed] | (omitted: BUSL) | ? | n/a | `emptyNarrative: 'omit'` (default) or `'placeholder'` (`<h5>…</h5><p/>`, previous behaviour) |
 | D104 | Illegal XML 1.0 characters in narrative text (e.g. U+0001) | strip before entity-escaping | same (XHTML Narrative must be well-formed) | (omitted: BUSL) | ? | n/a | `narrativeXml: 'strip'` (default) or `'keep'` (entity-escape only) |
+| D105 | `Composition.section.emptyReason` when the section already has `entry` | keep mapped absence/exclusion | optional scrub when entries exist (hurts EPS emptyReason leaves if enabled) [observed] | (omitted: BUSL) | ? | IPS/EPS | `emptyReasonWithEntries: 'always'` (default, both) or `'entries-block'` |
+| D106 | Document Bundle `timestamp` under D83 | none when `documentBundleMeta: 'none'` | openFHIR stamps wall-clock `Bundle.timestamp` [observed: IPS/EPS]; scored via `OPENFHIR_COMPAT_IGNORE` like `start_time` | (omitted: BUSL) | ? | IPS/EPS | `documentBundleTimestamp: 'omit'` (spec) or `'stamp'` (`openfhir-compat` with openFHIR meta) |
+| D107 | `Composition.author.display` vs composer | map composer | IPS/EPS shell oracles invent `author.display = "openFHIR"` [observed] | (omitted: BUSL) | ? | IPS/EPS | `authorDisplay: 'composer'` (default; `'openfhir-literal'` not implemented — D86 sibling) |
+| D108 | IPS tofhir clinical extras vs Composition-shell oracle | full slotContext output (D86 `full`) | oracle is a 12–13 leaf document shell (no `section`) [observed: n=2]; remaining precision gap after D88/D89 | (omitted: BUSL) | ? | IPS | documentation-only under D86 — no stub-matching |
+| D109 | Compile coverage after D88/D89 | n/a | rule/path pins drop when SECTION.adhoc fan-out stops (5328→4801 rules; name-mismatch 137→3) | (omitted: BUSL) | ? | compile corpus | pin update only |
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
-D46–D59 reserved. **D64–D86**, **D90–D92**, and **D100–D104** are taken. **D87–D89** and **D93–D99** free (IPS line uses D87–D89 / D105–D109). **Next free id is D93** (or D110 after D109).
+D46–D59 reserved. **D64–D89**, **D90–D92**, and **D100–D109** are taken. **D93–D99** reserved for another agent. **Next free id is D110**.
+
+### D87 research note (HISTORY ↔ Timing.frequency) — **no-go**, 2026-12-08
+
+Evidence for freezing frequency off the HISTORY whole-object codec (no gated frequency-on-HISTORY mode):
+
+1. **Spec** (`SevKohler/FHIRconnect-spec@5046a6d`):
+   - `modules/ROOT/pages/types-of-mappings/data-type/HISTORY.adoc` body is only `== TIMING` / `WIP` plus FHIR Timing and openEHR HISTORY links — **no field table**, no `frequency`.
+   - `data-mappings.adoc` § Dosage and Timing: Timing “relates to” HISTORY + CKM Timing-daily / Timing non-daily; “covered with a `PROGRAMMED_MAPPING`” and “should be covered in more detail as part of the next version”.
+   - Unmerged `Dosage.adoc` draft (branch `add_dosage_mapping`) maps `timing.repeat.frequency` → `CLUSTER.timing_daily` `items[at0003]`, not HISTORY.
+2. **RM**: `HISTORY` properties are `origin`, `period`, `duration`, `summary`, `events` (+ `is_periodic()`). FHIR `Timing.repeat.frequency` is a count-per-period; it does not fit `HISTORY.period` (DV_DURATION sample spacing) or any other HISTORY attribute (`openehr://spec/type/RM/HISTORY`).
+3. **Oracle / openFHIR** (`openfhir@554a83b` `DosageCustomMappings`): `toOpenEhrTimingDaily` writes frequency to FLAT `…/frequenz`; goldens show `DV_QUANTITY` on `timing_daily` `at0003` (`1/d`). No HISTORY-like node (`events`+`origin`) in the committed goldens carries `period` or `duration` (0/105).
 
 **Bug fixes (not divergences):** bare `$archetype` join no longer appends `/` (Studienteilnahme period → study_details collision); `fhirpathTypeBase` maps `*.doseAndRate` → `Dosage.doseAndRate` (Medikationseintrag dose/rate under followedBy); **D25** `reference` fan-out keys referenced resources by openEHR parent occurrence so Laborbericht emits one Observation per analyte CLUSTER (`FollowedBy.adoc` 0..n).
 
@@ -199,7 +218,7 @@ Four oracle (context, OPT) combos fail with `unresolvedName: 'error'` because th
 | core | `KDS_Person.context` (pseudo) | `KDS_person_pseudo_cluster.v1`, `COMPOSITION.person.v1` | `person_pseudo_cluster.v1`; model is `COMPOSITION.person.v0` |
 | lib | `eehrxf_lab.context` | `COMPOSITION.report-result.v1.DiagnosticReport` | `COMPOSITION.report-result.v1.Composition` |
 
-openFHIR drops dangling names (`unresolvedName: 'skip'`). Inventing aliases would be a new divergence (D87+); not added — keep the loud D37 pin.
+openFHIR drops dangling names (`unresolvedName: 'skip'`). Inventing aliases would be a new divergence (D105+); not added — keep the loud D37 pin.
 
 
 ### Spec check: D37 / D39 / D40 expected-divergence buckets (2026-12-08)

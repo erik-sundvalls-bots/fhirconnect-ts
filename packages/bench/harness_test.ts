@@ -37,9 +37,9 @@ Deno.test("golden replay of fhirconnect-ts pins current engine coverage (spec)",
   assertEquals(report.n, 561);
   assertEquals(report.byContext.length, 34);
   // pinned against `deno task bench -- --golden-only` (engine profile spec, semdiff openfhir-compat)
-  assertEquals(report.meanF1, 0.685);
+  assertEquals(report.meanF1, 0.687);
   assertEquals(report.meanRecall, 0.696);
-  assertEquals(report.meanPrecision, 0.841);
+  assertEquals(report.meanPrecision, 0.843);
   // Loud D37–D44 / D60–D61 errors stay on the case; expected_spec_divergences excludes them from failed.
   assertEquals(report.failed, 0);
   assertEquals(report.expectedDivergences, 231);
@@ -49,7 +49,7 @@ Deno.test("golden replay of fhirconnect-ts pins current engine coverage (spec)",
   const toOpenEhr = report.cases.filter((c) => c.direction === "toopenehr");
   assertEquals(toFhir.length, 192);
   assertEquals(toOpenEhr.length, 369);
-  assertEquals(mean(toFhir.map((c) => c.f1)), 0.666);
+  assertEquals(mean(toFhir.map((c) => c.f1)), 0.672);
   assertEquals(mean(toOpenEhr.map((c) => c.f1)), 0.695);
   assertEquals(report.byContext.filter((c) => c.meanF1 > 0.95).length, 3);
 });
@@ -65,7 +65,7 @@ Deno.test("golden replay of fhirconnect-ts pins current engine coverage (openfhi
   assertEquals(report.failed, 0);
   assertEquals(
     mean(report.cases.filter((c) => c.direction === "tofhir").map((c) => c.f1)),
-    0.858,
+    0.859,
   );
   assertEquals(
     mean(report.cases.filter((c) => c.direction === "toopenehr").map((c) => c.f1)),

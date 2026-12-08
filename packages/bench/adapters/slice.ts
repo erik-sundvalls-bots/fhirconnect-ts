@@ -80,6 +80,8 @@ export function createSliceAdapter(options: SliceAdapterOptions): EngineAdapter 
             caretSemantics: d.caretSemantics,
             unresolvedName: d.unresolvedName,
             missingTemplateNode: d.missingTemplateNode,
+            nameMismatchResolve: d.nameMismatchResolve,
+            slotNameMismatch: d.slotNameMismatch,
           });
           if (!c.program) {
             const e = c.diagnostics.find((x) => x.severity === "error");

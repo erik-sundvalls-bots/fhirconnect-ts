@@ -321,6 +321,45 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * implemented (would suppress clinical entries to chase a Composition-shell oracle).
    */
   ipsOracleStub?: "full" | "match-stub";
+  /**
+   * D87: where `Timing.repeat.frequency` / related schedule fields live relative to HISTORY ↔ Timing.
+   * `mapping-code` (default / freeze): keep on `timingToDaily` / `timingNonDaily` — HISTORY.adoc
+   * is WIP and openEHR HISTORY has no frequency attribute. `refuse` is document-only (same
+   * runtime: the HISTORY codec never maps frequency). Do not add a frequency-on-HISTORY mode.
+   */
+  historyTimingFrequency?: "mapping-code" | "refuse";
+  /**
+   * D88: resolve openEHR `name/value` mismatches to a unique template node whose constrained name
+   * is a trailing phrase of the wanted name (IPS `IPS Problem List` → OPT `Problem List`).
+   * `none` (spec default): exact name only (`sub-contexts.adoc` uses OPT names verbatim).
+   * `unique-suffix` (openFHIR-compat): bind the unique trailing-phrase node.
+   */
+  nameMismatchResolve?: "none" | "unique-suffix";
+  /**
+   * D89: `slotContext` / `slotArchetype` when the parent path is still a name-mismatch.
+   * `skip` (default, both profiles): do not compile under the composition root (prevents
+   * SECTION.adhoc fan-out — bug under any reading). `fan-out`: legacy multiply-across-all-sections.
+   */
+  slotNameMismatch?: "skip" | "fan-out";
+  /**
+   * D105: section `emptyReason` when the section already has `entry` references.
+   * `always` (default): honour the mapped absence/exclusion slots as written.
+   * `entries-block`: omit emptyReason writes on sections that already list entries (IPS flat
+   * goldens otherwise get emptyReason alongside clinical entries from absence archetypes).
+   */
+  emptyReasonWithEntries?: "always" | "entries-block";
+  /**
+   * D106: complete D83 document Bundle envelope — also set `Bundle.timestamp` (ISO now) when
+   * `documentBundleMeta: 'openfhir'`. `stamp` (default under openfhir meta path) or `omit`.
+   * Spec `documentBundleMeta: 'none'` never stamps timestamp.
+   */
+  documentBundleTimestamp?: "omit" | "stamp";
+  /**
+   * D107: Composition.author.display vs openEHR composer. `composer` (default): map the
+   * composition author from composer (Max Mustermann / …). `openfhir-literal` would invent
+   * display `"openFHIR"` to chase IPS/EPS shell oracles — not implemented (D86 sibling).
+   */
+  authorDisplay?: "composer" | "openfhir-literal";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /**
@@ -461,7 +500,13 @@ export type EngineProfileKeys =
   | "documentBundleMeta"
   | "ratioToFhir"
   | "dosageDurationToFhir"
-  | "ipsOracleStub";
+  | "ipsOracleStub"
+  | "historyTimingFrequency"
+  | "nameMismatchResolve"
+  | "slotNameMismatch"
+  | "emptyReasonWithEntries"
+  | "documentBundleTimestamp"
+  | "authorDisplay";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -615,6 +660,17 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   dosageDurationToFhir: "emit",
   // D86
   ipsOracleStub: "full",
+  // D87: freeze frequency on timingToDaily mappingCodes (not HISTORY)
+  historyTimingFrequency: "mapping-code",
+  // D88 / D89: exact name/value (spec); never fan out slots on residual mismatch
+  nameMismatchResolve: "none",
+  slotNameMismatch: "skip",
+  // D105: keep mapped emptyReason even when entries exist
+  emptyReasonWithEntries: "always",
+  // D106: no document meta under spec
+  documentBundleTimestamp: "omit",
+  // D107: author follows composer mapping
+  authorDisplay: "composer",
 };
 
 /**
@@ -734,6 +790,17 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   dosageDurationToFhir: "omit",
   // D86: IPS slotContext goldens are Composition-shell stubs; keep full clinical output
   ipsOracleStub: "full",
+  // D87: same freeze — openFHIR also keeps frequency on timingToDaily
+  historyTimingFrequency: "mapping-code",
+  // D88 / D89: same correct scoping as spec (IPS `IPS …` → OPT bare names)
+  nameMismatchResolve: "unique-suffix",
+  slotNameMismatch: "skip",
+  // D105: keep mapped emptyReason (entries-block hurts EPS section emptyReason leaves)
+  emptyReasonWithEntries: "always",
+  // D106: stamp Bundle.timestamp with openFHIR document meta (scored via semdiff ignore)
+  documentBundleTimestamp: "stamp",
+  // D107: do not invent author.display = "openFHIR"
+  authorDisplay: "composer",
 };
 
 /** Profile constants for `options.profile`. */

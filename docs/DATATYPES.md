@@ -28,7 +28,7 @@ One `Codec` per (openEHR RM type, FHIR R4 type) pair, both directions, looked up
 | `POINT_EVENT` | `dateTime`, `instant`, `date`, `time` | whole-object: `time` ↔ temporal; optional `math_function=actual` (D76) |
 | `INTERVAL_EVENT` | `Period` | `time` → `start`, `width` → `end` (D72 event pairing / EVENT.adoc) |
 | `EVENT` | same as POINT / Period | FHIR type chooses POINT vs INTERVAL (EVENT.adoc) |
-| `HISTORY` | `Timing` | WIP: default `Timing.event[]` ↔ POINT_EVENTs (D80); D81 can map period/duration/boundsPeriod; frequency/when stay on `timingToDaily` mappingCodes |
+| `HISTORY` | `Timing` | WIP: default `Timing.event[]` ↔ POINT_EVENTs (D80); D81 can map period/duration/boundsPeriod; frequency/when stay on `timingToDaily` mappingCodes (**D87 freeze** — do not move onto this codec) |
 | `DV_INTERVAL` | `Range` (quantity), `Period` | `Period` refused unless `intervalOf` names `DV_DATE_TIME`/`DV_DATE` (D28) |
 | `DV_ORDINAL`, `DV_SCALE` | `CodeableConcept`, `Quantity` (D72) | `value` is not in FHIR CodeableConcept: `ordinalValue` restores it (R04); Quantity carries only the numeric score |
 | `DV_MULTIMEDIA`, `DV_PARSABLE` | `Attachment` | `hash` only for SHA-1; `DV_PARSABLE` needs a media type formalism or `contentType` |
@@ -64,4 +64,8 @@ default), live on `SPEC_DEFAULTS` / `OPENFHIR_COMPAT` in `@fhirconnect/engine`.
 FHIR `Range` <-> `normal_range` placement, `DV_QUANTITY` precision from lexical decimals, `R08`
 (needs the template), `instant` <-> `DV_DATE_TIME` in `normalised` mode for partials. HISTORY ↔
 Timing beyond `event[]` is gated by D81 (`period-duration`); corpus Timing.repeat frequency still
-goes through programmed mappingCodes, not the HISTORY codec.
+goes through programmed mappingCodes, not the HISTORY codec. **D87** freezes that split: the
+FHIRconnect v1.0.0 `HISTORY.adoc` is WIP with no field table, openEHR HISTORY has no frequency
+attribute, and openFHIR/goldens put frequency only on `CLUSTER.timing_daily` — so no gated
+frequency-on-HISTORY mode. IPS section scoping is D88/D89 (spec: exact `name/value`; compat:
+unique-suffix; both: skip slot fan-out), not a datatype change.

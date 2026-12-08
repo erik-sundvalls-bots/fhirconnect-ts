@@ -19,15 +19,15 @@ Deno.test("every oracle (context, OPT) combination compiles or fails with the pi
   for (const c of cs) got.push(await coverage(c, compile as never));
   assertEquals(got.length, 36);
   assertEquals(got.filter((g) => g.compiled).length, 32);
-  assertEquals(got.reduce((n, g) => n + g.rules, 0), 5328);
+  // D88 none (spec) + D89 skip slot fan-out (was 5328 rules / 137 name-mismatches with fan-out).
+  assertEquals(got.reduce((n, g) => n + g.rules, 0), 4682);
   const sum = got.reduce((a, g) => ({
     node: a.node + g.paths.node,
     attribute: a.attribute + g.paths.attribute,
     "name-mismatch": a["name-mismatch"] + g.paths["name-mismatch"],
     none: a.none + g.paths.none,
   }), { node: 0, attribute: 0, "name-mismatch": 0, none: 0 });
-  // Bare `$archetype` no longer adds a trailing `/` (was turning children into `//` descendants).
-  assertEquals(sum, { node: 2825, attribute: 341, "name-mismatch": 137, none: 1475 });
+  assertEquals(sum, { node: 2328, attribute: 314, "name-mismatch": 4, none: 1467 });
   // the four contexts that cannot compile reference mappings that are not in their corpus
   assertEquals(got.filter((g) => !g.compiled).map((g) => g.context), [
     "eps-patient-summary",
@@ -476,7 +476,7 @@ Deno.test("D37 unresolvedName=skip: all 36 oracle combinations compile; dangling
     (n, g) => n + (g.diagnostics["warning fc-compile-unresolved-name"] ?? 0),
     0,
   );
-  assertEquals(got.reduce((n, g) => n + g.rules, 0), 5745);
+  assertEquals(got.reduce((n, g) => n + g.rules, 0), 5099);
   assertEquals(dangling, 10);
   assertEquals(
     got.reduce((a, g) => ({
@@ -486,10 +486,60 @@ Deno.test("D37 unresolvedName=skip: all 36 oracle combinations compile; dangling
       none: a.none + g.paths.none,
     }), { node: 0, attribute: 0, "name-mismatch": 0, none: 0 }),
     {
-      node: 3131,
-      attribute: 370,
-      "name-mismatch": 138,
-      none: 1542,
+      node: 2634,
+      attribute: 343,
+      "name-mismatch": 5,
+      none: 1534,
     },
+  );
+});
+
+Deno.test("D88 unique-suffix binds IPS-style prefixed section names", () => {
+  const S = "openEHR-EHR-SECTION.adhoc.v1";
+  const problem = `/content[${S} and name/value='Problem List']`;
+  const allergy = `/content[${S} and name/value='Allergies and Intolerances']`;
+  const index = fakeIndex({
+    "/": "openEHR-EHR-COMPOSITION.c.v1",
+    [problem]: S,
+    [allergy]: S,
+  });
+  // fakeIndex stores rmType only; attach constrained names like the OPT does.
+  const nodes = index.nodes as Map<string, TemplateNode>;
+  nodes.set(problem, { ...nodes.get(problem)!, name: "Problem List" });
+  nodes.set(allergy, { ...nodes.get(allergy)!, name: "Allergies and Intolerances" });
+  const files = load({
+    "m.yml": model(
+      "M",
+      `  - name: problems\n    with: { fhir: "$resource.section", openehr: "$composition/content[${S} and name/value='IPS Problem List']" }\n  - name: allergies\n    with: { fhir: "$resource.section", openehr: "$composition/content[${S} and name/value='IPS Allergies and Intolerances']" }\n`,
+      S,
+    ),
+    "c.yml": ctx("C", `  archetypes: [M]\n  start: M\n`),
+  });
+  // Spec default is exact name; soft bind is openFHIR-compat only.
+  const soft = compile({ files }, "C", index, { nameMismatchResolve: "unique-suffix" });
+  // Multi-root SECTION.adhoc still walks each mapping twice (once per OPT section root);
+  // D88 binds the openEHR path to the unique OPT name on every copy.
+  const problems = soft.program!.rules.filter((r) => r.name === "problems");
+  assertEquals(problems.length, 2);
+  assertEquals(
+    problems.map((r) => (r.openehrResolution as { kind: string }).kind),
+    ["node", "node"],
+  );
+  assertEquals(
+    [
+      ...new Set(
+        problems.map((r) => (r.openehrResolution as { nodes: { path: string }[] }).nodes[0].path),
+      ),
+    ],
+    [problem],
+  );
+  const loud = compile({ files }, "C", index); // spec default: nameMismatchResolve none
+  assertEquals(
+    (loud.program!.rules.find((r) => r.name === "problems")!
+      .openehrResolution as { kind: string }).kind,
+    "name-mismatch",
+  );
+  assert(
+    loud.diagnostics.some((d) => d.code === "fc-compile-openehr-name-mismatch"),
   );
 });

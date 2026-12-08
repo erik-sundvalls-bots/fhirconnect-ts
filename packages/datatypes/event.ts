@@ -230,7 +230,8 @@ function histFromIso(iso: string): { n: number; unit: string } | undefined {
 /**
  * HISTORY ↔ Timing (HISTORY.adoc: WIP). Default (D80 `event`): Timing.event[] ↔ POINT_EVENTs.
  * D81 `period-duration` also maps HISTORY.period/duration and Timing.repeat.boundsPeriod.
- * Frequency/when stay on programmed mappingCodes (`timingToDaily`), not this codec.
+ * Frequency/when stay on programmed mappingCodes (`timingToDaily`), not this codec (D87 freeze —
+ * HISTORY.adoc has no field table; RM HISTORY has no frequency; goldens use timing_daily).
  */
 export const historyTiming: Codec<Rec, Rec> = {
   openehrType: "HISTORY",
