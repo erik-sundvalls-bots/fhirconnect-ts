@@ -39,7 +39,7 @@ Deno.test("the compiler keeps the start model's hierarchy split on the program",
   assertEquals(program.splits?.length, 1);
   assertEquals(program.splits![0].supported, true);
   assertEquals(program.splits![0].resourceType, "Procedure");
-  assertEquals(program.splits![0].openehrPath, "/content[openEHR-EHR-ACTION.procedure.v1]/");
+  assertEquals(program.splits![0].openehrPath, "/content[openEHR-EHR-ACTION.procedure.v1]");
   assertEquals(JSON.parse(JSON.stringify(program)).splits, program.splits);
 });
 

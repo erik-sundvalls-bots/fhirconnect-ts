@@ -691,6 +691,19 @@ Deno.test("POINT_EVENT / INTERVAL_EVENT / HISTORY whole-object codecs", () => {
   const hb = good(hist.toOpenEhr({ event: ["2020-01-01T12:00:00Z"] }, ctx()));
   assertEquals(hb.value._type, "HISTORY");
   assertEquals((hb.value.events as unknown[]).length, 1);
+
+  // D80 refuse
+  assertEquals(
+    hist.toOpenEhr({ event: ["2020-01-01T12:00:00Z"] }, ctx({ historyTimingMode: "refuse" })).ok,
+    false,
+  );
+  // D81 period-duration
+  const hpd = good(hist.toOpenEhr({
+    event: ["2020-01-01T12:00:00Z"],
+    repeat: { period: 1, periodUnit: "d", duration: 8, durationUnit: "h" },
+  }, ctx({ historyTimingFields: "period-duration" })));
+  assertEquals((hpd.value.period as { value: string }).value, "P1D");
+  assertEquals((hpd.value.duration as { value: string }).value, "PT8H");
 });
 
 Deno.test("DV_ORDINAL <-> Quantity (D72)", () => {

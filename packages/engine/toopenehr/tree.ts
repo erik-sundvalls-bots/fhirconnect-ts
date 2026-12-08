@@ -458,12 +458,16 @@ export function runTree(t: TreeInput): void {
   ): { node: string; rmType: string; rest: string } | undefined => {
     const res = r.openehrResolution;
     if (!res || res.nodes.length === 0) return undefined;
-    // several template nodes (descendant paths): prefer one below the parent's node
-    const n =
-      res.nodes.find((x) =>
-        x.path.startsWith(ctx.oePath === "/" ? "/" : `${ctx.oePath}/`) || x.path === ctx.oePath
-      ) ??
-        res.nodes[0];
+    // several template nodes (descendant paths): prefer under the parent, then shallowest
+    const under = res.nodes.filter((x) =>
+      x.path === ctx.oePath ||
+      x.path.startsWith(ctx.oePath === "/" ? "/" : `${ctx.oePath}/`)
+    );
+    const pick = (xs: typeof res.nodes) =>
+      xs.reduce((a, b) =>
+        a.path.split("/").filter(Boolean).length <= b.path.split("/").filter(Boolean).length ? a : b
+      );
+    const n = under.length ? pick(under) : pick(res.nodes);
     if (res.kind === "node") return { node: n.path, rmType: n.rmType, rest: "" };
     if (res.kind === "attribute") {
       return { node: n.path, rmType: n.rmType, rest: res.remainder ?? "" };

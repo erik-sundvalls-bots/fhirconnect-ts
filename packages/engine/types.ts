@@ -270,6 +270,43 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * ingredient relation slots — parent keeps empty extension shells).
    */
   ingredientReferenceDepth?: "full" | "shell";
+  /**
+   * D80: HISTORY ↔ Timing whole-object mode. `event` (default): Timing.event[] only.
+   * `refuse`: unpairable until HISTORY.adoc leaves WIP.
+   */
+  historyTimingMode?: "event" | "refuse";
+  /**
+   * D81: HISTORY ↔ Timing beyond `event[]`. `none` (default): Timing.repeat/code are R11.
+   * `period-duration`: HISTORY.period/duration ↔ Timing.repeat.period/duration and
+   * `boundsPeriod` ↔ INTERVAL_EVENT. Frequency/when stay on `timingToDaily` mappingCodes.
+   */
+  historyTimingFields?: "none" | "period-duration";
+  /**
+   * D82: Bundle.type for toFhir. `collection` (default) or `document-composition` (document when
+   * a Composition carries LOINC 60591-5 patient-summary — IPS/EPS).
+   */
+  documentBundle?: "collection" | "document-composition";
+  /**
+   * D83: when D82 emits a document Bundle, also invent openFHIR-style `identifier` (OID
+   * `urn:oid:2.16.840.1.113883.3.72`) and `timestamp`. `none` (default) or `openfhir`.
+   * IPS goldens are Composition-shell stubs; this only closes the envelope leaves, not the stub.
+   */
+  documentBundleMeta?: "none" | "openfhir";
+  /**
+   * D84: `ratio_to_dosage` toFhir. `emit` (default) or `skip` (openFHIR never writes `rateRatio`
+   * on KDS Medikationseintrag tofhir goldens).
+   */
+  ratioToFhir?: "emit" | "skip";
+  /**
+   * D85: `dosageDurationToAdministrationDuration` toFhir. `emit` (default) or `omit` (no
+   * `Timing.repeat.duration` in KDS Medikationseintrag tofhir goldens).
+   */
+  dosageDurationToFhir?: "emit" | "omit";
+  /**
+   * D86: IPS/EPS oracle stub awareness (documentation-only). `full` always; `match-stub` is not
+   * implemented (would suppress clinical entries to chase a Composition-shell oracle).
+   */
+  ipsOracleStub?: "full" | "match-stub";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /**
@@ -402,7 +439,14 @@ export type EngineProfileKeys =
   | "eventDefaults"
   | "emptyReferencedResource"
   | "untypedChoiceReference"
-  | "ingredientReferenceDepth";
+  | "ingredientReferenceDepth"
+  | "historyTimingMode"
+  | "historyTimingFields"
+  | "documentBundle"
+  | "documentBundleMeta"
+  | "ratioToFhir"
+  | "dosageDurationToFhir"
+  | "ipsOracleStub";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -540,6 +584,20 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   untypedChoiceReference: "error",
   // D79
   ingredientReferenceDepth: "full",
+  // D80
+  historyTimingMode: "event",
+  // D81
+  historyTimingFields: "none",
+  // D82
+  documentBundle: "collection",
+  // D83
+  documentBundleMeta: "none",
+  // D84
+  ratioToFhir: "emit",
+  // D85
+  dosageDurationToFhir: "emit",
+  // D86
+  ipsOracleStub: "full",
 };
 
 /**
@@ -646,6 +704,17 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   untypedChoiceReference: "auto",
   // D79: openFHIR keeps empty wirkstoffrelation extension shells on the parent Medication
   ingredientReferenceDepth: "shell",
+  // D80 / D81: HISTORY.adoc WIP — lean event[]; Timing.repeat stays on mappingCodes
+  historyTimingMode: "event",
+  historyTimingFields: "none",
+  // D82 / D83: IPS/EPS document Bundles (Composition start)
+  documentBundle: "document-composition",
+  documentBundleMeta: "openfhir",
+  // D84 / D85: observed — KDS Medikationseintrag tofhir oracles never carry rateRatio / duration
+  ratioToFhir: "skip",
+  dosageDurationToFhir: "omit",
+  // D86: IPS slotContext goldens are Composition-shell stubs; keep full clinical output
+  ipsOracleStub: "full",
 };
 
 /** Profile constants for `options.profile`. */

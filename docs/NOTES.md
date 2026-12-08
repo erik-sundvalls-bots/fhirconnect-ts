@@ -160,6 +160,13 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D77 | Empty nested Medication/Substance Bundle entries | keep every referenced resource that received a write | openFHIR keeps empty wirkstoffrelation extension shells on the parent Medication and does not emit nested Medication/Substance Bundle entries [observed: KDS Medikationseintrag] | (omitted: BUSL) | ? | medication.v2 | `emptyReferencedResource: 'keep'` (default) or `'prune'` |
 | D78 | `reference` rule linking into a choice element (`medication[x]`) | leave the path; `fc-fhir-choice-ambiguous` if untyped | openFHIR / KDS intent is Reference; KDS overrides use `medication.as(Reference)` [observed] | (omitted: BUSL) | ? | KDS medikationseintrag | `untypedChoiceReference: 'error'` (default) or `'auto'` (rewrite as `.ofType(Reference)`) |
 | D79 | Recursive `CLUSTER.medication.v2` `reference` slots under wirkstoffrelation | walk every nested reference (full fan-out) | openFHIR does not create nested Medication/Substance for ingredient relation slots [observed] | (omitted: BUSL) | ? | KDS_medication.yml | `ingredientReferenceDepth: 'full'` (default) or `'shell'` |
+| D80 | HISTORY ↔ Timing whole-object mode | Timing.event[] ↔ POINT_EVENTs (HISTORY.adoc WIP) | same lean pairing; Timing.repeat frequency/when use `timingToDaily` mappingCodes [observed] | (omitted: BUSL) | ? | n/a | `historyTimingMode: 'event'` (default) or `'refuse'` |
+| D81 | HISTORY ↔ Timing beyond `event[]` | R11 on Timing.repeat / HISTORY.period|duration | no oracle HISTORY carries period/duration; boundsPeriod absent from goldens [observed] | (omitted: BUSL) | ? | n/a | `historyTimingFields: 'none'` (default) or `'period-duration'` |
+| D82 | toFhir `Bundle.type` | `collection` | IPS/EPS document Bundles use `document` when Composition.type is LOINC `60591-5` [observed] | (omitted: BUSL) | ? | IPS/EPS | `documentBundle: 'collection'` (default) or `'document-composition'` |
+| D83 | Document Bundle identifier | none | openFHIR stamps `identifier.system = urn:oid:2.16.840.1.113883.3.72` + UUID [observed: IPS/EPS] | (omitted: BUSL) | ? | IPS/EPS | `documentBundleMeta: 'none'` (default) or `'openfhir'` |
+| D84 | `ratio_to_dosage` toFhir | emit Rate as Ratio | KDS Medikationseintrag tofhir goldens never contain `rateRatio` [observed: 0/55] | (omitted: BUSL) | ? | KDS dosage | `ratioToFhir: 'emit'` (default) or `'skip'` |
+| D85 | `dosageDurationToAdministrationDuration` toFhir | emit `Timing.repeat.duration` | no Medikationseintrag tofhir oracle has `duration`/`durationUnit` [observed: 0/55] | (omitted: BUSL) | ? | KDS dosage | `dosageDurationToFhir: 'emit'` (default) or `'omit'` |
+| D86 | IPS slotContext tofhir oracle | full slotContext / section entries | oracle is a Composition-shell `document` Bundle (no sections) [observed: n=2] | (omitted: BUSL) | ? | IPS | `ipsOracleStub: 'full'` (default; document-only — `match-stub` not implemented) |
 | D100 | `mappingCode` write path under a BackboneElement slot with `fhirCondition` (e.g. `Composition.section.text`) | inherit the parent's `where()` stamp so each section narrative lands on its own section | same (oracle: one narrative per EPS section) [observed] | (omitted: BUSL) | ? | EPS / IPS sections | `mappingCodeFhirStamp: 'inherit'` (default) or `'bare'` (occurrence-0 only; previous bug) |
 | D101 | `generateNarrative(entry, …)` resource selection | resolve `section.entry[].reference` against Bundle `fullUrl` / id, scoped to the owning section | same (oracle Device table has 1 row) [observed] | (omitted: BUSL) | ? | EPS devices | `narrativeEntryScope: 'section'` (default) or `'bundle'` (profile-scan fallback; previous bug) |
 | D102 | Devices column in `hapi-table` narratives | `DeviceUseStatement.device` is a Reference: resolve → `deviceName` → `type`; only DUS rows | same [observed: Ceramic hip implant] | (omitted: BUSL) | ? | EPS medical devices | `narrativeDeviceColumn: 'reference'` (default) or `'codeable'` (treat `device` as CodeableConcept; previous bug) |
@@ -168,7 +175,9 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
-D46–D59 and **D80–D99** are reserved for parallel agents. **D64–D79** and **D100–D104** are taken. **Next free id is D105**.
+D46–D59 reserved. **D64–D86** and **D100–D104** are taken. **D87–D89** free on this line; **D90–D99** reserved for another agent. **Next free id is D87** (or D105 after D104).
+
+**Bug fixes (not divergences):** bare `$archetype` join no longer appends `/` (Studienteilnahme period → study_details collision); `fhirpathTypeBase` maps `*.doseAndRate` → `Dosage.doseAndRate` (Medikationseintrag dose/rate under followedBy).
 
 ### Compile-name failures (D37), pinned 2026-12-08
 
@@ -181,7 +190,7 @@ Four oracle (context, OPT) combos fail with `unresolvedName: 'error'` because th
 | core | `KDS_Person.context` (pseudo) | `KDS_person_pseudo_cluster.v1`, `COMPOSITION.person.v1` | `person_pseudo_cluster.v1`; model is `COMPOSITION.person.v0` |
 | lib | `eehrxf_lab.context` | `COMPOSITION.report-result.v1.DiagnosticReport` | `COMPOSITION.report-result.v1.Composition` |
 
-openFHIR drops dangling names (`unresolvedName: 'skip'`). Inventing aliases would be a new divergence (D105+); not added — keep the loud D37 pin.
+openFHIR drops dangling names (`unresolvedName: 'skip'`). Inventing aliases would be a new divergence (D87+); not added — keep the loud D37 pin.
 
 ### WP10 REST (2026-12-08)
 

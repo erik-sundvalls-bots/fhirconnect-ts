@@ -26,7 +26,8 @@ Deno.test("every oracle (context, OPT) combination compiles or fails with the pi
     "name-mismatch": a["name-mismatch"] + g.paths["name-mismatch"],
     none: a.none + g.paths.none,
   }), { node: 0, attribute: 0, "name-mismatch": 0, none: 0 });
-  assertEquals(sum, { node: 2862, attribute: 341, "name-mismatch": 137, none: 1438 });
+  // Bare `$archetype` no longer adds a trailing `/` (was turning children into `//` descendants).
+  assertEquals(sum, { node: 2825, attribute: 341, "name-mismatch": 137, none: 1475 });
   // the four contexts that cannot compile reference mappings that are not in their corpus
   assertEquals(got.filter((g) => !g.compiled).map((g) => g.context), [
     "eps-patient-summary",
@@ -485,10 +486,10 @@ Deno.test("D37 unresolvedName=skip: all 36 oracle combinations compile; dangling
       none: a.none + g.paths.none,
     }), { node: 0, attribute: 0, "name-mismatch": 0, none: 0 }),
     {
-      node: 3168,
+      node: 3131,
       attribute: 370,
       "name-mismatch": 138,
-      none: 1505,
+      none: 1542,
     },
   );
 });

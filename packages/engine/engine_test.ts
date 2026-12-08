@@ -133,6 +133,23 @@ Deno.test("D72–D79 profile defaults", () => {
   assertEquals(OPENFHIR_COMPAT.ingredientReferenceDepth, "shell");
 });
 
+Deno.test("D80–D86 profile defaults", () => {
+  assertEquals(SPEC_DEFAULTS.historyTimingMode, "event");
+  assertEquals(SPEC_DEFAULTS.historyTimingFields, "none");
+  assertEquals(SPEC_DEFAULTS.documentBundle, "collection");
+  assertEquals(SPEC_DEFAULTS.documentBundleMeta, "none");
+  assertEquals(SPEC_DEFAULTS.ratioToFhir, "emit");
+  assertEquals(SPEC_DEFAULTS.dosageDurationToFhir, "emit");
+  assertEquals(SPEC_DEFAULTS.ipsOracleStub, "full");
+  assertEquals(OPENFHIR_COMPAT.historyTimingMode, "event");
+  assertEquals(OPENFHIR_COMPAT.historyTimingFields, "none");
+  assertEquals(OPENFHIR_COMPAT.documentBundle, "document-composition");
+  assertEquals(OPENFHIR_COMPAT.documentBundleMeta, "openfhir");
+  assertEquals(OPENFHIR_COMPAT.ratioToFhir, "skip");
+  assertEquals(OPENFHIR_COMPAT.dosageDurationToFhir, "omit");
+  assertEquals(OPENFHIR_COMPAT.ipsOracleStub, "full");
+});
+
 Deno.test("D100–D104 narrative profile defaults", () => {
   assertEquals(SPEC_DEFAULTS.mappingCodeFhirStamp, "inherit");
   assertEquals(SPEC_DEFAULTS.narrativeEntryScope, "section");

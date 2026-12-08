@@ -243,6 +243,26 @@ Deno.test("source: deep *.extension bases type Extension.value[x] (Diagnosesiche
   );
 });
 
+Deno.test("source: *.doseAndRate bases as Dosage.doseAndRate (Medikationseintrag dose)", () => {
+  assertEquals(
+    fhirpathTypeBase("MedicationStatement.dosage.doseAndRate"),
+    "Dosage.doseAndRate",
+  );
+  assertEquals(fhirpathTypeBase("Dosage.doseAndRate"), "Dosage.doseAndRate");
+  const src = createSource();
+  const dar = {
+    doseQuantity: {
+      value: 50,
+      unit: "mg/kg",
+      system: "http://unitsofmeasure.org",
+      code: "mg/kg",
+    },
+  };
+  assertEquals(src.select(dar, "dose.as(Quantity)", "MedicationStatement.dosage.doseAndRate"), [
+    dar.doseQuantity,
+  ]);
+});
+
 Deno.test("tables: all 146 R4 resources load and the closure is small", async () => {
   assertEquals(RESOURCE_TYPES.length, 146);
   const m = await loadFhirModel({ resourceTypes: "*" });

@@ -27,6 +27,9 @@ export function fhirpathTypeBase(base: string): string {
     .replace(/\.(where|ofType|as)\((?:[^()]|\([^()]*\))*\)/g, "")
     .replace(/\[\d+\]/g, "");
   if (/(?:^|\.)(?:modifier)?[Ee]xtension$/.test(cleaned)) return "Extension";
+  // Dosage.doseAndRate (and MedicationStatement/Administration.dosage.doseAndRate) is typed
+  // on Dosage; fhirpath.js only resolves dose[x]/rate[x] choice filters with that base.
+  if (/(?:^|\.)doseAndRate$/.test(cleaned)) return "Dosage.doseAndRate";
   return cleaned;
 }
 

@@ -6,6 +6,12 @@ import { childDv, dvOf, fhirQuantity, type Obj, quantityFromDv } from "./canonic
 import { fromIsoDuration } from "./timing.ts";
 import { writeElementValue } from "./write.ts";
 
+/** CLUSTER root for dosage mappingCodes: rules often target the ELEMENT (`items[at0144]`). */
+function dosageCluster(target: { node: string }): string {
+  const m = /^(.*)\/items\[at\d+[^\]]*\]$/.exec(target.node);
+  return m ? m[1]! : target.node;
+}
+
 function asRatio(v: unknown): { numerator?: Obj; denominator?: Obj } | undefined {
   if (!v || typeof v !== "object") return undefined;
   return v as { numerator?: Obj; denominator?: Obj };
@@ -55,12 +61,13 @@ function writeRepeatObject(ctx: MappingCodeToFhirCtx, repeat: Obj): boolean {
 
 export const dosageQuantityToRange: MappingCodeHandler = {
   toOpenEhr(ctx) {
+    const cluster = dosageCluster(ctx.target);
     const range = asRange(ctx.fhirValue);
     if (range?.low || range?.high) {
       const low = quantityFromFhir(range.low);
       const high = quantityFromFhir(range.high);
       if (!low && !high) return false;
-      writeElementValue(ctx.builder, `${ctx.target.node}/items[at0144]`, {
+      writeElementValue(ctx.builder, `${cluster}/items[at0144]`, {
         _type: "DV_INTERVAL<DV_QUANTITY>",
         lower: low
           ? { _type: "DV_QUANTITY", magnitude: low.mag, units: low.unit ?? "1" }
@@ -75,7 +82,7 @@ export const dosageQuantityToRange: MappingCodeHandler = {
     }
     const q = quantityFromFhir(ctx.fhirValue as Obj);
     if (!q) return false;
-    writeElementValue(ctx.builder, `${ctx.target.node}/items[at0144]`, {
+    writeElementValue(ctx.builder, `${cluster}/items[at0144]`, {
       _type: "DV_QUANTITY",
       magnitude: q.mag,
       units: q.unit ?? "1",
@@ -168,7 +175,7 @@ export const rangeToText: MappingCodeHandler = {
     const high = range.high ? JSON.stringify(range.high) : "";
     const text = low && high ? `${low} - ${high}` : low || high;
     if (!text) return false;
-    writeElementValue(ctx.builder, `${ctx.target.node}/items[at0134]`, {
+    writeElementValue(ctx.builder, `${dosageCluster(ctx.target)}/items[at0134]`, {
       _type: "DV_TEXT",
       value: text,
     }, ctx.idx);
@@ -205,8 +212,9 @@ function ratioToDosage(
     .toLowerCase();
   // D66: openFHIR only writes the rate Quantity for a small UCUM allow-list.
   const filter = ctx.dosageRateUnits ?? "any";
+  const cluster = dosageCluster(ctx.target);
   if (filter === "any" || KDS_RATE_UNITS.has(combined)) {
-    writeElementValue(ctx.builder, `${ctx.target.node}/items[at0134]`, {
+    writeElementValue(ctx.builder, `${cluster}/items[at0134]`, {
       _type: "DV_QUANTITY",
       magnitude: rate,
       units: combined,
@@ -214,7 +222,7 @@ function ratioToDosage(
   }
   const dur = durationFromQuantity(ratio!.denominator!);
   if (dur) {
-    writeElementValue(ctx.builder, `${ctx.target.node}/items[at0102]`, {
+    writeElementValue(ctx.builder, `${cluster}/items[at0102]`, {
       _type: "DV_DURATION",
       value: dur,
     }, ctx.idx);
@@ -224,6 +232,8 @@ function ratioToDosage(
 }
 
 function ratioToFhir(ctx: MappingCodeToFhirCtx): boolean {
+  // D84: openFHIR KDS Medikationseintrag tofhir goldens never emit rateRatio.
+  if (ctx.ratioToFhir === "skip") return false;
   const root = ctx.nodes[0];
   if (!root) return false;
   // Prefer rate (at0134) × duration (at0102); fall back to splitting a unit "a/b".
@@ -271,9 +281,10 @@ export const dosageDurationToAdministrationDuration: MappingCodeHandler = {
   toOpenEhr(ctx) {
     const repeat = ctx.fhirValue as Obj;
     if (!repeat || typeof repeat !== "object") return false;
+    const cluster = dosageCluster(ctx.target);
     const bounds = repeat.boundsDuration as Obj | undefined;
     if (bounds?.value) {
-      writeElementValue(ctx.builder, `${ctx.target.node}/items[at0102]`, {
+      writeElementValue(ctx.builder, `${cluster}/items[at0102]`, {
         _type: "DV_DURATION",
         value: String(bounds.value),
       }, ctx.idx);
@@ -281,7 +292,7 @@ export const dosageDurationToAdministrationDuration: MappingCodeHandler = {
     }
     if (typeof repeat.duration === "number" && repeat.durationUnit) {
       const u = String(repeat.durationUnit);
-      writeElementValue(ctx.builder, `${ctx.target.node}/items[at0102]`, {
+      writeElementValue(ctx.builder, `${cluster}/items[at0102]`, {
         _type: "DV_DURATION",
         value: `PT${repeat.duration}${u === "min" ? "M" : u === "h" ? "H" : u === "d" ? "D" : "S"}`,
       }, ctx.idx);
@@ -290,6 +301,8 @@ export const dosageDurationToAdministrationDuration: MappingCodeHandler = {
     return false;
   },
   toFhir(ctx) {
+    // D85: openFHIR KDS Medikationseintrag tofhir goldens never emit Timing.repeat.duration.
+    if (ctx.dosageDurationToFhir === "omit") return false;
     const node = ctx.nodes[0];
     if (!node) return false;
     const dv = dvOf(node);

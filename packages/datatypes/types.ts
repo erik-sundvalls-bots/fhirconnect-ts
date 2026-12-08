@@ -71,6 +71,17 @@ export interface CodecCtx {
    * do not invent.
    */
   eventDefaults?: boolean;
+  /**
+   * D80: HISTORY ↔ Timing whole-object mode. `event` (default): Timing.event[] ↔ POINT_EVENTs.
+   * `refuse`: treat the pair as unpairable until HISTORY.adoc leaves WIP.
+   */
+  historyTimingMode?: "event" | "refuse";
+  /**
+   * D81: HISTORY ↔ Timing beyond `event[]`. `none` (default / WIP): Timing.repeat and
+   * Timing.code stay R11. `period-duration`: map `repeat.period`/`duration` ↔ HISTORY.period /
+   * HISTORY.duration and `repeat.boundsPeriod` ↔ an INTERVAL_EVENT.
+   */
+  historyTimingFields?: "none" | "period-duration";
   /** R04: `DV_ORDINAL` / `DV_SCALE.value` is not in FHIR; the mapping supplies it. */
   ordinalValue?: number;
   /** D09: `DV_PROPORTION.type` when a FHIR Ratio has no kind (manual mapping covers `type`). */
