@@ -6,3 +6,4 @@ oracle/classes/
 oracle/out*/
 .size-report.json
 bench-out/
+demo/dist/
