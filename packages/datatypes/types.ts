@@ -63,6 +63,11 @@ export interface CodecCtx {
    */
   identifierIssuerAsSystem?: boolean;
   /**
+   * D140: a FHIR full date (`YYYY-MM-DD`) written to DV_DATE_TIME gains `T00:00:00` (openFHIR).
+   * Off (spec): keep the lexical date.
+   */
+  dateOnlyMidnight?: boolean;
+  /**
    * D74: omit Quantity.system → DV_QUANTITY.units_system (openFHIR). Off (spec): copy system.
    */
   omitQuantityUnitsSystem?: boolean;

@@ -13,6 +13,7 @@ import {
   type CanonicalJson,
   CompositionBuilder,
   type OpenEhrTemplateIndex,
+  templateLanguageOf,
 } from "@fhirconnect/openehr";
 import { dateTimeNormalisationFor, defaultsFor, type EngineOptions } from "../types.ts";
 import { fhirWithTail, groupByUnique, uniqueKey, withArraySlice } from "../unique_split.ts";
@@ -170,10 +171,13 @@ export function toOpenEhrSlice(
   const legacy = opt.legacyDefaults === "openfhir";
   const builder = new CompositionBuilder(template, {
     composer: { name: "fhirconnect-ts" },
-    ...(legacy ? { language: "de", territory: "DE" } : {}),
+    // D10 (observed): the oracle writes the OPT's language (de for KDS, en for EHDS/NEWS2)
+    ...(legacy ? { language: templateLanguageOf(template) ?? "de", territory: "DE" } : {}),
     ...(legacy && opt.legacySetting === "other-care"
       ? { setting: { code: "238", value: "other care" } }
       : {}),
+    // D144 `now`: EVENT_CONTEXT.start_time (mandatory) is stamped with the clock when unmapped
+    ...(opt.defaultStartTime === "now" ? { startTime: new Date().toISOString() } : {}),
     ...opt.compositionDefaults,
   });
   if (legacy) builder.set(builder.ensure("/"), "composer", { _type: "PARTY_SELF" });
@@ -192,6 +196,7 @@ export function toOpenEhrSlice(
     historyTimingFields: opt.historyTimingFields,
     proportionFromQuantity: opt.proportionQuantity === "percent",
     partyIdentifiedIdentifier: opt.partyIdentifiedIdentifier === "pair",
+    dateOnlyMidnight: opt.dateOnlyDateTime === "midnight",
   };
   const common = {
     program,
@@ -261,6 +266,8 @@ export function toOpenEhrSlice(
   // Manual / condition stamps can attach defining_code after a DV_TEXT leaf write; the RM
   // only allows defining_code on DV_CODED_TEXT (Diagnose / Laborauftrag).
   upgradeTextWithCode(builder.root);
+  if (opt.definingCodePreferredTerm === "omit") dropDefiningPreferredTerm(builder.root);
+  if (opt.openehrRubric === "terminology") openehrRubrics(builder.root);
   let canonicalJson: CanonicalJson | undefined;
   let composition: unknown;
   try {
@@ -280,6 +287,51 @@ function upgradeTextWithCode(o: unknown): void {
   const r = o as Record<string, unknown>;
   if (r._type === "DV_TEXT" && r.defining_code !== undefined) r._type = "DV_CODED_TEXT";
   for (const v of Object.values(r)) upgradeTextWithCode(v);
+}
+
+/** D34 `omit`: drop `preferred_term` from every `defining_code` (TERM_MAPPING targets stay). */
+function dropDefiningPreferredTerm(o: unknown): void {
+  if (!o || typeof o !== "object") return;
+  if (Array.isArray(o)) return o.forEach(dropDefiningPreferredTerm);
+  const r = o as Record<string, unknown>;
+  const dc = r.defining_code as Record<string, unknown> | undefined;
+  if (dc && typeof dc === "object") delete dc.preferred_term;
+  for (const v of Object.values(r)) dropDefiningPreferredTerm(v);
+}
+
+/** openEHR terminology rubrics (en) for the codes engines commonly stamp (D143). */
+const OPENEHR_RUBRIC: Record<string, string> = {
+  "232": "secondary medical care",
+  "238": "other care",
+  "245": "active",
+  "253": "unknown",
+  "271": "no information",
+  "272": "masked",
+  "273": "not applicable",
+  "431": "persistent",
+  "433": "event",
+  "524": "initial",
+  "526": "planned",
+  "527": "postponed",
+  "528": "cancelled",
+  "529": "scheduled",
+  "530": "suspended",
+  "531": "aborted",
+  "532": "completed",
+  "533": "expired",
+  "640": "actual",
+};
+
+/** D143 `terminology`: DV_CODED_TEXT in the `openehr` terminology takes the rubric as value. */
+function openehrRubrics(o: unknown): void {
+  if (!o || typeof o !== "object") return;
+  if (Array.isArray(o)) return o.forEach(openehrRubrics);
+  const r = o as Record<string, unknown>;
+  const dc = r.defining_code as Record<string, unknown> | undefined;
+  const tid = (dc?.terminology_id as Record<string, unknown> | undefined)?.value;
+  const rubric = tid === "openehr" ? OPENEHR_RUBRIC[String(dc?.code_string)] : undefined;
+  if (rubric && typeof r.value === "string") r.value = rubric;
+  for (const v of Object.values(r)) openehrRubrics(v);
 }
 
 const stripUndefined = <T extends object>(o: T): Partial<T> =>

@@ -559,6 +559,36 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
     values: ["error", "filter"],
     rationale: "FHIRPath as(T) on a repeating element: singleton error or per-item filter",
   },
+  {
+    id: "D34",
+    option: "definingCodePreferredTerm",
+    values: ["display", "omit"],
+    rationale: "defining_code.preferred_term from Coding.display",
+  },
+  {
+    id: "D140",
+    option: "dateOnlyDateTime",
+    values: ["keep", "midnight"],
+    rationale: "FHIR date written to DV_DATE_TIME",
+  },
+  {
+    id: "D141",
+    option: "parentValue",
+    values: ["skip", "map"],
+    rationale: "Value of an ELEMENT selected by a followedBy parent",
+  },
+  {
+    id: "D143",
+    option: "openehrRubric",
+    values: ["mapping", "terminology"],
+    rationale: "Value of a DV_CODED_TEXT in the openehr terminology",
+  },
+  {
+    id: "D144",
+    option: "defaultStartTime",
+    values: ["omit", "now"],
+    rationale: "EVENT_CONTEXT.start_time when no mapping writes it",
+  },
 ] as const;
 
 /** Live catalogue: registry rows filled with current profile defaults. */

@@ -68,12 +68,33 @@ Deno.test("nested rules: followedBy children below EVENT_CONTEXT (KDS Vitalstatu
 Deno.test("D38: a display-less Coding into DV_TEXT is an error (spec) or left out (compat)", async () => {
   const j = job("KDS_medikationsverabreichung");
   const spec = await createFhirconnectAdapter({ profile: "spec", root }).run(j);
-  const compat = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  // D98 `mappings` keeps the DV_TEXT path, where D38 decides
+  const compat = await createFhirconnectAdapter({
+    profile: "openfhir-compat",
+    root,
+    overrides: { textNodeCoding: "mappings" },
+  }).run(j);
   const display = (r: typeof spec) =>
     r.diagnostics.filter((d) => /without `display`/.test(d.message)).length;
   assert(display(spec) > 0);
   assertEquals(display(compat), 0);
   assert(compat.diagnostics.some((d) => d.code === "fc-datatype-skipped"));
+});
+
+Deno.test("D98: a coded Coding into a DV_TEXT node is DV_CODED_TEXT under compat", async () => {
+  const j = job("KDS_medikationsverabreichung");
+  const coded = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  const mappings = await createFhirconnectAdapter({
+    profile: "openfhir-compat",
+    root,
+    overrides: { textNodeCoding: "mappings" },
+  }).run(j);
+  assert(coded.output, coded.error);
+  assert(mappings.output, mappings.error);
+  const n = (o: unknown) => JSON.stringify(o).split('"TERM_MAPPING"').length - 1;
+  const codedTexts = (o: unknown) => JSON.stringify(o).split('"DV_CODED_TEXT"').length - 1;
+  assert(n(coded.output) < n(mappings.output), `${n(coded.output)} vs ${n(mappings.output)}`);
+  assert(codedTexts(coded.output) > codedTexts(mappings.output));
 });
 
 Deno.test("D39 / D40: template value set reference and Reference -> external_ref (KDS Laborbericht)", async () => {
@@ -321,4 +342,39 @@ Deno.test("D25: Laborbericht toFhir fans out one Observation per analyte CLUSTER
   assertEquals(observations.length, 6);
   const results = at(r.output, "entry/resource/result/reference");
   assertEquals(results.length, 6);
+});
+
+Deno.test("D34 / D140 / D143 / D144: openFHIR-shaped codes, dates and context time (compat only)", async () => {
+  const j = job("KDS_medikationsverabreichung", "core");
+  const spec = await createFhirconnectAdapter({ profile: "spec", root }).run(j);
+  const compat = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  assert(compat.output, compat.error);
+  const s = JSON.stringify(compat.output);
+  // D34 omit: no defining_code carries preferred_term
+  assertEquals(
+    at(compat.output, "content/description/items/value/defining_code/preferred_term"),
+    [],
+  );
+  // D143 terminology: ISM state rubric
+  const states = at(compat.output, "content/ism_transition/current_state/value");
+  assert(states.length > 0 && states.every((v) => v === String(v).toLowerCase()), s);
+  // D144 now: start_time is always present
+  assertEquals(at(compat.output, "context/start_time/value").length, 1);
+  if (spec.output) {
+    const states2 = at(spec.output, "content/ism_transition/current_state/value");
+    assert(states2.every((v) => v !== String(v).toLowerCase()), JSON.stringify(states2));
+  }
+});
+
+Deno.test("D141: a followedBy parent on an ELEMENT also writes its value to FHIR (compat)", async () => {
+  const fj = jobs.find((x) =>
+    x.direction === "tofhir" && x.corpus === "core" && x.context.includes("KDS_fall_einfach")
+  )!;
+  const ids = async (profile: "spec" | "openfhir-compat") => {
+    const r = await createFhirconnectAdapter({ profile, root }).run(fj);
+    assert(r.output, r.error);
+    return JSON.stringify(r.output).includes("VN-encounter-id-12345");
+  };
+  assert(await ids("openfhir-compat"));
+  assert(!(await ids("spec")));
 });

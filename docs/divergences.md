@@ -97,3 +97,8 @@ engines commonly differ. The **spec** column is the library default; **compat** 
 | D97 | `referenceFanOut` | `occurrence`, `merge` | `occurrence` | `merge` | Several referenced resources under one openEHR path: own occurrence or merged |
 | D98 | `textNodeCoding` | `mappings`, `coded` | `mappings` | `coded` | Coding into a DV_TEXT node: term mappings or DV_CODED_TEXT subtype |
 | D99 | `asOnCollection` | `error`, `filter` | `error` | `filter` | FHIRPath as(T) on a repeating element: singleton error or per-item filter |
+| D34 | `definingCodePreferredTerm` | `display`, `omit` | `display` | `omit` | defining_code.preferred_term from Coding.display |
+| D140 | `dateOnlyDateTime` | `keep`, `midnight` | `keep` | `midnight` | FHIR date written to DV_DATE_TIME |
+| D141 | `parentValue` | `skip`, `map` | `skip` | `map` | Value of an ELEMENT selected by a followedBy parent |
+| D143 | `openehrRubric` | `mapping`, `terminology` | `mapping` | `terminology` | Value of a DV_CODED_TEXT in the openehr terminology |
+| D144 | `defaultStartTime` | `omit`, `now` | `omit` | `now` | EVENT_CONTEXT.start_time when no mapping writes it |
