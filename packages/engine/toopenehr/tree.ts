@@ -70,6 +70,12 @@ export interface TreeInput {
   unknownMappingCode: "error" | "warn";
   /** D68 / D92: registered mappingCode that declines (toOpenEhr). */
   mappingCodeEmpty: "error" | "skip";
+  /** D97 */
+  referenceFanOut?: "occurrence" | "merge";
+  /** D98 */
+  textNodeCoding?: "mappings" | "coded";
+  /** D99 */
+  asOnCollection?: "error" | "filter";
   unresolvedLink: "error" | "warn";
   linkRules: "map" | "ignore";
   /** D66 */
@@ -101,6 +107,17 @@ function leadingTypeFilter(rel: string): [type: string, rest: string] | undefine
   return m ? [m[1], m[2] ?? ""] : undefined;
 }
 
+/** D98: a Coding / CodeableConcept that carries a code and a text a DV_TEXT would accept. */
+function hasCode(v: unknown): boolean {
+  if (!v || typeof v !== "object") return false;
+  const o = v as Obj;
+  const codings = (Array.isArray(o.coding) ? o.coding : [o]) as Obj[];
+  const coded = codings.some((c) => typeof c?.code === "string");
+  // display-less codings stay with D38 (`textWithoutDisplay`)
+  const text = typeof o.text === "string" || codings.some((c) => typeof c?.display === "string");
+  return coded && text;
+}
+
 interface Ctx {
   fhir: unknown;
   /** Absolute FHIR path of `fhir` (`Condition.code.coding`). */
@@ -110,6 +127,11 @@ interface Ctx {
   oePath: string;
   /** Occurrence per list-valued openEHR prefix, set by ancestors. */
   idx: ReadonlyMap<string, number>;
+  /**
+   * Occurrence of an ancestor's fan-out (several FHIR matches) that added no repeating openEHR
+   * node of its own (`openehr: $reference`): the first descendant that does takes it.
+   */
+  fan?: number;
 }
 
 /** FHIRconnect `with.type` (upper case) -> FHIR type name. */
@@ -471,6 +493,14 @@ export function runTree(t: TreeInput): void {
       try {
         return src.select(root, rel, segs.slice(0, n).join("."));
       } catch (e) {
+        // D99: FHIRPath `as(T)` needs a singleton; on a repeating element (Timing.repeat.when)
+        // `filter` evaluates it per item like `ofType(T)`.
+        if (
+          t.asOnCollection === "filter" && /singleton on left side of 'as'/.test(String(e)) &&
+          /\bas\(/.test(rel)
+        ) {
+          return run(root, rel.replace(/\bas\(/g, "ofType("), base);
+        }
         if (n === 1) throw e;
       }
     }
@@ -771,6 +801,9 @@ export function runTree(t: TreeInput): void {
       ? ["INTERVAL_EVENT", "POINT_EVENT", "EVENT"]
       : valueTypes && valueTypes.length > 1
       ? valueTypes
+      : targetType === "DV_TEXT" && t.textNodeCoding === "coded" && hasCode(v)
+      // D98: a DV_TEXT node admits its subtype DV_CODED_TEXT (RM substitutability)
+      ? ["DV_CODED_TEXT", "DV_TEXT"]
       : [targetType];
     const hinted = r.withType ? WITH_TYPE[String(r.withType).toUpperCase()] : undefined;
     const asType = /\.(?:as|ofType)\((\w+)\)$/.exec(path)?.[1];
@@ -1137,13 +1170,26 @@ export function runTree(t: TreeInput): void {
     const children = kids.get(r.id) ?? [];
     next.forEach((m, i) => {
       const idx = new Map(ctx.idx);
+      // FollowedBy.adoc / recurrence: each of 0..n matches is its own occurrence. A match that
+      // adds no repeating node itself hands its ordinal to the first descendant that does.
+      let fan: number | undefined = ctx.fan;
+      let ownSet = false;
       if (tgt) {
         // the match's own occurrence: deepest repeating node this rule adds below its parent
         const own = builder.listPrefixes(tgt.node).filter((p) =>
           ctx.oePath === "/" || p.length > ctx.oePath.length
         );
-        if (own.length && next.length > 1) {
-          idx.set(own[own.length - 1], (ctx.idx.get(own[own.length - 1]) ?? 0) + i);
+        // the deepest node the template lets repeat (Timing `when` → one at0039 CLUSTER each,
+        // not a second at0026 ELEMENT, max 1, inside one CLUSTER)
+        const repeats = own.filter((p) => {
+          const max = template.nodes.get(p)?.occurrences.max;
+          return max === undefined || max === null || max > 1;
+        });
+        const slot = (repeats.length ? repeats : own).at(-1);
+        if (slot && (next.length > 1 || fan !== undefined)) {
+          const k = fan === undefined ? i : fan * next.length + i;
+          idx.set(slot, (ctx.idx.get(slot) ?? 0) + k);
+          ownSet = true;
         }
         if (tgt.rest && next.length > 1) {
           let prefix = tgt.node;
@@ -1213,12 +1259,17 @@ export function runTree(t: TreeInput): void {
       } catch (e) {
         info(r, (e as Error).message, "fc-engine-openehr-write", "warning");
       }
+      if (ownSet) fan = undefined;
+      else if (next.length > 1 && t.referenceFanOut !== "merge") {
+        fan = fan === undefined ? i : fan * next.length + i;
+      }
       const child: Ctx = {
         fhir: m.node,
         fhirPath: m.path,
         resource: m.resource,
         oePath: tgt ? [tgt.node, tgt.rest].filter(Boolean).join("/") : ctx.oePath,
         idx,
+        ...(fan !== undefined ? { fan } : {}),
       };
       for (const c of children) visit(c, child);
     });

@@ -921,19 +921,32 @@ export function runToFhir(
       // several manual rules on one repeating target append (distinct elements), D20-style merge only within a rule
       const n = manualCount.get(target) ?? 0;
       manualCount.set(target, n + 1);
-      for (const e of entries) {
-        try {
-          const h = b.ensure(handleFor(r), [target, e.path].filter(Boolean).join("."), [0, n]);
-          b.set(h, "", e.value as never);
-          markWrote(r);
-        } catch (err) {
-          if (!(err instanceof FhirError)) throw err;
-          diagnostics.push({
-            severity: "warning",
-            code: "fc-engine-fhir-element",
-            message: err.message,
-            mapping: r.name,
-          });
+      // FollowedBy.adoc: a manual block below a repeating parent runs once per parent occurrence
+      // (one `code.coding` per component), the same occurrence its leaf siblings write.
+      // Only constant stamps: entries selected by an openEHR value pick their own occurrence.
+      const constant = !r.openehrCondition &&
+        r.manual.every((m) =>
+          !((m as { openehr?: unknown[] }).openehr?.length) &&
+          !conditionsOf((m as { openehrCondition?: unknown }).openehrCondition).length
+        );
+      const occs = constant && gateNodes.length > 1 && options.occurrences !== "first"
+        ? gateNodes.map((_, i) => i)
+        : [0];
+      for (const occ of occs) {
+        for (const e of entries) {
+          try {
+            const h = b.ensure(handleFor(r), [target, e.path].filter(Boolean).join("."), [occ, n]);
+            b.set(h, "", e.value as never);
+            markWrote(r);
+          } catch (err) {
+            if (!(err instanceof FhirError)) throw err;
+            diagnostics.push({
+              severity: "warning",
+              code: "fc-engine-fhir-element",
+              message: err.message,
+              mapping: r.name,
+            });
+          }
         }
       }
       continue;
@@ -1069,7 +1082,10 @@ export function runToFhir(
           handle = b.ensure(handleFor(r, node), typed, [writeOcc]);
         } catch (e) {
           if (e instanceof FhirError && e.code === "fc-fhir-choice-type") continue;
-          if (e instanceof FhirError && e.code === "fc-fhir-unknown-element") {
+          if (
+            e instanceof FhirError &&
+            (e.code === "fc-fhir-unknown-element" || e.code === "fc-fhir-choice-filled")
+          ) {
             diagnostics.push({
               severity: "warning",
               code: "fc-engine-fhir-element",

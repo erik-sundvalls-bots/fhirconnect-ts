@@ -342,7 +342,8 @@ function walk(
         ? ""
         : `[${nodeId}${fixedName !== undefined ? ` and name/value='${fixedName}'` : ""}]`;
       const childPath = `${path}/${attrName}${pred}`;
-      const termId = isRoot ? "at0000" : nodeId;
+      // an archetype root is named by its own node_id term (at0000.1 in a specialisation)
+      const termId = isRoot ? rootTermId(child) : nodeId;
       const node: TemplateNode = {
         path: childPath,
         rmType,
@@ -361,6 +362,12 @@ function walk(
   }
 }
 
+/** Term id naming an archetype root: its `node_id` (at0000, at0000.1, …), else at0000. */
+function rootTermId(obj: Any): string {
+  const id = obj._node_id !== undefined ? String(prim(obj._node_id)) : "";
+  return /^at0000(\.\d+)*$/.test(id) && obj.opt_component_term_definitions?.[id] ? id : "at0000";
+}
+
 /** Build the template index from OPT 1.4 XML. Throws on anything it cannot index. */
 export function indexOptXml(xml: string): OpenEhrTemplateIndex {
   const { operationalTemplate } = parser.parseOptXml(xml) as Any;
@@ -373,7 +380,8 @@ export function indexOptXml(xml: string): OpenEhrTemplateIndex {
     path: "/",
     rmType: String(prim(def._rm_type_name)),
     nodeId: rootId,
-    name: def.opt_component_term_definitions?.at0000?.text,
+    name: def.opt_component_term_definitions?.[rootTermId(def)]?.text ??
+      def.opt_component_term_definitions?.at0000?.text,
     occurrences: interval(def.occurrences),
   });
   walk(def, "", { terms: def.opt_component_term_definitions ?? {} }, nodes);

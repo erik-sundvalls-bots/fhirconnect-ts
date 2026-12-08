@@ -136,6 +136,32 @@ export class Builder implements FhirBuilder {
     );
   }
 
+  /** A choice element `x[x]` holds one type: refuse a second (effectiveDateTime + effectivePeriod). */
+  private checkChoice(
+    obj: Obj,
+    ctx: { type: string; prefix: string },
+    relPath: string,
+    key: string,
+    path: string,
+  ): void {
+    const base = relPath.slice(relPath.lastIndexOf(".") + 1, -3);
+    for (const k of Object.keys(obj)) {
+      if (k === key || !k.startsWith(base) || !/^[A-Z]/.test(k.slice(base.length))) continue;
+      let other: { relPath: string } | undefined;
+      try {
+        other = this.tables.resolve(ctx.type, ctx.prefix, k);
+      } catch {
+        continue;
+      }
+      if (other?.relPath === relPath && obj[k] !== undefined) {
+        throw new FhirError(
+          "fc-fhir-choice-filled",
+          `${base}[x] already holds ${k}; ${key} not written (path ${path})`,
+        );
+      }
+    }
+  }
+
   ensure(h: FhirNodeHandle, path: string, occurrence: number[] = []): FhirNodeHandle {
     return this.walk(h as Handle, path, [...occurrence]);
   }
@@ -245,6 +271,7 @@ export class Builder implements FhirBuilder {
           `${ctx.type}.${ctx.prefix ? ctx.prefix + "." : ""}${name} (path ${path})`,
         );
       }
+      if (r.relPath.endsWith("[x]")) this.checkChoice(obj, ctx, r.relPath, r.key, path);
       full += `.${r.key}`;
       if (isPrimitive(r.type)) {
         const nextSeg = segs[i + 1];

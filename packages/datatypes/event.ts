@@ -76,16 +76,39 @@ function durationMs(iso: string): number | undefined {
   return (((w * 7 + d) * 24 + h) * 60 + mi) * 60_000 + s * 1000;
 }
 
+const ZONE = /(Z|[+-]\d{2}:?\d{2})$/;
+
+/** Instant of an ISO date/date-time; a zone-less value is read as wall-clock time (as UTC). */
+function instant(v: string): number {
+  if (ZONE.test(v) || !v.includes("T")) return Date.parse(ZONE.test(v) ? v : `${v}T00:00:00Z`);
+  return Date.parse(`${v}Z`);
+}
+
+/**
+ * `start` + duration, keeping the lexical form of `start`: its offset (or none) and precision.
+ * Converting through the host time zone shifted zone-less starts (interoplab Period.end).
+ */
 function addDuration(start: string, iso: string): string | undefined {
   const ms = durationMs(iso);
   if (ms === undefined) return undefined;
-  const t = Date.parse(start);
+  const zone = ZONE.exec(start)?.[1];
+  const wall = zone ? start.slice(0, -zone.length) : start;
+  const t = Date.parse(wall.includes("T") ? `${wall}Z` : `${wall}T00:00:00Z`);
   if (!Number.isFinite(t)) return undefined;
-  return new Date(t + ms).toISOString().replace(/\.000Z$/, "Z");
+  const iso8601 = new Date(t + ms).toISOString(); // wall-clock arithmetic in UTC
+  if (!wall.includes("T") && ms % 86_400_000 === 0) return iso8601.slice(0, 10);
+  const frac = /\.\d+$/.exec(wall)?.[0];
+  const time = /T\d{2}:\d{2}(:\d{2})?/.exec(wall);
+  const body = time && !time[1]
+    ? iso8601.slice(0, 16)
+    : frac
+    ? iso8601.slice(0, 19) + iso8601.slice(19, 23).padEnd(frac.length, "0").slice(0, frac.length)
+    : iso8601.slice(0, 19);
+  return `${body}${zone ?? ""}`;
 }
 
 function widthBetween(start: string, end: string): string | undefined {
-  const a = Date.parse(start), b = Date.parse(end);
+  const a = instant(start), b = instant(end);
   if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return undefined;
   const ms = b - a;
   if (ms % 86_400_000 === 0) return `P${ms / 86_400_000}D`;
@@ -142,7 +165,7 @@ export const intervalEventPeriod: Codec<Rec, Rec> = {
       out.math_function = {
         _type: "DV_CODED_TEXT",
         value: "actual",
-        defining_code: codePhrase("openehr", "145", "actual"),
+        defining_code: codePhrase("openehr", "640", "actual"),
       };
       diags.push(
         diag(
