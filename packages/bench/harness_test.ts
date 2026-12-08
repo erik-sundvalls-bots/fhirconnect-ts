@@ -49,7 +49,7 @@ Deno.test("golden replay of fhirconnect-ts pins current engine coverage (spec)",
   const toOpenEhr = report.cases.filter((c) => c.direction === "toopenehr");
   assertEquals(toFhir.length, 192);
   assertEquals(toOpenEhr.length, 369);
-  assertEquals(mean(toFhir.map((c) => c.f1)), 0.666);
+  assertEquals(mean(toFhir.map((c) => c.f1)), 0.667);
   assertEquals(mean(toOpenEhr.map((c) => c.f1)), 0.695);
   assertEquals(report.byContext.filter((c) => c.meanF1 > 0.95).length, 3);
 });
@@ -65,7 +65,7 @@ Deno.test("golden replay of fhirconnect-ts pins current engine coverage (openfhi
   assertEquals(report.failed, 0);
   assertEquals(
     mean(report.cases.filter((c) => c.direction === "tofhir").map((c) => c.f1)),
-    0.858,
+    0.859,
   );
   assertEquals(
     mean(report.cases.filter((c) => c.direction === "toopenehr").map((c) => c.f1)),

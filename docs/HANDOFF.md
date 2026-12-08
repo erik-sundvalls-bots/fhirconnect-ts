@@ -303,14 +303,14 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - **D107** `authorDisplay: 'composer'` (no inventing `"openFHIR"`).
 - **D108** remaining IPS clinical extras vs Composition-shell documented under D86.
 - **D109** compile coverage pins updated (4801 rules; name-mismatch 3).
-- Golden after (`cursor/d87-ips-fidelity-2f07`):
+- Golden after rebase onto `#51` (`9b17ebc`) + IPS work (`cursor/d87-ips-fidelity-2f07`):
 
-| engine profile | mean F1 | IPS F1 | EPS F1 | failed | matrix F1 |
-|---|---|---|---|---|---|
-| `spec` | **0.680** | 0.120 → **0.221** | 0.000 | 0 (exp 231) | 0.378 → **0.455** |
-| `openfhir-compat` | **0.897** | 0.154 → **0.276** | 0.894 → **0.898** | 0 | — |
+| engine profile | mean F1 | IPS F1 | EPS F1 | failed |
+|---|---|---|---|---|
+| `spec` | **0.685** (#51 pin; tofhir 0.667 with IPS) | 0.120 → **0.221** | 0.000 | 0 (exp 231) |
+| `openfhir-compat` | **0.902** (#51 pin; tofhir 0.859 with IPS) | 0.154 → **0.276** | 0.894 → **0.898** | 0 |
 
-  (Matrix / expectedDivergences shift includes `#50` already on `origin/main` at branch base.) Next free D-id **D110**.
+  Next free D-id **D110**.
 
 ## Critical path
 
