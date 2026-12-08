@@ -307,6 +307,13 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * implemented (would suppress clinical entries to chase a Composition-shell oracle).
    */
   ipsOracleStub?: "full" | "match-stub";
+  /**
+   * D87: where `Timing.repeat.frequency` / related schedule fields live relative to HISTORY ↔ Timing.
+   * `mapping-code` (default / freeze): keep on `timingToDaily` / `timingNonDaily` — HISTORY.adoc
+   * is WIP and openEHR HISTORY has no frequency attribute. `refuse` is document-only (same
+   * runtime: the HISTORY codec never maps frequency). Do not add a frequency-on-HISTORY mode.
+   */
+  historyTimingFrequency?: "mapping-code" | "refuse";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /**
@@ -446,7 +453,8 @@ export type EngineProfileKeys =
   | "documentBundleMeta"
   | "ratioToFhir"
   | "dosageDurationToFhir"
-  | "ipsOracleStub";
+  | "ipsOracleStub"
+  | "historyTimingFrequency";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -598,6 +606,8 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   dosageDurationToFhir: "emit",
   // D86
   ipsOracleStub: "full",
+  // D87: freeze frequency on timingToDaily mappingCodes (not HISTORY)
+  historyTimingFrequency: "mapping-code",
 };
 
 /**
@@ -715,6 +725,8 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   dosageDurationToFhir: "omit",
   // D86: IPS slotContext goldens are Composition-shell stubs; keep full clinical output
   ipsOracleStub: "full",
+  // D87: same freeze — openFHIR also keeps frequency on timingToDaily
+  historyTimingFrequency: "mapping-code",
 };
 
 /** Profile constants for `options.profile`. */

@@ -167,6 +167,7 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D84 | `ratio_to_dosage` toFhir | emit Rate as Ratio | KDS Medikationseintrag tofhir goldens never contain `rateRatio` [observed: 0/55] | (omitted: BUSL) | ? | KDS dosage | `ratioToFhir: 'emit'` (default) or `'skip'` |
 | D85 | `dosageDurationToAdministrationDuration` toFhir | emit `Timing.repeat.duration` | no Medikationseintrag tofhir oracle has `duration`/`durationUnit` [observed: 0/55] | (omitted: BUSL) | ? | KDS dosage | `dosageDurationToFhir: 'emit'` (default) or `'omit'` |
 | D86 | IPS slotContext tofhir oracle | full slotContext / section entries | oracle is a Composition-shell `document` Bundle (no sections) [observed: n=2] | (omitted: BUSL) | ? | IPS | `ipsOracleStub: 'full'` (default; document-only — `match-stub` not implemented) |
+| D87 | `Timing.repeat.frequency` / `frequencyMax` / `when` on HISTORY ↔ Timing | **not specified** — `HISTORY.adoc` is WIP (title + links only at pin `5046a6d`); `data-mappings.adoc` says Timing ↔ HISTORY + `timing_daily` / `timing_nondaily` is still a `PROGRAMMED_MAPPING` for a later FHIRconnect version. openEHR `HISTORY` has only `origin` / `period` / `duration` / `events` / `summary` — no frequency slot (RM `period` = sample spacing, not “N times per unit”) | frequency lands only on `CLUSTER.timing_daily` `items[at0003]` via `timingToDaily` [observed: openFHIR `DosageCustomMappings`; 32 Medikationseintrag oracles; 0/105 HISTORY-like nodes carry `period`/`duration`] | (omitted: BUSL) | ? | KDS dosage | `historyTimingFrequency: 'mapping-code'` (default / freeze) or `'refuse'` (document-only — codec already keeps frequency off HISTORY; D88–D89 **not** opened for a gated frequency-on-HISTORY mode) |
 | D100 | `mappingCode` write path under a BackboneElement slot with `fhirCondition` (e.g. `Composition.section.text`) | inherit the parent's `where()` stamp so each section narrative lands on its own section | same (oracle: one narrative per EPS section) [observed] | (omitted: BUSL) | ? | EPS / IPS sections | `mappingCodeFhirStamp: 'inherit'` (default) or `'bare'` (occurrence-0 only; previous bug) |
 | D101 | `generateNarrative(entry, …)` resource selection | resolve `section.entry[].reference` against Bundle `fullUrl` / id, scoped to the owning section | same (oracle Device table has 1 row) [observed] | (omitted: BUSL) | ? | EPS devices | `narrativeEntryScope: 'section'` (default) or `'bundle'` (profile-scan fallback; previous bug) |
 | D102 | Devices column in `hapi-table` narratives | `DeviceUseStatement.device` is a Reference: resolve → `deviceName` → `type`; only DUS rows | same [observed: Ceramic hip implant] | (omitted: BUSL) | ? | EPS medical devices | `narrativeDeviceColumn: 'reference'` (default) or `'codeable'` (treat `device` as CodeableConcept; previous bug) |
@@ -175,7 +176,18 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
-D46–D59 reserved. **D64–D86** and **D100–D104** are taken. **D87–D89** free on this line; **D90–D99** reserved for another agent. **Next free id is D87** (or D105 after D104).
+D46–D59 reserved. **D64–D87** and **D100–D104** are taken. **D88–D89** free on this line (kept free — no frequency-on-HISTORY implementation); **D90–D99** reserved for another agent. **Next free id is D88** (or D105 after D104).
+
+### D87 research note (HISTORY ↔ Timing.frequency) — **no-go**, 2026-12-08
+
+Evidence for freezing frequency off the HISTORY whole-object codec (no D88/D89 gated mode):
+
+1. **Spec** (`SevKohler/FHIRconnect-spec@5046a6d`):
+   - `modules/ROOT/pages/types-of-mappings/data-type/HISTORY.adoc` body is only `== TIMING` / `WIP` plus FHIR Timing and openEHR HISTORY links — **no field table**, no `frequency`.
+   - `data-mappings.adoc` § Dosage and Timing: Timing “relates to” HISTORY + CKM Timing-daily / Timing non-daily; “covered with a `PROGRAMMED_MAPPING`” and “should be covered in more detail as part of the next version”.
+   - Unmerged `Dosage.adoc` draft (branch `add_dosage_mapping`) maps `timing.repeat.frequency` → `CLUSTER.timing_daily` `items[at0003]`, not HISTORY.
+2. **RM**: `HISTORY` properties are `origin`, `period`, `duration`, `summary`, `events` (+ `is_periodic()`). FHIR `Timing.repeat.frequency` is a count-per-period; it does not fit `HISTORY.period` (DV_DURATION sample spacing) or any other HISTORY attribute (`openehr://spec/type/RM/HISTORY`).
+3. **Oracle / openFHIR** (`openfhir@554a83b` `DosageCustomMappings`): `toOpenEhrTimingDaily` writes frequency to FLAT `…/frequenz`; goldens show `DV_QUANTITY` on `timing_daily` `at0003` (`1/d`). No HISTORY-like node (`events`+`origin`) in the committed goldens carries `period` or `duration` (0/105).
 
 **Bug fixes (not divergences):** bare `$archetype` join no longer appends `/` (Studienteilnahme period → study_details collision); `fhirpathTypeBase` maps `*.doseAndRate` → `Dosage.doseAndRate` (Medikationseintrag dose/rate under followedBy).
 
@@ -190,7 +202,7 @@ Four oracle (context, OPT) combos fail with `unresolvedName: 'error'` because th
 | core | `KDS_Person.context` (pseudo) | `KDS_person_pseudo_cluster.v1`, `COMPOSITION.person.v1` | `person_pseudo_cluster.v1`; model is `COMPOSITION.person.v0` |
 | lib | `eehrxf_lab.context` | `COMPOSITION.report-result.v1.DiagnosticReport` | `COMPOSITION.report-result.v1.Composition` |
 
-openFHIR drops dangling names (`unresolvedName: 'skip'`). Inventing aliases would be a new divergence (D87+); not added — keep the loud D37 pin.
+openFHIR drops dangling names (`unresolvedName: 'skip'`). Inventing aliases would be a new divergence (D105+); not added — keep the loud D37 pin.
 
 ### WP10 REST (2026-12-08)
 
