@@ -254,6 +254,30 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
     rationale: "Derive HL7 CodeSystem from ValueSet/$expand OPT nodes",
   },
   {
+    id: "D93",
+    option: "contextBundleMeta",
+    values: ["ignore", "apply"],
+    rationale: "Context profile._bundleMetadata stamps Bundle type/identifier/timestamp",
+  },
+  {
+    id: "D94",
+    option: "proportionQuantity",
+    values: ["refuse", "percent"],
+    rationale: "Percent Quantity into DV_PROPORTION",
+  },
+  {
+    id: "D95",
+    option: "partyIdentifiedIdentifier",
+    values: ["refuse", "pair"],
+    rationale: "PARTY_IDENTIFIED paired with Identifier",
+  },
+  {
+    id: "D96",
+    option: "eventEffective",
+    values: ["period-when-width", "point-first"],
+    rationale: "Abstract EVENT with width into effective[x]",
+  },
+  {
     id: "D40",
     option: "referenceParty",
     values: ["name", "externalRef"],

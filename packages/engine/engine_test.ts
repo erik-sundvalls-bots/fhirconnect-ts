@@ -189,3 +189,14 @@ Deno.test("D91 textWithoutDisplay code is opt-in; D92 mappingCodeEmpty covers to
   assertEquals(SPEC_DEFAULTS.mappingCodeEmpty, "error");
   assertEquals(OPENFHIR_COMPAT.mappingCodeEmpty, "skip");
 });
+
+Deno.test("D93–D96 bottom-context options", () => {
+  assertEquals(SPEC_DEFAULTS.contextBundleMeta, "ignore");
+  assertEquals(SPEC_DEFAULTS.proportionQuantity, "refuse");
+  assertEquals(SPEC_DEFAULTS.partyIdentifiedIdentifier, "refuse");
+  assertEquals(SPEC_DEFAULTS.eventEffective, "period-when-width");
+  assertEquals(OPENFHIR_COMPAT.contextBundleMeta, "apply");
+  assertEquals(OPENFHIR_COMPAT.proportionQuantity, "percent");
+  assertEquals(OPENFHIR_COMPAT.partyIdentifiedIdentifier, "pair");
+  assertEquals(OPENFHIR_COMPAT.eventEffective, "period-when-width");
+});

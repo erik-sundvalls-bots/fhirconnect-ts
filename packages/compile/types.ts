@@ -81,6 +81,16 @@ export interface CompiledProgram {
   readonly rules: ReadonlyArray<CompiledRule>;
   /** `preprocessor.hierarchy` blocks of the start model and of models slotted inside a `reference` (id contains `>`). */
   readonly splits?: ReadonlyArray<CompiledSplit>;
+  /**
+   * openFHIR `context.profile._bundleMetadata` (D93). Absent when the context has none.
+   * Applied by toFhir when `contextBundleMeta: 'apply'`.
+   */
+  readonly bundleMetadata?: {
+    type?: string;
+    profile?: string;
+    identifier_system?: string;
+    identifier_value?: string;
+  };
   toJSON(): unknown;
 }
 

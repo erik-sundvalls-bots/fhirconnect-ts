@@ -190,9 +190,16 @@ Deno.test("D42-D45: terminology fallback, fractional DV_COUNT, concept without c
   const news = job("NEWS2_Context", "core");
   const nspec = await createFhirconnectAdapter({ profile: "spec", root }).run(news);
   const ncompat = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(news);
-  assert(/integer magnitude/.test(String(nspec.error)), String(nspec.error));
+  // Preprocessor fhirConditions on slotted models gate Bundle.entry × slot (Conditions.adoc):
+  // wrong Observations no longer write into NEWS2 DV_COUNT (was: integer magnitude error).
+  assert(nspec.output, nspec.error);
+  assert(!nspec.error, nspec.error);
   assert(ncompat.output, ncompat.error);
-  assert(has(ncompat, "fc-datatype-skipped"));
+  assert(!ncompat.error, ncompat.error);
+  const score = (o: unknown) =>
+    JSON.stringify(o).includes('"magnitude":6') || JSON.stringify(o).includes('"magnitude": 6');
+  assert(score(nspec.output), "NEWS2 total score missing under spec");
+  assert(score(ncompat.output), "NEWS2 total score missing under compat");
 });
 
 /** Number of POINT_EVENT / INTERVAL_EVENT objects in canonical JSON. */

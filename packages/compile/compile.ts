@@ -46,6 +46,27 @@ interface LooseSpec {
 }
 const looseSpec = (f: MappingFile): LooseSpec => ((f.ast as { spec?: LooseSpec }).spec ?? {});
 
+/**
+ * Preconditions from a model's `preprocessor` (Conditions.adoc §preprocessor). Spec shows the
+ * singular key `fhirCondition`; openFHIR corpora also use `fhirConditions` (array). Both are
+ * collected and AND-ed at runtime (D93).
+ */
+function preprocessorFhirConditions(model: MappingFile): ConditionSpec[] | undefined {
+  if (model.ast.kind !== "model") return undefined;
+  const pre = model.ast.preprocessor;
+  if (!pre || typeof pre !== "object") return undefined;
+  const out: ConditionSpec[] = [];
+  const add = (v: unknown) => {
+    if (v === undefined || v === null) return;
+    if (Array.isArray(v)) {
+      for (const x of v) if (x && typeof x === "object") out.push(x as ConditionSpec);
+    } else if (typeof v === "object") out.push(v as ConditionSpec);
+  };
+  add((pre as { fhirCondition?: unknown }).fhirCondition);
+  add((pre as { fhirConditions?: unknown }).fhirConditions);
+  return out.length ? out : undefined;
+}
+
 const VERSIONS: FhirVersion[] = ["R4", "R4B", "R5"];
 
 /** Names asked for by `name/value='…'` or the `, '…'` / `, "…"` shorthand in a path. */
@@ -281,12 +302,32 @@ class Compiler {
     if (this.diagnostics.some((d) => d.severity === "error")) {
       return { diagnostics: this.diagnostics };
     }
+    // D93: openFHIR context.profile._bundleMetadata (not in published FHIRconnect profile prose)
+    const rawMeta =
+      (ctx.ast.context.profile as { _bundleMetadata?: Record<string, unknown> } | undefined)
+        ?._bundleMetadata;
+    const bundleMetadata = rawMeta && typeof rawMeta === "object"
+      ? {
+        ...(typeof rawMeta.type === "string" ? { type: rawMeta.type } : {}),
+        ...(typeof rawMeta.profile === "string" ? { profile: rawMeta.profile } : {}),
+        ...(typeof rawMeta.identifier_system === "string"
+          ? { identifier_system: rawMeta.identifier_system }
+          : {}),
+        ...(typeof rawMeta.identifier_value === "string"
+          ? { identifier_value: rawMeta.identifier_value }
+          : {}),
+      }
+      : undefined;
+    const meta = bundleMetadata && Object.keys(bundleMetadata).length > 0
+      ? bundleMetadata
+      : undefined;
     const program = deepFreeze({
       templateId: this.idx.templateId,
       contextName,
       fhirVersion: this.#fhirVersion,
       rules: this.rules,
       splits: this.splits,
+      ...(meta ? { bundleMetadata: meta } : {}),
       toJSON() {
         return JSON.parse(
           JSON.stringify({
@@ -295,6 +336,7 @@ class Compiler {
             fhirVersion: this.fhirVersion,
             rules: this.rules,
             splits: this.splits,
+            ...(meta ? { bundleMetadata: meta } : {}),
           }),
         );
       },
@@ -908,6 +950,12 @@ class Compiler {
       if (rule.slotArchetype) {
         const sm = this.lookup(rule.slotArchetype, ["model"], file, `${path}/slotArchetype`);
         if (sm) {
+          // Preconditions.adoc: slotted model runs only when its preprocessor fhirCondition(s) hold.
+          const slotConds = preprocessorFhirConditions(sm);
+          if (slotConds) {
+            (out as { slotFhirCondition?: ConditionSpec | ConditionSpec[] }).slotFhirCondition =
+              slotConds;
+          }
           const within = this.slotWithin(res, scope, file, `${path}/slotArchetype`, rule.name);
           if (within !== false) {
             const exts = this.extensionsOf(ctx);

@@ -422,6 +422,22 @@ Deno.test("DV_PROPORTION <-> Ratio (D09: refuse non-percent unless carrier)", ()
   ]);
 });
 
+Deno.test("DV_PROPORTION <-> Quantity percent (D94)", () => {
+  const c = codec("DV_PROPORTION", "Quantity");
+  const refused = c.toOpenEhr({ value: 93, unit: "%", code: "%" }, ctx());
+  assert(!refused.ok);
+  assertEquals(
+    refused.diagnostics.find((d) => d.code === "fc-datatype-unpairable")?.divergence,
+    "D94",
+  );
+  assertEquals(
+    good(
+      c.toOpenEhr({ value: 93, unit: "%", code: "%" }, ctx({ proportionFromQuantity: true })),
+    ).value,
+    { _type: "DV_PROPORTION", numerator: 93, denominator: 100, type: 2 },
+  );
+});
+
 Deno.test("DV_DATE / DV_DATE_TIME / DV_TIME: lexical preservation, partials (D08, R07)", () => {
   roundTrip("DV_DATE", "date", { _type: "DV_DATE", value: "2020-05" });
   roundTrip("DV_DATE", "date", { _type: "DV_DATE", value: "2020" });
@@ -565,6 +581,25 @@ Deno.test("DV_IDENTIFIER <-> Identifier", () => {
   });
   assertEquals(o.codes, ["fc-datatype-lossy", "fc-datatype-lossy"]);
   assert(bad(c.toOpenEhr({ system: "x" }, ctx())).includes("fc-datatype-invalid"));
+});
+
+Deno.test("PARTY_IDENTIFIED <-> Identifier (D95)", () => {
+  const c = codec("PARTY_IDENTIFIED", "Identifier");
+  const party = {
+    _type: "PARTY_IDENTIFIED",
+    identifiers: [{ _type: "DV_IDENTIFIER", id: "123", issuer: "1.2.3" }],
+  };
+  const refused = c.toFhir(party, ctx());
+  assert(!refused.ok);
+  assertEquals(
+    refused.diagnostics.find((d) => d.code === "fc-datatype-unpairable")?.divergence,
+    "D95",
+  );
+  assertEquals(
+    good(c.toFhir(party, ctx({ partyIdentifiedIdentifier: true, identifierIssuerAsSystem: true })))
+      .value,
+    { value: "123", system: "1.2.3" },
+  );
 });
 
 Deno.test("DV_URI / DV_EHR_URI / PARTY_IDENTIFIED", () => {

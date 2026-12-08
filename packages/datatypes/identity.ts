@@ -121,6 +121,74 @@ export const ehrUriReference: Codec<Rec, Rec> = {
   },
 };
 
+/**
+ * D95: PARTY_IDENTIFIED ↔ Identifier (medication-order composer → MedicationRequest.identifier).
+ * Spec only pairs Reference; gated by `CodecCtx.partyIdentifiedIdentifier`.
+ */
+export const partyIdentifiedIdentifier: Codec<Rec, Rec> = {
+  openehrType: "PARTY_IDENTIFIED",
+  fhirType: "Identifier",
+  toFhir(o, ctx) {
+    if (!ctx.partyIdentifiedIdentifier) {
+      return {
+        ok: false as const,
+        diagnostics: [
+          diag(
+            "warning",
+            "fc-datatype-unpairable",
+            "PARTY_IDENTIFIED ↔ Identifier needs partyIdentifiedIdentifier (D95); use Reference",
+            ctx,
+            "D95",
+          ),
+        ],
+      };
+    }
+    if (!isRec(o)) return notObject(ctx, "PARTY_IDENTIFIED");
+    const ids = Array.isArray(o.identifiers) ? o.identifiers.filter(isRec) : [];
+    if (ids.length === 0) {
+      return failWith(
+        "fc-datatype-invalid",
+        "PARTY_IDENTIFIED without identifiers cannot become Identifier",
+        ctx,
+        "D95",
+      );
+    }
+    const diags = [];
+    if (ids.length > 1) {
+      diags.push(lossy(ctx, "R11", "identifiers beyond the first (D95)", "info", "D95"));
+    }
+    if (str(o.name) !== undefined) {
+      diags.push(lossy(ctx, "R11", "`name` (Identifier has no display slot)", "info", "D95"));
+    }
+    const r = identifierIdentifier.toFhir(ids[0], ctx);
+    diags.push(...r.diagnostics);
+    return r.ok ? ok(r.value, diags) : { ok: false, diagnostics: diags };
+  },
+  toOpenEhr(f, ctx) {
+    if (!ctx.partyIdentifiedIdentifier) {
+      return {
+        ok: false as const,
+        diagnostics: [
+          diag(
+            "warning",
+            "fc-datatype-unpairable",
+            "Identifier → PARTY_IDENTIFIED needs partyIdentifiedIdentifier (D95); use Reference",
+            ctx,
+            "D95",
+          ),
+        ],
+      };
+    }
+    if (!isRec(f)) return notObject(ctx, "Identifier");
+    const r = identifierIdentifier.toOpenEhr(f, ctx);
+    if (!r.ok) return r;
+    return ok({
+      _type: "PARTY_IDENTIFIED",
+      identifiers: [r.value],
+    }, r.diagnostics);
+  },
+};
+
 /** Demographic resolution (`reference`) is the engine's job; this covers the inline `name`/`identifier` part. */
 export const partyIdentifiedReference: Codec<Rec, Rec> = {
   openehrType: "PARTY_IDENTIFIED",
@@ -399,6 +467,8 @@ export const identityCodecs: Codec[] = [
   uriUri,
   ehrUriReference,
   partyIdentifiedReference,
+  // D95 after Reference so ungated Reference stays preferred when both look plausible
+  partyIdentifiedIdentifier,
   partySelfReference,
   partyRelatedReference,
   participationBackbone,

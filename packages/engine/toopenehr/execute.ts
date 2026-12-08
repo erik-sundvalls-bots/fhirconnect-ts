@@ -190,6 +190,8 @@ export function toOpenEhrSlice(
     eventDefaults: opt.eventDefaults === "actual",
     historyTimingMode: opt.historyTimingMode,
     historyTimingFields: opt.historyTimingFields,
+    proportionFromQuantity: opt.proportionQuantity === "percent",
+    partyIdentifiedIdentifier: opt.partyIdentifiedIdentifier === "pair",
   };
   const common = {
     program,
