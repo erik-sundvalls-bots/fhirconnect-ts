@@ -58,6 +58,8 @@ export interface TreeInput {
   /** D38 */
   textWithoutDisplay: "error" | "skip";
   codeTerminology: "mapping" | "template";
+  /** D90: derive HL7 CodeSystem from OPT ValueSet/$expand referenceSetUri. */
+  codeFromHl7ValueSet: "none" | "hl7-system";
   codeTerminologyFallback: "error" | "local";
   nonIntegerCount: "error" | "skip";
   conceptWithoutCoding: "error" | "text";
@@ -295,6 +297,111 @@ function resolveReference(
     }
   }
   return undefined;
+}
+
+/** Resolve a Reference string without a declared resource type (PARTY_IDENTIFIED demographics). */
+function resolveReferenceAny(
+  ref: string,
+  bundle: { resource: Obj; fullUrl?: string }[],
+  current?: Obj,
+): Obj | undefined {
+  if (!ref) return undefined;
+  const typeHint = /^([A-Z][A-Za-z]+)\//.exec(ref)?.[1];
+  if (typeHint) return resolveReference(ref, typeHint, bundle, current);
+  // `#id` contained / same-bundle id: try every resource type present
+  const seen = new Set<string>();
+  const tryType = (t: string) => {
+    if (seen.has(t)) return undefined;
+    seen.add(t);
+    return resolveReference(ref, t, bundle, current);
+  };
+  if (current?.resourceType) {
+    const hit = tryType(String(current.resourceType));
+    if (hit) return hit;
+    for (const c of (current.contained as Obj[] | undefined) ?? []) {
+      if (c?.resourceType) {
+        const h = tryType(String(c.resourceType));
+        if (h) return h;
+      }
+    }
+  }
+  for (const { resource: x } of bundle) {
+    if (!x?.resourceType) continue;
+    const hit = tryType(String(x.resourceType));
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+/** Human name from Patient / Practitioner / RelatedPerson name arrays, or Organization.name. */
+function partyNameOf(resource: Obj): string | undefined {
+  if (typeof resource.name === "string" && resource.name) return resource.name;
+  const names = Array.isArray(resource.name) ? resource.name : [];
+  for (const n of names) {
+    if (!n || typeof n !== "object") continue;
+    const o = n as Obj;
+    if (typeof o.text === "string" && o.text) return o.text;
+    const given = Array.isArray(o.given) ? o.given.filter((g) => typeof g === "string") : [];
+    const family = typeof o.family === "string" ? o.family : undefined;
+    const parts = [...given, family].filter(Boolean) as string[];
+    if (parts.length) return parts.join(" ");
+  }
+  return undefined;
+}
+
+/**
+ * Spec `demographics.adoc` / `PARTY_IDENTIFIED.adoc`: a bare Reference is resolved via the
+ * Bundle (or contained) target, or its embedded `?identifier=` query — not invented as
+ * `external_ref` (that is D40 `referenceParty: externalRef`).
+ */
+
+/** D90: `ValueSet/$expand?url=http://hl7.org/fhir/ValueSet/X` → `http://hl7.org/fhir/X`. */
+function hl7CodeSystemFromReferenceSet(uri: string | undefined): string | undefined {
+  if (!uri) return undefined;
+  const m = /ValueSet\/\$expand\?url=(https?:\/\/hl7\.org\/fhir\/ValueSet\/([^&?#]+))/i.exec(uri) ??
+    /^(https?:\/\/hl7\.org\/fhir\/ValueSet\/([^&?#]+))$/i.exec(uri);
+  if (!m) return undefined;
+  return `http://hl7.org/fhir/${m[2]}`;
+}
+
+function enrichPartyReference(
+  ref: Obj,
+  bundle: { resource: Obj; fullUrl?: string }[],
+  current?: Obj,
+): Obj {
+  if (ref.display != null || ref.identifier != null) return ref;
+  const reference = typeof ref.reference === "string" ? ref.reference : undefined;
+  if (!reference) return ref;
+  const q = /[?&]identifier=([^|&]+)(?:\|([^&]*))?/.exec(reference);
+  if (q) {
+    const system = decodeURIComponent(q[1]);
+    const value = q[2] !== undefined ? decodeURIComponent(q[2]) : undefined;
+    if (value) {
+      return {
+        ...ref,
+        identifier: system ? { system, value } : { value },
+      };
+    }
+  }
+  const target = resolveReferenceAny(reference, bundle, current);
+  if (!target) return ref;
+  const out: Obj = { ...ref };
+  const name = partyNameOf(target);
+  if (name) out.display = name;
+  const ids = Array.isArray(target.identifier)
+    ? target.identifier.filter((x) => x && typeof x === "object")
+    : [];
+  if (ids.length) out.identifier = ids[0] as Obj;
+  else if (typeof target.id === "string" && target.id) {
+    // demographics.adoc: without a demographics service, use the engine FHIR-server ids
+    out.identifier = {
+      system: typeof target.resourceType === "string"
+        ? `urn:ietf:rfc:3986:${target.resourceType}`
+        : undefined,
+      value: target.id,
+    };
+  }
+  return out;
 }
 
 export function runTree(t: TreeInput): void {
@@ -623,6 +730,19 @@ export function runTree(t: TreeInput): void {
       targetType = valueNode?.rmType ?? "DV_TEXT";
       valueTypes = valueNode?.valueTypes;
     } else targetType = tgt.rmType;
+    // PARTY_IDENTIFIED / PARTY_RELATED / PARTY_PROXY: enrich bare References from Bundle
+    // (demographics.adoc) before the codec runs. Skip when D40 externalRef is on — that path
+    // intentionally keeps only `reference` as external_ref.
+    if (
+      !t.codecCtx.referenceExternalRef &&
+      v !== null && typeof v === "object" &&
+      typeof (v as Obj).reference === "string" &&
+      (targetType === "PARTY_IDENTIFIED" || targetType === "PARTY_RELATED" ||
+        targetType === "PARTY_PROXY" ||
+        (valueTypes?.some((x) => /PARTY_/.test(x)) ?? false))
+    ) {
+      v = enrichPartyReference(v as Obj, t.bundle, resource);
+    }
     if (PRIMITIVE.has(targetType)) {
       if (typeof v === "object") {
         return info(r, `object into ${targetType}`, "fc-datatype-unpaired", "warning");
@@ -697,13 +817,15 @@ export function runTree(t: TreeInput): void {
     }
     const valueNode = template.nodes.get(`${tgt.node}/value`) ??
       template.resolve(`${tgt.node}/value`)[0];
+    const referenceSet = valueNode?.referenceSet ??
+      template.nodes.get(`${tgt.node}/value/defining_code`)?.referenceSet ??
+      template.nodes.get(tgt.node)?.referenceSet;
     const terminology = valueNode?.valueSet?.terminology ??
       template.nodes.get(`${tgt.node}/value/defining_code`)?.valueSet?.terminology ??
       t.terminologies?.[path] ?? t.terminologies?.[path.replace(/^[A-Z]\w*\./, "")] ?? sibling ??
-      (t.codeTerminology === "template"
-        ? valueNode?.referenceSet ??
-          template.nodes.get(`${tgt.node}/value/defining_code`)?.referenceSet ??
-          template.nodes.get(tgt.node)?.referenceSet
+      (t.codeTerminology === "template" ? referenceSet : undefined) ??
+      (t.codeFromHl7ValueSet === "hl7-system"
+        ? hl7CodeSystemFromReferenceSet(referenceSet)
         : undefined);
     if (terminology) hints.terminology = terminology;
     else if (t.codeTerminologyFallback === "local" && picked.rm === "DV_CODED_TEXT") {

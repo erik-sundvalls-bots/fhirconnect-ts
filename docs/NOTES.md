@@ -167,6 +167,7 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D84 | `ratio_to_dosage` toFhir | emit Rate as Ratio | KDS Medikationseintrag tofhir goldens never contain `rateRatio` [observed: 0/55] | (omitted: BUSL) | ? | KDS dosage | `ratioToFhir: 'emit'` (default) or `'skip'` |
 | D85 | `dosageDurationToAdministrationDuration` toFhir | emit `Timing.repeat.duration` | no Medikationseintrag tofhir oracle has `duration`/`durationUnit` [observed: 0/55] | (omitted: BUSL) | ? | KDS dosage | `dosageDurationToFhir: 'emit'` (default) or `'omit'` |
 | D86 | IPS slotContext tofhir oracle | full slotContext / section entries | oracle is a Composition-shell `document` Bundle (no sections) [observed: n=2] | (omitted: BUSL) | ? | IPS | `ipsOracleStub: 'full'` (default; document-only — `match-stub` not implemented) |
+| D90 | FHIR `code` → DV_CODED_TEXT terminology from an HL7 `ValueSet/$expand` OPT constraint | spec silent on bare `code` (only Coding.system in `CODE_PHRASE.adoc`); error without a mapping hint | uses `ValueSet/$expand?url=…` verbatim as TERMINOLOGY_ID (D39 `template`) [observed] | (omitted: BUSL) | ? | n/a | `codeFromHl7ValueSet: 'none'` (default) or `'hl7-system'` (derive `http://hl7.org/fhir/X` from `http://hl7.org/fhir/ValueSet/X` only) |
 | D100 | `mappingCode` write path under a BackboneElement slot with `fhirCondition` (e.g. `Composition.section.text`) | inherit the parent's `where()` stamp so each section narrative lands on its own section | same (oracle: one narrative per EPS section) [observed] | (omitted: BUSL) | ? | EPS / IPS sections | `mappingCodeFhirStamp: 'inherit'` (default) or `'bare'` (occurrence-0 only; previous bug) |
 | D101 | `generateNarrative(entry, …)` resource selection | resolve `section.entry[].reference` against Bundle `fullUrl` / id, scoped to the owning section | same (oracle Device table has 1 row) [observed] | (omitted: BUSL) | ? | EPS devices | `narrativeEntryScope: 'section'` (default) or `'bundle'` (profile-scan fallback; previous bug) |
 | D102 | Devices column in `hapi-table` narratives | `DeviceUseStatement.device` is a Reference: resolve → `deviceName` → `type`; only DUS rows | same [observed: Ceramic hip implant] | (omitted: BUSL) | ? | EPS medical devices | `narrativeDeviceColumn: 'reference'` (default) or `'codeable'` (treat `device` as CodeableConcept; previous bug) |
@@ -175,7 +176,7 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
-D46–D59 reserved. **D64–D86** and **D100–D104** are taken. **D87–D89** free on this line; **D90–D99** reserved for another agent. **Next free id is D87** (or D105 after D104).
+D46–D59 reserved. **D64–D86**, **D90**, and **D100–D104** are taken. **D87–D89** and **D91–D99** free. **Next free id is D87** (or D105 after D104).
 
 **Bug fixes (not divergences):** bare `$archetype` join no longer appends `/` (Studienteilnahme period → study_details collision); `fhirpathTypeBase` maps `*.doseAndRate` → `Dosage.doseAndRate` (Medikationseintrag dose/rate under followedBy).
 
@@ -191,6 +192,32 @@ Four oracle (context, OPT) combos fail with `unresolvedName: 'error'` because th
 | lib | `eehrxf_lab.context` | `COMPOSITION.report-result.v1.DiagnosticReport` | `COMPOSITION.report-result.v1.Composition` |
 
 openFHIR drops dangling names (`unresolvedName: 'skip'`). Inventing aliases would be a new divergence (D87+); not added — keep the loud D37 pin.
+
+
+### Spec check: D37 / D39 / D40 expected-divergence buckets (2026-12-08)
+
+Checked against FHIRconnect v1.0.0 prose (not openFHIR behaviour alone).
+
+**D37 — unresolved mapping names (77 jobs).** `types-of-mapping-files/context-mappings.adoc` says
+context `archetypes` / `extensions` / `start` reference mappings *by their header name*;
+`basics/main.adoc` Metadata: `metadata.name` "is a unique id used to identify the mapping and
+reference it". No lookup fallback, alias, or near-miss rule is defined (naming-convention suffixes
+are authoring guidance only). Spec posture: keep `unresolvedName: 'error'`. openFHIR's skip stays
+`unresolvedName: 'skip'` (existing D37). No D9x alias inventing.
+
+**D39 — FHIR `code` without terminology (ESD primary-tag count rises when D40 no longer aborts).**
+`DV_CODED_TEXT.adoc` / `CODE_PHRASE.adoc` pair Coding.`system` → `terminology_id`; there is no table
+for the FHIR `code` primitive. OPT `valueSet.terminology` (local / listed codes) is already used.
+OPT-only `C_CODE_REFERENCE` (`ValueSet/$expand?url=…`) as TERMINOLOGY_ID is openFHIR (existing D39
+`codeTerminology: template`). **D90** `codeFromHl7ValueSet` optionally derives
+`http://hl7.org/fhir/X` from HL7 ValueSet URLs; default `none` (strict).
+
+**D40 — bare Reference → PARTY_IDENTIFIED.** `PARTY_IDENTIFIED.adoc` maps `display`→`name`,
+`identifier`→`identifiers`, and points `reference` at demographics; `engine/demographics.adoc`
+says Bundle-contained targets are resolved (or, without a demographics service, engine FHIR-server
+ids are used). Spec default now **enriches** bare References from Bundle/contained/`?identifier=`
+before pairing (not `external_ref` N/A — that remains D40 `referenceParty: externalRef`). Residual
+unresolvable bare refs stay `fc-datatype-unpairable` / ESD-D40.
 
 ### WP10 REST (2026-12-08)
 
