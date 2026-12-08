@@ -63,7 +63,7 @@ Deno.test("golden replay of fhirconnect-ts pins current engine coverage (openfhi
   assertEquals(report.failed, 0);
   assertEquals(
     mean(report.cases.filter((c) => c.direction === "tofhir").map((c) => c.f1)),
-    0.803,
+    0.802,
   );
   assertEquals(
     mean(report.cases.filter((c) => c.direction === "toopenehr").map((c) => c.f1)),

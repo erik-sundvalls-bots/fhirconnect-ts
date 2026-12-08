@@ -249,7 +249,7 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 | engine profile | mean F1 | `tofhir` F1 | `toopenehr` F1 | failed jobs | matrix F1 (vs oracle) |
 |---|---|---|---|---|---|
 | `spec` | 0.663 → **0.663** | 0.649 | 0.671 | 285 → **285** | 0.371 → **0.371** (276/561) |
-| `openfhir-compat` | 0.847 → **0.848** | 0.802 → **0.803** | 0.871 | 0 → **0** | — |
+| `openfhir-compat` | 0.847 → **0.848** | 0.802 | 0.871 | 0 → **0** | — |
 
   Still open: remaining Medikationseintrag leaf gaps beyond the 1→2 Dosage split; next free D-id **D72** (aliases for dangling compile names still rejected).
 
