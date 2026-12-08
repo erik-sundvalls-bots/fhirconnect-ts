@@ -32,7 +32,7 @@ function codeIs(error: string, code: string): boolean {
 const D37_CONTEXTS = [
   "person.context",
   "pseudo_person.context",
-  "eps-patient-summary",
+  // D110: eps-patient-summary removed — stale unused `SECTION.adhoc.v1_medication_summary` entry dropped
   "lab.context",
 ] as const;
 

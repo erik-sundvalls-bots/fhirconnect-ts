@@ -310,7 +310,13 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 | `spec` | **0.687** | 0.221 → **0.727** (exact name + skip fan-out) | 0.000 | 0 (exp 231) |
 | `openfhir-compat` | **0.902** | **0.276** (unique-suffix unchanged) | **0.898** | 0 |
 
-  Next free D-id **D110**.
+  Next free D-id was **D110**.
+
+### Update after D110 (EPS spec compile abort) (2026-12-08)
+
+- **Cause:** EPS under `spec` was F1 0.000 because `eps-patient-summary.context.yml` listed `SECTION.adhoc.v1_medication_summary` in `archetypes` while no such mapping exists and the medication `slotArchetype` was already commented out — whole-job D37 abort (`fc-compile-unresolved-name`). Compat skipped the name (D37 `skip`) → F1 0.898.
+- **Fix (D110):** corpus hygiene — drop the stale list entry (cite `context-mappings.adoc` § Archetypes). Not an alias invent.
+- Spec EPS **0.000 → 0.858**; compat EPS unchanged **0.898**. Overall spec **0.687 → 0.688**, expectedDivergences **231 → 230**. Next free D-id **D111**.
 
 ## Critical path
 

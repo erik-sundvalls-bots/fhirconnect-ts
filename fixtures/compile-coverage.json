@@ -50,21 +50,18 @@
   "context": "eps-patient-summary",
   "corpus": "core",
   "template": "EPS Patient Summary",
-  "compiled": false,
-  "rules": 0,
-  "errors": [
-   "fc-compile-unresolved-name: model mapping \"SECTION.adhoc.v1_medication_summary\" is not in the set"
-  ],
+  "compiled": true,
+  "rules": 173,
+  "errors": [],
   "diagnostics": {
-   "error fc-compile-unresolved-name": 1,
    "warning fc-compile-openehr-path-unresolved": 23,
    "warning fc-compile-openehr-name-mismatch": 1
   },
   "paths": {
-   "node": 0,
+   "node": 146,
    "attribute": 0,
-   "name-mismatch": 0,
-   "none": 0
+   "name-mismatch": 1,
+   "none": 23
   }
  },
  {

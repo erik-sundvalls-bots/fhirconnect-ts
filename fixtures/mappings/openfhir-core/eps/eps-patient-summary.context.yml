@@ -19,7 +19,9 @@ context:
     - "SECTION.adhoc.v1_problems"
     - "SECTION.adhoc.v1_procedures"
     - "SECTION.adhoc.v1_medical_devices"
-    - "SECTION.adhoc.v1_medication_summary"
+    # D110: medication section slot is commented out in eps.health_summary.v1.yml and no
+    # `SECTION.adhoc.v1_medication_summary` mapping exists in this set — listing it aborted
+    # the whole context under spec `unresolvedName: error` (F1 0). openFHIR skips (D37).
     - "EVALUATION.adverse_reaction_risk.v2"
     - "CLUSTER.adverse_reaction_event.v1"
     - "EVALUATION.problem_diagnosis.v1"

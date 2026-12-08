@@ -183,10 +183,11 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D107 | `Composition.author.display` vs composer | map composer | IPS/EPS shell oracles invent `author.display = "openFHIR"` [observed] | (omitted: BUSL) | ? | IPS/EPS | `authorDisplay: 'composer'` (default; `'openfhir-literal'` not implemented — D86 sibling) |
 | D108 | IPS tofhir clinical extras vs Composition-shell oracle | full slotContext output (D86 `full`) | oracle is a 12–13 leaf document shell (no `section`) [observed: n=2]; remaining precision gap after D88/D89 | (omitted: BUSL) | ? | IPS | documentation-only under D86 — no stub-matching |
 | D109 | Compile coverage after D88/D89 | n/a | rule/path pins drop when SECTION.adhoc fan-out stops (5328→4801 rules; name-mismatch 137→3) | (omitted: BUSL) | ? | compile corpus | pin update only |
+| D110 | EPS context lists unused dangling archetype | list only mappings that exist (`context-mappings.adoc`: `archetypes` reference model mappings *by their header name*) | openFHIR `unresolvedName: skip` dropped `SECTION.adhoc.v1_medication_summary` and still ran [observed: EPS F1 0 under spec / 0.898 compat] | (omitted: BUSL) | ? | EPS | **corpus fix** — remove the stale `archetypes` entry (its `slotArchetype` was already commented out in `eps.health_summary.v1.yml`; no mapping file exists). Not an alias invent (D37 stays loud for person/lab). |
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
-D46–D59 reserved. **D64–D89**, **D90–D92**, and **D100–D109** are taken. **D93–D99** reserved for another agent. **Next free id is D110**.
+D46–D59 reserved. **D64–D89**, **D90–D92**, and **D100–D110** are taken. **D93–D99** reserved for another agent (lowest non-IPS contexts). **Next free id is D111**.
 
 ### D87 research note (HISTORY ↔ Timing.frequency) — **no-go**, 2026-12-08
 
@@ -207,18 +208,19 @@ Evidence for freezing frequency off the HISTORY whole-object codec (no gated fre
 
 **D60/D68 — mappingCode empty (32 jobs, all `dosageDurationToAdministrationDuration`).** `concept-mappings.adoc` Programmed mappings: vendor code, silent on empty return. Inputs have `Timing.repeat` with frequency/period only — no duration. `engine/Fail.adoc` argues fail-loud for missing *mandatory* 1..1 children, not optional Timing fields. Strict default remains `mappingCodeEmpty: 'error'` (ESD stays); **D92** wires that option for toOpenEhr (was only toFhir / D68).
 
-### Compile-name failures (D37), pinned 2026-12-08
+### Compile-name failures (D37), pinned 2026-12-08 (EPS cleared D110)
 
-Four oracle (context, OPT) combos fail with `unresolvedName: 'error'` because the mapping corpus names files that do not exist under those names:
+Three oracle (context, OPT) combos fail with `unresolvedName: 'error'` because the mapping corpus names files that do not exist under those names:
 
 | corpus | context | dangling name(s) | near miss in the same set? |
 |---|---|---|---|
-| core | `eps-patient-summary` | `SECTION.adhoc.v1_medication_summary` | only `SECTION.adhoc.v1` (and other section variants) |
 | core | `KDS_Person.context` (person) | `KDS_person_data.v0` | none (`ADMIN_ENTRY.person_data.v0` is a model, not that extension) |
 | core | `KDS_Person.context` (pseudo) | `KDS_person_pseudo_cluster.v1`, `COMPOSITION.person.v1` | `person_pseudo_cluster.v1`; model is `COMPOSITION.person.v0` |
 | lib | `eehrxf_lab.context` | `COMPOSITION.report-result.v1.DiagnosticReport` | `COMPOSITION.report-result.v1.Composition` |
 
-openFHIR drops dangling names (`unresolvedName: 'skip'`). Inventing aliases would be a new divergence (D105+); not added — keep the loud D37 pin.
+**D110 (2026-12-08):** `eps-patient-summary` listed `SECTION.adhoc.v1_medication_summary` in `context.archetypes` while the medication `slotArchetype` in `eps.health_summary.v1.yml` was already commented out and no mapping file with that header name exists. Spec `context-mappings.adoc` § Archetypes: list entries are model mappings *by header name* — a missing name is an error under D37. Fix: drop the stale list entry (corpus hygiene), not invent an alias to `SECTION.adhoc.v1`. openFHIR previously skipped the name (D37 `skip`) so compat EPS already scored.
+
+openFHIR drops remaining dangling names (`unresolvedName: 'skip'`). Inventing aliases for person/lab stays out of scope (other agent / D93–D99).
 
 
 ### Spec check: D37 / D39 / D40 expected-divergence buckets (2026-12-08)
