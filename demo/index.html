@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>fhirconnect-ts demo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <p class="product">fhirconnect-ts</p>
+        <h1>Browser mapping demo</h1>
+        <p class="lede">
+        Run public FHIRconnect examples in either direction. Spec and openFHIR-compat profiles.
+        No data leaves this page.
+      </p>
+      </div>
+    </header>
+
+    <main>
+      <section class="controls" aria-label="Run controls">
+        <label>
+        Example
+        <select id="example"></select>
+      </label>
+        <p id="example-desc" class="hint"></p>
+        <label>
+        Direction
+        <select id="direction"></select>
+      </label>
+        <label>
+        Engine profile
+        <select id="profile">
+          <option value="spec">spec</option>
+          <option value="openfhir-compat">openfhir-compat</option>
+        </select>
+      </label>
+        <button type="button" id="run">Run</button>
+        <p id="status" class="status" data-kind="ok">Starting…</p>
+      </section>
+
+      <section class="panes">
+        <article>
+          <header>
+            <h2>Input</h2>
+            <p id="input-meta" class="hint"></p>
+          </header>
+          <pre id="input-json" class="code"></pre>
+        </article>
+        <article>
+          <header>
+            <h2>Output (JSON)</h2>
+          </header>
+          <pre id="output-json" class="code"></pre>
+          <div id="flat-wrap" hidden>
+            <h2>FLAT</h2>
+            <pre id="output-flat" class="code"></pre>
+          </div>
+        </article>
+      </section>
+
+      <section class="below">
+        <article>
+          <h2>Diagnostics</h2>
+          <div id="diagnostics" class="panel">—</div>
+        </article>
+        <article>
+          <h2>FHIR narrative <code>text.div</code></h2>
+          <div id="narratives" class="panel">—</div>
+        </article>
+      </section>
+    </main>
+
+    <footer>
+      <p>
+      Public Apache-2.0 fixtures only. Library code is separate from this demo folder.
+      Source: <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts">fhirconnect-ts</a>.
+    </p>
+    </footer>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

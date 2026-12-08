@@ -22,7 +22,7 @@ Repo: [erik-sundvalls-bots/fhirconnect-ts](https://github.com/erik-sundvalls-bot
 | **WP9** bench harness | [#7](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/7), pairwise matrix [#14](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/14), D10 tag fix [#16](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/16), real adapter [#20](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/20), [BENCH.md](BENCH.md) | `deno task bench` runs the real engine in-process, no JVM. openFHIR and .NET adapters exist for a box with those binaries. No FerroBRIDGE adapter (BUSL). Atlas and extra corpora are evaluated, not staged. |
 | **Profiles** | [#9](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/9), uniqueness of D-ids in [#19](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/19) | `SPEC_DEFAULTS` / `OPENFHIR_COMPAT` cover D01–D30 plus later rows in NOTES. |
 | **WP10** conformance + REST | options exist; handler in `packages/engine/rest.ts` | `$tofhir` / `$toopenehr` Parameters (+ direct payload) handler with D30 and D12 Provenance. Per-D profile table tests remain in `engine_test.ts` / `divergences_test.ts`. |
-| **WP11** CLI, browser bundle, docs | CLI `check`/`run` started | `deno task cli -- check|run …`. Browser demo / Pages still open. Still no npm/JSR publish. |
+| **WP11** CLI, browser bundle, docs | CLI `check`/`run` started; browser demo under `demo/` | `deno task cli -- check|run …`. `deno task demo:serve` / Pages workflow (`pages` concurrency). Still no npm/JSR publish. |
 | **WP12** R4B/R5, FLAT, LINKED, … | not started | Phase 2. FLAT input is already a WP7/WP8 gap. |
 
 Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/2).
@@ -234,7 +234,7 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 
 - **WP6:** codecs for `PARTY_SELF` ↔ Reference, `PARTY_RELATED` ↔ Reference, `PARTICIPATION` ↔ BackboneElement (`packages/datatypes/identity.ts`). Spec tables only name `PARTY_IDENTIFIED`; extra fields are R11 `fc-datatype-lossy`. No new D-id. Avoided EventTiming / dosage Timing (parallel agent).
 - **WP10:** `packages/engine/rest.ts` — parse FHIR Parameters / direct payloads for `$tofhir` and `$toopenehr`, enforce **D30** (`unknownContextParams`), attach **D12** Provenance on `$tofhir` (REST defaults `emitProvenance: true`; library `toFhir` still does not invent Provenance so golden F1 is unchanged). Tests cover the spec-rest-api fixtures and a Vitalstatus Parameters round-trip.
-- **WP11:** `deno task cli -- check|run` (`packages/cli/main.ts`). `check` compiles a context against an OPT; empty YAML documents in a models tree are skipped. No npm/JSR.
+- **WP11:** `deno task cli -- check|run` (`packages/cli/main.ts`). `check` compiles a context against an OPT; empty YAML documents in a models tree are skipped. Browser demo under `demo/` (`deno task demo:serve`, Pages workflow). No npm/JSR.
 - **Compile names (4/36):** pinned the exact dangling names under D37 (EPS `SECTION.adhoc.v1_medication_summary`, person `KDS_person_data.v0`, person_pseudo `KDS_person_pseudo_cluster.v1` + `COMPOSITION.person.v1`, lab `COMPOSITION.report-result.v1.DiagnosticReport`). Mapping-lib defects; `unresolvedName: 'skip'` still yields 36/36. No D72 — near-miss aliases were considered and rejected (openFHIR skips, it does not rename).
 - Golden bench / matrix unchanged vs #42 by design (no engine F1 work in this slice).
 

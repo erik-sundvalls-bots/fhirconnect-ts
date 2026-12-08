@@ -1,0 +1,90 @@
+/**
+ * Build the static browser demo into demo/dist/.
+ *
+ *   deno task demo:build
+ *
+ * Stages mapping-index.json next to each example, bundles demo/src/app.ts for the browser
+ * (minify + keep-names: plain minify breaks OPT XML class names in ehrtslib), and copies
+ * HTML/CSS/examples into dist/.
+ */
+import { copy, emptyDir, ensureDir } from "@std/fs";
+import { fromFileUrl, join } from "@std/path";
+
+const root = fromFileUrl(new URL("..", import.meta.url));
+const demo = join(root, "demo");
+const dist = join(demo, "dist");
+const examples = join(demo, "examples");
+
+async function writeMappingIndexes() {
+  for await (const entry of Deno.readDir(examples)) {
+    if (!entry.isDirectory) continue;
+    const mapDir = join(examples, entry.name, "mappings");
+    try {
+      const files: string[] = [];
+      for await (const f of Deno.readDir(mapDir)) {
+        if (f.isFile && /\.ya?ml$/i.test(f.name)) files.push(f.name);
+      }
+      files.sort();
+      await Deno.writeTextFile(
+        join(examples, entry.name, "mapping-index.json"),
+        JSON.stringify({ files }, null, 2) + "\n",
+      );
+    } catch (e) {
+      if (e instanceof Deno.errors.NotFound) continue;
+      throw e;
+    }
+  }
+}
+
+async function bundleApp() {
+  await ensureDir(dist);
+  const entry = join(demo, "src", "app.ts");
+  const out = join(dist, "app.js");
+  const cmd = new Deno.Command(Deno.execPath(), {
+    args: [
+      "bundle",
+      "--platform=browser",
+      "--minify",
+      "--keep-names",
+      "-o",
+      out,
+      entry,
+    ],
+    cwd: root,
+    stdout: "piped",
+    stderr: "piped",
+  });
+  const r = await cmd.output();
+  const err = new TextDecoder().decode(r.stderr);
+  const outText = new TextDecoder().decode(r.stdout);
+  if (outText.trim()) console.log(outText.trim());
+  if (!r.success) {
+    console.error(err);
+    throw new Error("demo bundle failed");
+  }
+  if (err.trim()) console.error(err.trim());
+  const size = (await Deno.stat(out)).size;
+  console.log(`demo bundle: ${out} (${size} bytes)`);
+  return size;
+}
+
+async function copyStatic() {
+  await Deno.copyFile(join(demo, "index.html"), join(dist, "index.html"));
+  await Deno.copyFile(join(demo, "styles.css"), join(dist, "styles.css"));
+  const distExamples = join(dist, "examples");
+  await emptyDir(distExamples).catch(() => ensureDir(distExamples));
+  await copy(examples, distExamples, { overwrite: true });
+}
+
+if (import.meta.main) {
+  await writeMappingIndexes();
+  const size = await bundleApp();
+  await copyStatic();
+  await Deno.writeTextFile(
+    join(dist, "build-meta.json"),
+    JSON.stringify({ bundledAt: new Date().toISOString(), appJsBytes: size }, null, 2) + "\n",
+  );
+  console.log(`demo dist ready: ${dist}`);
+}
+
+export { bundleApp, writeMappingIndexes };

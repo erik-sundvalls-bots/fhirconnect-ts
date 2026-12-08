@@ -1,0 +1,14 @@
+{
+  "files": [
+    "anatomical_location.v1.yml",
+    "clinical_evidence.v1.yml",
+    "laboratory_test_analyte.v1.yml",
+    "nl_clinical_evidence.yml",
+    "nl_problem_diagnosis.yml",
+    "nl_problem_list.yml",
+    "problem_diagnosis.v1.yml",
+    "problem_list.v2.yml",
+    "problem_list_nl.context.yml",
+    "problem_qualifier.yml"
+  ]
+}

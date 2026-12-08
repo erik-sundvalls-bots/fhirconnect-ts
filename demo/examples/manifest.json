@@ -1,0 +1,73 @@
+{
+  "examples": [
+    {
+      "id": "blood-pressure",
+      "title": "Blood pressure",
+      "description": "Simple blood-pressure composition (FLAT input \u2192 FHIR Bundle). Public core fixtures.",
+      "contextName": "Blood Pressure",
+      "contextFile": "mappings/simple-blood-pressure.context.yml",
+      "templateId": "Blood Pressure",
+      "directions": [
+        "tofhir"
+      ],
+      "defaultDirection": "tofhir",
+      "inputKind": {
+        "tofhir": "flat"
+      },
+      "flatDialect": "ehrbase"
+    },
+    {
+      "id": "kds-vitalstatus",
+      "title": "KDS Vitalstatus",
+      "description": "Vital-status Observation / Composition. Public mapping-library fixtures.",
+      "contextName": "KDS_Vitalstatus.context",
+      "contextFile": "mappings/KDS_Vitalstatus.context.yaml",
+      "templateId": "KDS_Vitalstatus",
+      "directions": [
+        "tofhir",
+        "toopenehr"
+      ],
+      "defaultDirection": "toopenehr",
+      "inputKind": {
+        "tofhir": "canonical",
+        "toopenehr": "fhir"
+      }
+    },
+    {
+      "id": "kds-todesursache",
+      "title": "KDS Todesursache",
+      "description": "Cause-of-death Condition / Composition. Public mapping-library fixtures.",
+      "contextName": "KDS_death.context",
+      "contextFile": "mappings/KDS_Todesursache.context.yaml",
+      "templateId": "KDS_Todesursache",
+      "directions": [
+        "tofhir",
+        "toopenehr"
+      ],
+      "defaultDirection": "tofhir",
+      "inputKind": {
+        "tofhir": "canonical",
+        "toopenehr": "fhir"
+      }
+    },
+    {
+      "id": "problem-list-nl",
+      "title": "Problem list (NL)",
+      "description": "Problem-list composition with a FHIR narrative. Public core fixtures.",
+      "contextName": "Problem_List_NL.context",
+      "contextFile": "mappings/problem_list_nl.context.yml",
+      "templateId": "ProblemList",
+      "directions": [
+        "tofhir",
+        "toopenehr"
+      ],
+      "defaultDirection": "tofhir",
+      "inputKind": {
+        "tofhir": "flat",
+        "toopenehr": "fhir"
+      },
+      "flatDialect": "ehrbase"
+    }
+  ],
+  "note": "Public Apache-2.0 test data only. See fixtures/README.md and NOTICE."
+}

@@ -1,0 +1,12 @@
+{
+  "files": [
+    "KDS_Todesursache.context.yaml",
+    "KDS_cause_of_death.yml",
+    "KDS_composition.yml",
+    "KDS_problem_qualifier.yml",
+    "case_identification.v0.yml",
+    "cause_of_death.v1.yml",
+    "problem_qualifier.v2.yml",
+    "report.v1.Condition.yml"
+  ]
+}

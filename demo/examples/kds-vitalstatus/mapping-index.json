@@ -1,0 +1,10 @@
+{
+  "files": [
+    "KDS_Vitalstatus.context.yaml",
+    "KDS_composition.yml",
+    "KDS_vitalsigns.yml",
+    "case_identification.v0.yml",
+    "report.v1.Observation.yml",
+    "vital_status.v1.yml"
+  ]
+}
