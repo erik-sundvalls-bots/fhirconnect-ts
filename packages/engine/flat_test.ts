@@ -6,8 +6,8 @@
 import { assert, assertEquals, assertThrows } from "@std/assert";
 import { compile } from "@fhirconnect/compile";
 import { combos, load } from "../compile/corpus.ts";
-import { flatToCanonical, isFlat } from "@fhirconnect/openehr";
-import { initEngine, toFhir } from "./mod.ts";
+import { compositionToFlat, flatToCanonical, isFlat } from "@fhirconnect/openehr";
+import { initEngine, toFhir, toOpenEhr } from "./mod.ts";
 
 await initEngine({ resourceTypes: ["Bundle", "Observation", "Encounter", "Patient"] });
 
@@ -89,4 +89,44 @@ Deno.test("FLAT without a template index fails loudly", async () => {
     Error,
     "fc-flat-no-template",
   );
+});
+
+Deno.test("compositionToFlat round-trips FLAT via ehrbase dialect", async () => {
+  const { index } = await setup();
+  const canonical = flatToCanonical(flat, index, { dialect: "ehrbase" });
+  const out = compositionToFlat(canonical, index, { dialect: "ehrbase" });
+  assert(isFlat(out));
+  assert(Object.keys(out).some((k) => k.includes("/") || k.includes("|")));
+  // expand again: same COMPOSITION category
+  const back = flatToCanonical(out, index, { dialect: "ehrbase" }) as Record<string, unknown>;
+  assertEquals(back._type, "COMPOSITION");
+});
+
+Deno.test("toOpenEhr emitFlat returns FLAT alongside canonical", async () => {
+  const { fromFileUrl } = await import("@std/path");
+  const { compile } = await import("@fhirconnect/compile");
+  const { load, combos } = await import("../compile/corpus.ts");
+  const { loadGoldenJobs } = await import("../bench/corpus.ts");
+  const root = fromFileUrl(new URL("../../", import.meta.url));
+  const { jobs } = await loadGoldenJobs(root);
+  const j = jobs.find((x) => x.direction === "toopenehr" && x.context.includes("KDS_Vitalstatus"))!;
+  const c = (await combos()).find((x) =>
+    x.corpus === "core" && x.contextPath.includes("KDS_Vitalstatus")
+  )!;
+  const l = await load(c);
+  const { program } = compile({ files: l.files }, l.contextName, l.index, {
+    resolution: "first-wins",
+    unresolvedName: "skip",
+    missingTemplateNode: "skip",
+    contextResolution: "templateId",
+  });
+  assert(program);
+  const r = toOpenEhr(j.input as never, program!, l.index, {
+    profile: "openfhir-compat",
+    emitFlat: true,
+    flatDialect: "ehrbase",
+  });
+  assert(r.canonicalJson);
+  assert(r.flat);
+  assert(isFlat(r.flat));
 });

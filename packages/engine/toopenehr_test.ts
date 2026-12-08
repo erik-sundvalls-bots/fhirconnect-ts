@@ -243,3 +243,43 @@ Deno.test("reverse hierarchy split: each further resource of the start type adds
   // composition-level fields come from the first resource only: one composer, one start_time
   assertEquals(at(r.output, "context/start_time").length, 1);
 });
+
+Deno.test("contained Specimen (#id) fills CLUSTER.specimen items[at0015] (Laborbericht)", async () => {
+  // DiagnosticReport.specimen = { reference: "#2" } with Specimen in contained
+  const j = jobs.find((x) =>
+    x.direction === "toopenehr" &&
+    x.id.includes(
+      "toFHIR_output__DiagnosticReport-mii-exa-test-data-patient-1-labreport-1",
+    )
+  )!;
+  const r = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  assert(r.output, r.error);
+  const aids = at(r.output, "content/data/events/data/items/items/archetype_node_id");
+  assert(aids.includes("at0015"), JSON.stringify(aids));
+  const clusters = at(r.output, "content/data/events/data/items/archetype_node_id");
+  assert(
+    clusters.some((id) => String(id).includes("CLUSTER.specimen")),
+    JSON.stringify(clusters),
+  );
+});
+
+Deno.test("D71: SNOMED Coding.version URI becomes the date in openfhir-compat", async () => {
+  const j = job("KDS_laborbericht");
+  const compat = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  assert(compat.output, compat.error);
+  const tids = at(
+    compat.output,
+    "content/data/events/data/items/items/value/defining_code/terminology_id/value",
+  )
+    .map(String)
+    .filter((v) => v.includes("snomed"));
+  assert(tids.length > 0, "expected SNOMED terminology ids");
+  assert(
+    tids.every((v) => !v.includes("/version/")),
+    JSON.stringify(tids),
+  );
+  assert(
+    tids.some((v) => /\(20\d{6}\)$/.test(v) || v === "http://snomed.info/sct"),
+    JSON.stringify(tids),
+  );
+});

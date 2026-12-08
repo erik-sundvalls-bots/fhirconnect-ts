@@ -686,10 +686,11 @@ export function runToFhir(
       diagnostics.push(...out.diagnostics);
       if (out.ok) {
         let v = out.value as Obj;
+        // D32: invent Coding.display from DV_CODED_TEXT.value when preferred_term is absent
         if (
-          options.profile === "openfhir-compat" && rm === "DV_CODED_TEXT" && t === "CodeableConcept"
+          (options.inventCodingDisplay ?? defaults.inventCodingDisplay) === "value" &&
+          rm === "DV_CODED_TEXT" && t === "CodeableConcept"
         ) {
-          // D32 (new): openFHIR sets Coding.display = DV_CODED_TEXT.value when preferred_term is absent
           v = structuredClone(v);
           for (const c of (v.coding as Obj[] | undefined) ?? []) c.display ??= dv.value;
         }

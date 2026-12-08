@@ -180,6 +180,7 @@ export function toOpenEhrSlice(
     termMappingMatch: opt.codedText.termMappingMatch,
     referenceExternalRef: opt.referenceParty === "externalRef",
     terminologyIdSpaced: opt.terminologyIdFormat === "spaced",
+    snomedVersionDate: opt.snomedVersionUri === "date",
   };
   const common = {
     program,

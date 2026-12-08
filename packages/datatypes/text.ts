@@ -48,12 +48,25 @@ export function codePhraseToCoding(cp: Rec, display?: string): Rec {
   });
 }
 
+/** D71: `http://snomed.info/sct/{edition}/version/{YYYYMMDD}` -> `YYYYMMDD`. */
+const SNOMED_VERSION_URI = /^https?:\/\/snomed\.info\/sct\/\d+\/version\/(\d{8})$/i;
+
+export function codingVersionForTerminology(
+  version: string | undefined,
+  snomedVersionDate?: boolean,
+): string | undefined {
+  if (version === undefined) return undefined;
+  if (!snomedVersionDate) return version;
+  const m = SNOMED_VERSION_URI.exec(version);
+  return m ? m[1] : version;
+}
+
 export function codingToCodePhrase(c: Rec, preferredTerm?: string, ctx?: CodecCtx): Rec {
   // spec: version_id is populated with an empty string when FHIR has no version, so the
   // terminology id is `system` or `name(version)` (openEHR TERMINOLOGY_ID); D70 `spaced` writes
-  // `name (version)` as openFHIR does
+  // `name (version)` as openFHIR does. D71 may strip a SNOMED edition URI to its date.
   const sys = str(c.system) ?? "";
-  const ver = str(c.version);
+  const ver = codingVersionForTerminology(str(c.version), ctx?.snomedVersionDate);
   const sep = ctx?.terminologyIdSpaced ? " " : "";
   return codePhrase(ver ? `${sys}${sep}(${ver})` : sys, str(c.code) ?? "", preferredTerm);
 }

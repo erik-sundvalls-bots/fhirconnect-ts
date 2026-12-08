@@ -163,6 +163,29 @@ Deno.test("DV_CODED_TEXT <-> Coding and code", () => {
     }, ctx({ terminologyIdSpaced: true })),
   ).value as any;
   assertEquals(spaced.defining_code.terminology_id.value, "http://loinc.org (2.7)");
+  // D71: SNOMED edition URI -> date only (openFHIR)
+  const snomedUri = "http://snomed.info/sct/900000000000207008/version/20230731";
+  const kept = good(
+    cd.toOpenEhr({
+      system: "http://snomed.info/sct",
+      version: snomedUri,
+      code: "122555007",
+      display: "Venous blood",
+    }, ctx({ terminologyIdSpaced: true })),
+  ).value as any;
+  assertEquals(
+    kept.defining_code.terminology_id.value,
+    `http://snomed.info/sct (${snomedUri})`,
+  );
+  const dated = good(
+    cd.toOpenEhr({
+      system: "http://snomed.info/sct",
+      version: snomedUri,
+      code: "122555007",
+      display: "Venous blood",
+    }, ctx({ terminologyIdSpaced: true, snomedVersionDate: true })),
+  ).value as any;
+  assertEquals(dated.defining_code.terminology_id.value, "http://snomed.info/sct (20230731)");
   const cc = codec("DV_CODED_TEXT", "code");
   assertEquals(good(cc.toFhir(FEVER, ctx())).value, "LP74849-8");
   assert(bad(cc.toOpenEhr("final", ctx())).includes("fc-datatype-missing-hint"));

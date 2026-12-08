@@ -161,8 +161,25 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * toFhir still emits when duration+rate resolve).
    */
   dosageRateUnits?: "any" | "kds";
+  /**
+   * D71 (toOpenEhr): a `Coding.version` that is a SNOMED edition URI
+   * (`http://snomed.info/sct/{edition}/version/{YYYYMMDD}`). `keep` (spec default): write the URI
+   * as the TERMINOLOGY_ID version. `date` (openFHIR): write only `YYYYMMDD`.
+   */
+  snomedVersionUri?: "keep" | "date";
+  /**
+   * D32 (toFhir): invent `Coding.display` from `DV_CODED_TEXT.value` when `preferred_term` is
+   * absent. `omit` (spec default): leave `display` unset. `value` (openFHIR): set
+   * `display = value`.
+   */
+  inventCodingDisplay?: "omit" | "value";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
+  /**
+   * Also emit FLAT JSON from `toOpenEhr` (alongside canonical). Naming follows `flatDialect`.
+   * Not a divergence: both profiles default to canonical-only.
+   */
+  emitFlat?: boolean;
   /** D17: `1.0.0` only, or also load pre-1.0 grammars. */
   grammar?: "1.0.0" | "legacy";
   /** D18: which mapping corpus a run is compared against (harness / reporting). */
@@ -202,6 +219,8 @@ export interface ToOpenEhrResult {
   /** ehrtslib RM COMPOSITION instance. */
   composition: unknown;
   canonicalJson: CanonicalJson;
+  /** Present when `emitFlat` is true (D16 edge adapter; dialect from `flatDialect`). */
+  flat?: Record<string, unknown>;
   diagnostics: Diagnostic[];
 }
 
@@ -268,7 +287,9 @@ export type EngineProfileKeys =
   | "terminologyIdFormat"
   | "narrativeStyle"
   | "narrativeFailure"
-  | "dosageRateUnits";
+  | "dosageRateUnits"
+  | "snomedVersionUri"
+  | "inventCodingDisplay";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -370,6 +391,10 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   narrativeFailure: "error",
   // D66
   dosageRateUnits: "any",
+  // D71
+  snomedVersionUri: "keep",
+  // D32
+  inventCodingDisplay: "omit",
 };
 
 /**
@@ -444,6 +469,10 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   narrativeFailure: "skip",
   // D66: DosageCustomMappings.ALLOWED_RATE_UNITS
   dosageRateUnits: "kds",
+  // D71: observed — FHIR Coding.version URI becomes the date only in TERMINOLOGY_ID
+  snomedVersionUri: "date",
+  // D32: openFHIR sets Coding.display = DV_CODED_TEXT.value when preferred_term is absent
+  inventCodingDisplay: "value",
 };
 
 /** Profile constants for `options.profile`. */

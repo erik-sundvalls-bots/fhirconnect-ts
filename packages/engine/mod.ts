@@ -5,6 +5,7 @@ import { toOpenEhrSlice } from "./toopenehr/mod.ts";
 import { type FhirModelEx, loadFhirModel, type LoadFhirModelOptions } from "@fhirconnect/fhir";
 import {
   type CanonicalJson,
+  compositionToFlat,
   flatToCanonical,
   isFlat,
   type OpenEhrTemplateIndex,
@@ -52,5 +53,16 @@ export const toOpenEhr: ToOpenEhr = (input, program, template, options) => {
     const e = r.diagnostics.find((d) => d.severity === "error");
     throw new Error(`${e?.code ?? "fc-error"}: ${e?.message ?? "no composition"}`);
   }
-  return { composition: r.composition, canonicalJson: r.canonicalJson, diagnostics: r.diagnostics };
+  const defaults = defaultsFor(options?.profile);
+  const out: ReturnType<ToOpenEhr> = {
+    composition: r.composition,
+    canonicalJson: r.canonicalJson,
+    diagnostics: r.diagnostics,
+  };
+  if (options?.emitFlat) {
+    out.flat = compositionToFlat(r.composition, template, {
+      dialect: options.flatDialect ?? defaults.flatDialect,
+    });
+  }
+  return out;
 };

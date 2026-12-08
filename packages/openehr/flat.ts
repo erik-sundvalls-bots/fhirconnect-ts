@@ -37,6 +37,18 @@ export function isFlat(input: unknown): boolean {
   return Object.keys(o).some((k) => k.includes("/") || k.includes("|"));
 }
 
+function webTemplateOf(template: OpenEhrTemplateIndex, dialect: FlatDialect): Any {
+  const opt = template && parsedOptOf(template);
+  if (!opt) {
+    throw new Error(
+      "fc-flat-no-template: FLAT needs EngineOptions.template, built from an OPT (indexOptXml)",
+    );
+  }
+  const cache = webTemplates.get(template) ?? {};
+  webTemplates.set(template, cache);
+  return (cache[dialect] ??= serialization.buildWebTemplate(opt, { dialect }));
+}
+
 /** Expand FLAT to canonical JSON. Throws `fc-flat-*` errors; ehrtslib's own errors pass through. */
 export function flatToCanonical(
   input: string | Record<string, unknown>,
@@ -44,16 +56,33 @@ export function flatToCanonical(
   options: { dialect?: FlatDialect } = {},
 ): CanonicalJson {
   const dialect = options.dialect ?? "ehrtslib";
-  const opt = template && parsedOptOf(template);
-  if (!opt) {
-    throw new Error(
-      "fc-flat-no-template: FLAT input needs EngineOptions.template, built from an OPT (indexOptXml)",
-    );
-  }
-  const cache = webTemplates.get(template) ?? {};
-  webTemplates.set(template, cache);
-  const wt = cache[dialect] ??= serialization.buildWebTemplate(opt, { dialect });
+  const wt = webTemplateOf(template, dialect);
   const flat = typeof input === "string" ? JSON.parse(input) : input;
   const rm = serialization.deserializeFromFlat(flat, wt, { dialect });
   return JSON.parse(new serialization.JsonCanonicalSerializer().serialize(rm));
+}
+
+/**
+ * Serialize an ehrtslib RM COMPOSITION (or canonical JSON of one) to FLAT. The Web Template is built
+ * with the same `dialect` as the reader (`ehrtslib` or `ehrbase`). Throws `fc-flat-*` errors.
+ */
+export function compositionToFlat(
+  composition: unknown,
+  template: OpenEhrTemplateIndex,
+  options: { dialect?: FlatDialect } = {},
+): Record<string, unknown> {
+  const dialect = options.dialect ?? "ehrtslib";
+  const wt = webTemplateOf(template, dialect);
+  let rm = composition;
+  // canonical JSON has no methods; rehydrate so FlatSerializer walks RM attributes
+  if (
+    rm !== null && typeof rm === "object" && !Array.isArray(rm) &&
+    (rm as { constructor?: { name?: string } }).constructor?.name === "Object"
+  ) {
+    rm = new serialization.JsonConfigurableDeserializer(
+      serialization.CANONICAL_JSON_DESERIALIZE_CONFIG,
+    ).deserialize(JSON.stringify(rm));
+  }
+  const flat = serialization.serializeToFlat(rm, wt);
+  return typeof flat === "string" ? JSON.parse(flat) : flat as Record<string, unknown>;
 }
