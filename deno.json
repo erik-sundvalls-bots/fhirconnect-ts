@@ -35,7 +35,7 @@
   "tasks": {
     "fmt": "deno fmt",
     "ci": "deno fmt --check && deno lint && deno task check && deno task test && deno task golden:check && deno task bench -- --golden-only && deno task size && deno task demo:smoke && deno task divergences -- --check",
-    "check": "deno check packages/*/mod.ts packages/cli/main.ts packages/*/*_test.ts packages/bench/**/*.ts tools/*.ts demo/src/*.ts demo/build.ts demo/build_test.ts",
+    "check": "deno check packages/*/mod.ts packages/cli/main.ts packages/*/*_test.ts packages/bench/**/*.ts tools/*.ts demo/src/*.ts demo/build.ts demo/doc_pages.ts demo/build_test.ts",
     "test": "deno test -A packages demo/build_test.ts",
     "size": "deno run -A tools/size.ts",
     "golden:check": "deno run -A packages/bench/check_fixtures.ts",

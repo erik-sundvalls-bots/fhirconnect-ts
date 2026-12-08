@@ -50,7 +50,9 @@ function fillDirections(ex: DemoExampleMeta) {
   for (const d of ex.directions) {
     const opt = document.createElement("option");
     opt.value = d;
-    opt.textContent = d === "tofhir" ? "toFhir (openEHR → FHIR)" : "toOpenEhr (FHIR → openEHR)";
+    // Short, symmetric labels so the select never clips its text (function name in the tooltip).
+    opt.textContent = d === "tofhir" ? "openEHR → FHIR" : "FHIR → openEHR";
+    opt.title = d === "tofhir" ? "toFhir" : "toOpenEhr";
     sel.appendChild(opt);
   }
   sel.value = ex.directions.includes(ex.defaultDirection) ? ex.defaultDirection : ex.directions[0]!;

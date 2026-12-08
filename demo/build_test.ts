@@ -26,3 +26,23 @@ Deno.test("demo bundle builds", async () => {
   const text = await Deno.readTextFile(distApp);
   assert(text.includes("Unsupported OPT constraint"), "OPT parser strings missing from bundle");
 });
+
+Deno.test("demo build emits profiles and divergences pages linked from the demo", async () => {
+  const dist = join(root, "demo", "dist");
+  const index = await Deno.readTextFile(join(dist, "index.html"));
+  assert(index.includes('href="./profiles.html"'), "demo links to profiles.html");
+  assert(index.includes('href="./divergences.html"'), "demo links to divergences.html");
+  assert(index.includes('class="info-btn"'), "profile info button present");
+  assert(
+    index.includes("https://github.com/erik-sundvalls-bots/fhirconnect-ts#readme"),
+    "demo links to README",
+  );
+  const profiles = await Deno.readTextFile(join(dist, "profiles.html"));
+  assert(profiles.includes('href="./divergences.html"'), "profiles page links to divergences");
+  const divs = await Deno.readTextFile(join(dist, "divergences.html"));
+  const md = await Deno.readTextFile(join(root, "docs", "divergences.md"));
+  const htmlIds = [...divs.matchAll(/<td class="nowrap">(D\d+)<\/td>/g)].map((m) => m[1]);
+  const mdIds = [...md.matchAll(/^\| (D\d+) \|/gm)].map((m) => m[1]);
+  assert(mdIds.length > 0, "docs/divergences.md has rows");
+  assertEquals(htmlIds, mdIds, "divergences.html rows match docs/divergences.md");
+});

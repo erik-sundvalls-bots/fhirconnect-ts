@@ -58,7 +58,10 @@ const openEhr = toOpenEhr(fhir.bundle, program!, opt, { profile: "spec" });
 
 Every silent/ambiguous point in the grammar is a named option (D-ids). Profiles only flip those
 knobs; you can override any option per call. Full table (generated, CI-checked):
-[docs/divergences.md](docs/divergences.md).
+[docs/divergences.md](docs/divergences.md). Profile overview: [docs/profiles.md](docs/profiles.md).
+HTML versions on GitHub Pages:
+[profiles](https://erik-sundvalls-bots.github.io/fhirconnect-ts/profiles.html) ·
+[divergence table](https://erik-sundvalls-bots.github.io/fhirconnect-ts/divergences.html).
 
 ## CLI and demo
 

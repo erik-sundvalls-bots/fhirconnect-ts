@@ -5,10 +5,11 @@
  *
  * Stages mapping-index.json next to each example, bundles demo/src/app.ts for the browser
  * (minify + keep-names: plain minify breaks OPT XML class names in ehrtslib), and copies
- * HTML/CSS/examples into dist/.
+ * HTML/CSS/examples into dist/, and renders profiles.html + divergences.html for Pages.
  */
 import { copy, emptyDir, ensureDir } from "@std/fs";
 import { fromFileUrl, join } from "@std/path";
+import { renderDivergencesPage, renderProfilesPage } from "./doc_pages.ts";
 
 const root = fromFileUrl(new URL("..", import.meta.url));
 const demo = join(root, "demo");
@@ -71,6 +72,11 @@ async function bundleApp() {
 async function copyStatic() {
   await Deno.copyFile(join(demo, "index.html"), join(dist, "index.html"));
   await Deno.copyFile(join(demo, "styles.css"), join(dist, "styles.css"));
+  await Deno.writeTextFile(
+    join(dist, "profiles.html"),
+    renderProfilesPage(await Deno.readTextFile(join(root, "docs", "profiles.md"))),
+  );
+  await Deno.writeTextFile(join(dist, "divergences.html"), renderDivergencesPage());
   const distExamples = join(dist, "examples");
   await emptyDir(distExamples).catch(() => ensureDir(distExamples));
   await copy(examples, distExamples, { overwrite: true });
