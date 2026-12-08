@@ -32,6 +32,9 @@ type Rule = CompiledRule & {
   mappingCode?: string;
   link?: unknown;
   value?: unknown;
+  slotArchetype?: string;
+  /** Preconditions.adoc preprocessor fhirCondition(s) of the slotted model (AND). */
+  slotFhirCondition?: unknown;
   openehrResolution?: {
     kind: string;
     nodes: { path: string; rmType: string }[];
@@ -974,6 +977,19 @@ export function runTree(t: TreeInput): void {
     if (r.hierarchy) return info(r, "hierarchy");
     if (r.link && t.linkRules === "ignore") {
       return info(r, "link rule not executed (linkRules: ignore)", "fc-engine-link-ignored");
+    }
+    // Preconditions.adoc §preprocessor: a slotted model runs only when its fhirCondition(s) hold
+    // on the current FHIR resource (NEWS2: one Observation code per Bundle.entry × slot).
+    if (r.slotArchetype && r.slotFhirCondition) {
+      try {
+        const conds = conditionsOf(r.slotFhirCondition).map(normalise);
+        const rt = String(ctx.resource.resourceType);
+        const ok = conds.every((c) => condHolds(c, ctx, ctx.resource, rt));
+        if (!ok) return;
+      } catch (e) {
+        if (!(e instanceof ConditionError)) throw e;
+        return info(r, e.message);
+      }
     }
     if (r.mappingCode) {
       const handler = resolveMappingCode(String(r.mappingCode), t.hooks?.mappingCode);

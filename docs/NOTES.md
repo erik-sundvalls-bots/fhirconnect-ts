@@ -173,6 +173,10 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D90 | FHIR `code` → DV_CODED_TEXT terminology from an HL7 `ValueSet/$expand` OPT constraint | spec silent on bare `code` (only Coding.system in `CODE_PHRASE.adoc`); error without a mapping hint | uses `ValueSet/$expand?url=…` verbatim as TERMINOLOGY_ID (D39 `template`) [observed] | (omitted: BUSL) | ? | n/a | `codeFromHl7ValueSet: 'none'` (default) or `'hl7-system'` (derive `http://hl7.org/fhir/X` from `http://hl7.org/fhir/ValueSet/X` only) |
 | D91 | Coding without `display` → DV_TEXT via `code` | `DV_TEXT.adoc` Coding table has no `code`→`value` row; `DV_CODED_TEXT.adoc` does (`code` when `display` empty) | openFHIR omits the leaf (D38 skip) [observed: Medikationsverabreichung] | (omitted: BUSL) | ? | n/a | `textWithoutDisplay: 'code'` (opt-in; default stays `error`) |
 | D92 | Registered `mappingCode` declines on toOpenEhr (optional Timing fields) | PROGRAMMED silent (`concept-mappings.adoc`); `Fail.adoc` is about mandatory 1..1 children, not optional `Timing.repeat.duration` | DosageCustomMappings returns null when duration absent [observed: all 32 ESD-D60 jobs are `dosageDurationToAdministrationDuration wrote nothing`] | (omitted: BUSL) | ? | KDS dosage | same `mappingCodeEmpty` as D68 (`error` default / `skip` compat) wired for toOpenEhr |
+| D93 | Context `profile._bundleMetadata` → Bundle.type / identifier | ignore (not in published FHIRconnect profile prose) | openFHIR stamps `type` / `identifier_system` / `identifier_value` from the context file [observed: medication-order] | (omitted: BUSL) | ? | medication-order | `contextBundleMeta: 'ignore'` (default) or `'apply'` |
+| D94 | FHIR percent Quantity → DV_PROPORTION | Ratio only (`DV_PROPORTION.adoc`) | accepts Quantity with unit `%` / `percent` as numerator/100 [observed: NEWS2 SpO₂] | (omitted: BUSL) | ? | NEWS2 | `proportionQuantity: 'refuse'` (default) or `'percent'` |
+| D95 | PARTY_IDENTIFIED ↔ Identifier | Reference only (`PARTY_IDENTIFIED.adoc`) | maps `identifiers[0]` ↔ Identifier [observed: medication-order composer] | (omitted: BUSL) | ? | medication-order | `partyIdentifiedIdentifier: 'refuse'` (default) or `'pair'` |
+| D96 | Abstract EVENT with `width` → `effective[x]` | prefer Period (INTERVAL_EVENT) | same lean Period preference; `'point-first'` kept the old dateTime-before-Period registry order | (omitted: BUSL) | ? | interoplab | `eventEffective: 'period-when-width'` (default) or `'point-first'` |
 | D100 | `mappingCode` write path under a BackboneElement slot with `fhirCondition` (e.g. `Composition.section.text`) | inherit the parent's `where()` stamp so each section narrative lands on its own section | same (oracle: one narrative per EPS section) [observed] | (omitted: BUSL) | ? | EPS / IPS sections | `mappingCodeFhirStamp: 'inherit'` (default) or `'bare'` (occurrence-0 only; previous bug) |
 | D101 | `generateNarrative(entry, …)` resource selection | resolve `section.entry[].reference` against Bundle `fullUrl` / id, scoped to the owning section | same (oracle Device table has 1 row) [observed] | (omitted: BUSL) | ? | EPS devices | `narrativeEntryScope: 'section'` (default) or `'bundle'` (profile-scan fallback; previous bug) |
 | D102 | Devices column in `hapi-table` narratives | `DeviceUseStatement.device` is a Reference: resolve → `deviceName` → `type`; only DUS rows | same [observed: Ceramic hip implant] | (omitted: BUSL) | ? | EPS medical devices | `narrativeDeviceColumn: 'reference'` (default) or `'codeable'` (treat `device` as CodeableConcept; previous bug) |
@@ -189,7 +193,7 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D113 | Pseudo `extends` / `slotArchetype` `COMPOSITION.person.v1` | exact header name | model is `COMPOSITION.person.v0` (and context.archetypes already lists `.v0`) | (omitted: BUSL) | ? | pseudo | **fixture-patch (b)** — `.v1` → `.v0` in `KDS_composition.yml` + `KDS_pseudo_admin_person.yml` |
 | D114 | EEHRxF lab refs `COMPOSITION.report-result.v1.DiagnosticReport` (hyphen) | exact header name | model `metadata.name` is underscore `COMPOSITION.report_result.v1.DiagnosticReport`; laborbericht already uses underscore | (omitted: BUSL) | ? | lab (6 jobs) | **fixture-patch (b)** — hyphen → underscore in `lab.context.yml` + `lab_result.yml` (do **not** rename the model: would break laborbericht) |
 | D115 | D37 audit taxonomy (a/b/c/d) | n/a | n/a | n/a | n/a | D37 bucket | documentation — see § D37 audit below |
-| D116 | After D111–D114, person/pseudo compile then hit D39 | D39 `codeTerminology` | ESD-D39 absorbs the former whole-job D37 aborts (94 → 140) | (omitted: BUSL) | ? | person/pseudo | expected — leaf terminology stays other-agent / D93–D99 |
+| D116 | After D111–D114, person/pseudo compile then hit D39 | D39 `codeTerminology` | ESD-D39 absorbs the former whole-job D37 aborts (94 → 140) | (omitted: BUSL) | ? | person/pseudo | expected — leaf terminology stays other-agent / D97–D99 |
 | D117 | Compat pseudo F1 drop after applying previously skipped extensions | exact name resolution | under skip, cluster/composition slots were omitted; after D112–D113 they run and diverge from oracle leaves | (omitted: BUSL) | ? | pseudo | documentation — not an engine bug; leaf fidelity out of scope |
 | D118 | No engine name-resolution bug in the D37 bucket | lookup by `metadata.name` (+ archetype-id fallback for models) | hyphen/underscore and prefix typos are corpus, not resolver soft-match | (omitted: BUSL) | ? | compile | **no code change** — keep strict lookup; leniency remains `unresolvedName: skip` |
 | D119 | Compile coverage pins after D111–D114 | n/a | 33→36 compiled; 4855→5135 rules; dangling warnings 9→0 under skip | (omitted: BUSL) | ? | compile corpus | pin update only |
@@ -206,7 +210,7 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
-D46–D59 reserved. **D64–D89**, **D90–D92**, **D100–D129** are taken. **D93–D99** reserved for another agent (lowest non-IPS/EPS contexts). **Next free id is D130**.
+D46–D59 reserved. **D64–D96** and **D100–D129** are taken. **D97–D99** free (remaining lowest-context leaf fidelity: lab + Medikationseintrag). **Next free id is D97** (or **D130** after D129).
 
 ### Fixture-patches (re-sync list)
 
@@ -259,7 +263,7 @@ Evidence for freezing frequency off the HISTORY whole-object codec (no gated fre
 2. **RM**: `HISTORY` properties are `origin`, `period`, `duration`, `summary`, `events` (+ `is_periodic()`). FHIR `Timing.repeat.frequency` is a count-per-period; it does not fit `HISTORY.period` (DV_DURATION sample spacing) or any other HISTORY attribute (`openehr://spec/type/RM/HISTORY`).
 3. **Oracle / openFHIR** (`openfhir@554a83b` `DosageCustomMappings`): `toOpenEhrTimingDaily` writes frequency to FLAT `…/frequenz`; goldens show `DV_QUANTITY` on `timing_daily` `at0003` (`1/d`). No HISTORY-like node (`events`+`origin`) in the committed goldens carries `period` or `duration` (0/105).
 
-**Bug fixes (not divergences):** bare `$archetype` join no longer appends `/` (Studienteilnahme period → study_details collision); `fhirpathTypeBase` maps `*.doseAndRate` → `Dosage.doseAndRate` (Medikationseintrag dose/rate under followedBy); **D25** `reference` fan-out keys referenced resources by openEHR parent occurrence so Laborbericht emits one Observation per analyte CLUSTER (`FollowedBy.adoc` 0..n).
+**Bug fixes (not divergences):** bare `$archetype` join no longer appends `/` (Studienteilnahme period → study_details collision); `fhirpathTypeBase` maps `*.doseAndRate` → `Dosage.doseAndRate` (Medikationseintrag dose/rate under followedBy); **D25** `reference` fan-out keys referenced resources by openEHR parent occurrence so Laborbericht emits one Observation per analyte CLUSTER (`FollowedBy.adoc` 0..n); **preprocessor `fhirCondition(s)` on slotted models** gate toOpenEhr (`Conditions.adoc` §preprocessor — NEWS2 one Observation per Bundle.entry × slot); **builder `clampGaps` overshoot** reuses the last sibling instead of appending (NEWS2 BP systolic/diastolic).
 
 ### Spec check: D60/D68 + D38 buckets (2026-12-08)
 
@@ -278,7 +282,7 @@ All oracle (context, OPT) combos now compile under `unresolvedName: 'error'` (36
 | core | pseudo | `KDS_person_pseudo_cluster.v1`, `COMPOSITION.person.v1` | (b) | D112–D113 retarget |
 | lib | `eehrxf_lab.context` | `COMPOSITION.report-result.v1.DiagnosticReport` (hyphen) | (b) | D114 → underscore |
 
-Person/pseudo leaf gaps after compile (D39 ESD) and compat pseudo F1 drop stay with the other agent (D93–D99). No engine soft-match (D118).
+Person/pseudo leaf gaps after compile (D39 ESD) and compat pseudo F1 drop stay with the other agent (D97–D99). No engine soft-match (D118).
 
 
 ### Spec check: D37 / D39 / D40 expected-divergence buckets (2026-12-08)

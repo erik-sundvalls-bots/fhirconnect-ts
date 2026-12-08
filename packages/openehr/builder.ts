@@ -143,7 +143,10 @@ export class CompositionBuilder implements OpenEhrBuilder {
         const arr: Any[] = (cur[attr] ??= []);
         const sibs = arr.filter(matchesPred);
         let idx = occurrence[occ++] ?? 0;
-        if (clampGaps && idx > sibs.length) idx = sibs.length;
+        // Overshoot (e.g. Bundle.entry index 6 when only match 0 exists) must reuse the last
+        // sibling — clamping to `sibs.length` appended a new node per leaf write (NEWS2 BP
+        // systolic/diastolic each spawned their own EVENT). Append remains `idx === sibs.length`.
+        if (clampGaps && idx > sibs.length) idx = Math.max(0, sibs.length - 1);
         if (idx > sibs.length) {
           throw new Error(
             `Occurrence ${idx} of ${prefix} leaves a gap (only ${sibs.length} exist)`,

@@ -342,6 +342,28 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    */
   slotNameMismatch?: "skip" | "fan-out";
   /**
+   * D93: context `profile._bundleMetadata` (openFHIR authoring sugar — not in FHIRconnect
+   * Preconditions/profile prose). `ignore` (spec) or `apply` (stamp Bundle.type / identifier /
+   * timestamp from the context file).
+   */
+  contextBundleMeta?: "ignore" | "apply";
+  /**
+   * D94: FHIR percent Quantity → DV_PROPORTION (NEWS2 SpO₂). Spec only pairs Ratio
+   * (`DV_PROPORTION.adoc`). `refuse` (spec) or `percent` (openFHIR).
+   */
+  proportionQuantity?: "refuse" | "percent";
+  /**
+   * D95: PARTY_IDENTIFIED ↔ Identifier (medication-order composer → MedicationRequest.identifier).
+   * Spec only pairs Reference (`PARTY_IDENTIFIED.adoc`). `refuse` (spec) or `pair` (openFHIR).
+   */
+  partyIdentifiedIdentifier?: "refuse" | "pair";
+  /**
+   * D96: abstract EVENT → `effective[x]` when the EVENT carries `width`. `period-when-width`
+   * (default): prefer Period (INTERVAL_EVENT). `point-first`: keep registry order (dateTime
+   * before Period), which can emit both effectiveDateTime and effectivePeriod.
+   */
+  eventEffective?: "period-when-width" | "point-first";
+  /**
    * D105: section `emptyReason` when the section already has `entry` references.
    * `always` (default): honour the mapped absence/exclusion slots as written.
    * `entries-block`: omit emptyReason writes on sections that already list entries (IPS flat
@@ -504,6 +526,10 @@ export type EngineProfileKeys =
   | "historyTimingFrequency"
   | "nameMismatchResolve"
   | "slotNameMismatch"
+  | "contextBundleMeta"
+  | "proportionQuantity"
+  | "partyIdentifiedIdentifier"
+  | "eventEffective"
   | "emptyReasonWithEntries"
   | "documentBundleTimestamp"
   | "authorDisplay";
@@ -665,6 +691,14 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   // D88 / D89: exact name/value (spec); never fan out slots on residual mismatch
   nameMismatchResolve: "none",
   slotNameMismatch: "skip",
+  // D93
+  contextBundleMeta: "ignore",
+  // D94
+  proportionQuantity: "refuse",
+  // D95
+  partyIdentifiedIdentifier: "refuse",
+  // D96
+  eventEffective: "period-when-width",
   // D105: keep mapped emptyReason even when entries exist
   emptyReasonWithEntries: "always",
   // D106: no document meta under spec
@@ -795,6 +829,14 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   // D88 / D89: same correct scoping as spec (IPS `IPS …` → OPT bare names)
   nameMismatchResolve: "unique-suffix",
   slotNameMismatch: "skip",
+  // D93: medication-order (and similar) context `_bundleMetadata`
+  contextBundleMeta: "apply",
+  // D94: NEWS2 pulse oximetry Quantity(%) → DV_PROPORTION
+  proportionQuantity: "percent",
+  // D95: medication-order composer/facility → Identifier
+  partyIdentifiedIdentifier: "pair",
+  // D96: INTERVAL-shaped EVENT → effectivePeriod (interoplab)
+  eventEffective: "period-when-width",
   // D105: keep mapped emptyReason (entries-block hurts EPS section emptyReason leaves)
   emptyReasonWithEntries: "always",
   // D106: stamp Bundle.timestamp with openFHIR document meta (scored via semdiff ignore)

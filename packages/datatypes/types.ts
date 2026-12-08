@@ -86,6 +86,15 @@ export interface CodecCtx {
   ordinalValue?: number;
   /** D09: `DV_PROPORTION.type` when a FHIR Ratio has no kind (manual mapping covers `type`). */
   proportionType?: ProportionKind;
+  /**
+   * D94: FHIR Quantity (percent / %) → DV_PROPORTION. Spec only pairs Ratio (`DV_PROPORTION.adoc`);
+   * openFHIR accepts a percent Quantity as numerator/100 (NEWS2 pulse oximetry).
+   */
+  proportionFromQuantity?: boolean;
+  /**
+   * D95: PARTY_IDENTIFIED ↔ Identifier. Spec only pairs Reference (`PARTY_IDENTIFIED.adoc`).
+   */
+  partyIdentifiedIdentifier?: boolean;
   /** D28: element type of `DV_INTERVAL` when pairing with Period. */
   intervalOf?: "DV_DATE_TIME" | "DV_DATE";
   /** `DV_PARSABLE`: FHIR `contentType` when `formalism` is not a media type. */

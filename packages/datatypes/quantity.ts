@@ -336,6 +336,93 @@ export const proportionRatio: Codec<Rec, Rec> = {
   },
 };
 
+/**
+ * D94: percent Quantity → DV_PROPORTION (openFHIR / NEWS2 SpO₂). Spec only pairs Ratio.
+ * Gated by `CodecCtx.proportionFromQuantity`; without it the pair is refused.
+ */
+export const proportionQuantity: Codec<Rec, Rec> = {
+  openehrType: "DV_PROPORTION",
+  fhirType: "Quantity",
+  toFhir(o, ctx) {
+    // Prefer Ratio (DV_PROPORTION.adoc); Quantity form is opt-in for completeness under D94.
+    if (!ctx.proportionFromQuantity) {
+      // Warning (not error): leave the leaf unpaired so the rest of the resource still maps.
+      return {
+        ok: false as const,
+        diagnostics: [
+          diag(
+            "warning",
+            "fc-datatype-unpairable",
+            "DV_PROPORTION ↔ Quantity needs proportionFromQuantity (D94); use Ratio",
+            ctx,
+            "D94",
+          ),
+        ],
+      };
+    }
+    if (!isRec(o)) return notObject(ctx, "DV_PROPORTION");
+    const n = num(o.numerator);
+    const d = num(o.denominator) ?? 100;
+    const kind = kindOf(o.type);
+    if (n === undefined || kind === undefined) {
+      return failWith(
+        "fc-datatype-invalid",
+        "DV_PROPORTION needs numeric numerator and a valid type",
+        ctx,
+        "D94",
+      );
+    }
+    return ok(
+      {
+        value: d === 100 ? n : (n / d) * 100,
+        unit: "%",
+        system: UCUM,
+        code: "%",
+      },
+      [lossy(ctx, "R03", "Quantity percent form (D94)", "info", "D94")],
+    );
+  },
+  toOpenEhr(f, ctx) {
+    if (!ctx.proportionFromQuantity) {
+      return {
+        ok: false as const,
+        diagnostics: [
+          diag(
+            "warning",
+            "fc-datatype-unpairable",
+            "Quantity → DV_PROPORTION needs proportionFromQuantity (D94); use Ratio",
+            ctx,
+            "D94",
+          ),
+        ],
+      };
+    }
+    if (!isRec(f)) return notObject(ctx, "Quantity");
+    const v = num(f.value);
+    if (v === undefined) {
+      return failWith("fc-datatype-invalid", "Quantity without `value`", ctx, "D94");
+    }
+    const unit = (str(f.code) ?? str(f.unit) ?? "").toLowerCase();
+    const percent = unit === "%" || unit === "percent" || unit === "{percent}";
+    if (!percent) {
+      return failWith(
+        "fc-datatype-unpairable",
+        `Quantity unit ${JSON.stringify(unit || "(none)")} is not percent (D94)`,
+        ctx,
+        "D94",
+      );
+    }
+    const diags = [];
+    if (str(f.system) !== undefined && f.system !== UCUM) {
+      diags.push(lossy(ctx, "R03", "Quantity.system", "info", "D94"));
+    }
+    return ok(
+      { _type: "DV_PROPORTION", numerator: v, denominator: 100, type: 2 },
+      diags,
+    );
+  },
+};
+
 export const quantityCodecs: Codec[] = [
   quantityQuantity,
   quantityInteger,
@@ -345,4 +432,5 @@ export const quantityCodecs: Codec[] = [
   countCountCodec,
   booleanBoolean,
   proportionRatio,
+  proportionQuantity,
 ] as Codec[];

@@ -140,7 +140,7 @@ function isPatientSummaryComposition(r: Obj): boolean {
   return list.some((c) => isRec(c) && c.system === "http://loinc.org" && c.code === "60591-5");
 }
 
-/** D82/D83: Bundle.type (+ optional openFHIR document identifier). */
+/** D82/D83 + D93: Bundle.type (+ optional document / context `_bundleMetadata`). */
 function emitBundle(
   b: {
     bundle: (type?: "collection" | "transaction" | "document") => FhirBundle;
@@ -150,12 +150,22 @@ function emitBundle(
   options: EngineOptions,
   defaults: ReturnType<typeof defaultsFor>,
   pruneShells: boolean,
+  program?: CompiledProgram,
 ): FhirBundle {
   const mode = options.documentBundle ?? defaults.documentBundle;
-  const type = mode === "document-composition" &&
+  const meta = program?.bundleMetadata;
+  const applyCtx = (options.contextBundleMeta ?? defaults.contextBundleMeta) === "apply" && !!meta;
+  let type: "collection" | "transaction" | "document" = mode === "document-composition" &&
       b.resources().some((r) => isRec(r) && isPatientSummaryComposition(r))
     ? "document"
     : "collection";
+  // D93: context `_bundleMetadata.type` (e.g. medication-order → document)
+  if (
+    applyCtx && meta &&
+    (meta.type === "document" || meta.type === "collection" || meta.type === "transaction")
+  ) {
+    type = meta.type;
+  }
   let bundle = finish(b.bundle(type), pruneShells);
   // D105: drop section.emptyReason when the section already lists entries.
   if ((options.emptyReasonWithEntries ?? defaults.emptyReasonWithEntries) === "entries-block") {
@@ -166,7 +176,7 @@ function emitBundle(
     (options.documentBundleMeta ?? defaults.documentBundleMeta) === "openfhir"
   ) {
     const id = (bundle.identifier ?? {}) as Obj;
-    const stamped: FhirBundle = {
+    let stamped: FhirBundle = {
       ...bundle,
       identifier: {
         system: typeof id.system === "string" ? id.system : "urn:oid:2.16.840.1.113883.3.72",
@@ -175,9 +185,20 @@ function emitBundle(
     };
     // D106: complete D83 — openFHIR also stamps Bundle.timestamp.
     if ((options.documentBundleTimestamp ?? defaults.documentBundleTimestamp) === "stamp") {
-      return { ...stamped, timestamp: new Date().toISOString() };
+      stamped = { ...stamped, timestamp: new Date().toISOString() };
     }
-    return stamped;
+    bundle = stamped;
+  }
+  // D93: explicit identifier from context wins over D83 invention when both apply
+  if (applyCtx && meta && (meta.identifier_system || meta.identifier_value)) {
+    const id = (bundle.identifier ?? {}) as Obj;
+    bundle = {
+      ...bundle,
+      identifier: {
+        system: meta.identifier_system ?? (typeof id.system === "string" ? id.system : undefined),
+        value: meta.identifier_value ?? (typeof id.value === "string" ? id.value : undefined),
+      },
+    };
   }
   return bundle;
 }
@@ -286,6 +307,10 @@ export function runToFhir(
     eventDefaults: (options.eventDefaults ?? defaults.eventDefaults) === "actual",
     historyTimingMode: options.historyTimingMode ?? defaults.historyTimingMode,
     historyTimingFields: options.historyTimingFields ?? defaults.historyTimingFields,
+    proportionFromQuantity:
+      (options.proportionQuantity ?? defaults.proportionQuantity) === "percent",
+    partyIdentifiedIdentifier:
+      (options.partyIdentifiedIdentifier ?? defaults.partyIdentifiedIdentifier) === "pair",
     dataPath,
   });
 
@@ -349,7 +374,7 @@ export function runToFhir(
         diagnostics.push(...r.diagnostics);
       }
       return {
-        bundle: emitBundle(b, resourceType, options, defaults, pruneShells),
+        bundle: emitBundle(b, resourceType, options, defaults, pruneShells, program),
         diagnostics,
       };
     }
@@ -385,7 +410,7 @@ export function runToFhir(
         }
       }
       return {
-        bundle: emitBundle(b, resourceType, options, defaults, pruneShells),
+        bundle: emitBundle(b, resourceType, options, defaults, pruneShells, program),
         diagnostics,
       };
     }
@@ -962,7 +987,7 @@ export function runToFhir(
     }
   }
   return {
-    bundle: emitBundle(b, resourceType, options, defaults, pruneShells),
+    bundle: emitBundle(b, resourceType, options, defaults, pruneShells, program),
     diagnostics,
   };
 
@@ -982,9 +1007,19 @@ export function runToFhir(
     // Enumeration → code (HAPI), DateTimeType → dateTime, …
     const pre = /^(.*)\.(?:as|ofType)\((\w+?)(?:Type)?\)$/.exec(target);
     const fixed = pre ? normalizeFhirpathType(pre[2]) : undefined;
-    const candidates = fixed
+    let candidates = fixed
       ? defaultRegistry.fhirTypesFor(rm).filter((t) => t.toLowerCase() === fixed.toLowerCase())
       : defaultRegistry.fhirTypesFor(rm);
+    // D96: abstract EVENT with `width` → Period (INTERVAL_EVENT), not point-in-time first.
+    if (
+      !fixed && rm === "EVENT" && isRec(dv) && dv.width !== undefined &&
+      (options.eventEffective ?? defaults.eventEffective) === "period-when-width"
+    ) {
+      candidates = [
+        ...candidates.filter((t) => t === "Period"),
+        ...candidates.filter((t) => t !== "Period"),
+      ];
+    }
     // D25: under a reference fan-out, each parent occurrence owns a resource; leaf fields are
     // singular on that resource (do not index code[i] across analytes onto one Observation).
     const refOwner = ownerOf(r);
@@ -1060,9 +1095,10 @@ export function runToFhir(
         }
         b.set(handle!, "", v as never);
         markWrote(r);
+        done = true;
+        break;
       }
-      done = true;
-      break;
+      // D94/D95: a gated codec may refuse; try the next FHIR type (e.g. Ratio before Quantity).
     }
     if (!done) {
       diagnostics.push({
