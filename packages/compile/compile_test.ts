@@ -34,6 +34,47 @@ Deno.test("every oracle (context, OPT) combination compiles or fails with the pi
     "KDS_Person.context",
     "eehrxf_lab.context",
   ]);
+  // pin the dangling names (mapping-lib defects; D37). Near-misses exist for some
+  // (`person_pseudo_cluster.v1`, `COMPOSITION.report-result.v1.Composition`) but the
+  // referenced names are absent as written — openFHIR drops them (unresolvedName=skip).
+  const dangling = got.filter((g) => !g.compiled).map((g) => ({
+    corpus: g.corpus,
+    context: g.context,
+    errors: g.errors,
+  }));
+  assertEquals(dangling, [
+    {
+      corpus: "core",
+      context: "eps-patient-summary",
+      errors: [
+        'fc-compile-unresolved-name: model mapping "SECTION.adhoc.v1_medication_summary" is not in the set',
+      ],
+    },
+    {
+      corpus: "core",
+      context: "KDS_Person.context",
+      errors: [
+        'fc-compile-unresolved-name: extension mapping "KDS_person_pseudo_cluster.v1" is not in the set',
+        'fc-compile-unresolved-name: extension/operational mapping "KDS_person_pseudo_cluster.v1" is not in the set',
+        'fc-compile-unresolved-name: model mapping "COMPOSITION.person.v1" is not in the set',
+      ],
+    },
+    {
+      corpus: "core",
+      context: "KDS_Person.context",
+      errors: [
+        'fc-compile-unresolved-name: extension mapping "KDS_person_data.v0" is not in the set',
+        'fc-compile-unresolved-name: extension/operational mapping "KDS_person_data.v0" is not in the set',
+      ],
+    },
+    {
+      corpus: "lib",
+      context: "eehrxf_lab.context",
+      errors: [
+        'fc-compile-unresolved-name: model mapping "COMPOSITION.report-result.v1.DiagnosticReport" is not in the set',
+      ],
+    },
+  ]);
   // exact per-context snapshot (rules, diagnostics by code, path resolution counts)
   assertEquals(got, expected);
 });

@@ -22,6 +22,9 @@ One `Codec` per (openEHR RM type, FHIR R4 type) pair, both directions, looked up
 | `DV_IDENTIFIER` | `Identifier` | `type` <-> first coding `system::code`; `assigner` <-> `assigner` |
 | `DV_URI`, `DV_EHR_URI` | `url`/`uri`, `Reference` | `DV_EHR_URI` is string-level only; link resolution is the engine's |
 | `PARTY_IDENTIFIED` | `Reference` | `name` <-> `display`, first identifier <-> `identifier`; demographics resolution is the engine's |
+| `PARTY_SELF` | `Reference` | empty Reference (no RM fields); extra Reference fields are R11 lossy |
+| `PARTY_RELATED` | `Reference` | as `PARTY_IDENTIFIED`; `relationship` is R11 lossy (no Reference counterpart) |
+| `PARTICIPATION` | `BackboneElement` | `function`/`mode` text, `performer` via party codecs; attribute-level mapping is usual |
 | `DV_INTERVAL` | `Range` (quantity), `Period` | `Period` refused unless `intervalOf` names `DV_DATE_TIME`/`DV_DATE` (D28) |
 | `DV_ORDINAL`, `DV_SCALE` | `CodeableConcept` | `value` is not in FHIR: `ordinalValue` restores it (R04); `DV_SCALE` has no spec mapping (info diagnostic) |
 | `DV_MULTIMEDIA`, `DV_PARSABLE` | `Attachment` | `hash` only for SHA-1; `DV_PARSABLE` needs a media type formalism or `contentType` |
@@ -54,6 +57,7 @@ default), live on `SPEC_DEFAULTS` / `OPENFHIR_COMPAT` in `@fhirconnect/engine`.
 
 ## Not done yet
 
-`PARTICIPATION`, `PARTY_SELF/RELATED`, `EVENT`/`HISTORY` (needs the engine; `HISTORY` is WIP in the
-spec), `Timing`, FHIR `Range` <-> `normal_range` placement, `DV_QUANTITY` precision from lexical
-decimals, `R08` (needs the template), `instant` <-> `DV_DATE_TIME` in `normalised` mode for partials.
+`EVENT`/`HISTORY` as whole-object codecs (EVENT POINT vs INTERVAL is driven by the mapped time
+type in the engine; `HISTORY` Timing is WIP in the spec — EventTiming handled separately), FHIR
+`Range` <-> `normal_range` placement, `DV_QUANTITY` precision from lexical decimals, `R08` (needs
+the template), `instant` <-> `DV_DATE_TIME` in `normalised` mode for partials.

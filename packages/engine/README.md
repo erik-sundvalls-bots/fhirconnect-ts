@@ -20,4 +20,6 @@ const { bundle, diagnostics } = toFhir(compositionCanonicalJson, program, { prof
   `openfhir-compat`).
 - `toFhir` is synchronous (frozen interface) but FHIR tables load asynchronously: call `initEngine`
   once first (`fc-engine-not-initialised` otherwise).
-- TODO: the engine API does not carry the template index yet (`CompositionSource` ignores it).
+- WP10 REST: `handleToFhir` / `handleToOpenEhr` in `rest.ts` (Parameters + direct payload, D30, D12
+  Provenance).
+- Pass `options.template` for FLAT input and path-aware reading.

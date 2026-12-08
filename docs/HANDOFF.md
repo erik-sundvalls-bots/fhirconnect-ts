@@ -16,13 +16,13 @@ Repo: [erik-sundvalls-bots/fhirconnect-ts](https://github.com/erik-sundvalls-bot
 | **WP3** template index + canonical JSON | [#3](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/3) | Implied `_type` is a deserializer config, not an ehrtslib change. Still open: browser terminology hook, `{ webTemplate }` input, and [ehrtslib #341](https://github.com/ErikSundvall/ehrtslib/issues/341) (strict mode vs untagged `DV_TEXT`). |
 | **WP4** openEHR source + builder | [#8](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/8) | In use by the executors. |
 | **WP5** FHIR model | [#6](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/6) | R4 element tables, fhirpath.js reader, creation-path builder. |
-| **WP6** datatype codecs | [#4](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/4), [DATATYPES.md](DATATYPES.md); CodecCtx fields in [#9](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/9) | Not yet: `PARTICIPATION`, `PARTY_SELF`/`PARTY_RELATED`, `EVENT`/`HISTORY`, Timing. |
+| **WP6** datatype codecs | [#4](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/4), [DATATYPES.md](DATATYPES.md); CodecCtx fields in [#9](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/9) | `PARTY_SELF`/`PARTY_RELATED`/`PARTICIPATION` codecs landed (R11 loss where the spec has no table). Still open: `EVENT`/`HISTORY` whole-object codecs, Timing/EventTiming (other agents). |
 | **WP7** `toFhir` | [#10](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/10), [#15](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/15) | Wired on `main`. KDS Vitalstatus and KDS Todesursache pin at F1 **1.0** in `openfhir-compat`. Full-corpus `tofhir` is still **0.345**. Biggest gaps: `fhirCondition`/`openehrCondition`, `reference` + `link` + Bundle `urn:uuid`, hierarchy split (one Observation per event), FLAT inputs. **D32**: invent `Coding.display` from `DV_CODED_TEXT.value` only in `openfhir-compat`. **D33**: Period on a choice element may be deferred/dropped. |
 | **WP8** `toOpenEhr` | [#12](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/12), wired in [#18](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/18) | KDS Vitalstatus `toopenehr` **F1 99.1 %** in `openfhir-compat` (P3 gate for that slice). Full-corpus `toopenehr` is still **0.263**. Same rule gaps as WP7. **D34**: our codec writes `preferred_term` from `Coding.display`; ignored only in the compat bench profile. |
 | **WP9** bench harness | [#7](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/7), pairwise matrix [#14](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/14), D10 tag fix [#16](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/16), real adapter [#20](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/20), [BENCH.md](BENCH.md) | `deno task bench` runs the real engine in-process, no JVM. openFHIR and .NET adapters exist for a box with those binaries. No FerroBRIDGE adapter (BUSL). Atlas and extra corpora are evaluated, not staged. |
 | **Profiles** | [#9](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/9), uniqueness of D-ids in [#19](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/19) | `SPEC_DEFAULTS` / `OPENFHIR_COMPAT` cover D01–D30 plus later rows in NOTES. |
-| **WP10** conformance + REST | options exist; no handler yet | Per-D tests (spec vs compat), `$tofhir` / `$toopenehr` Parameters handler, D30 unknown context params. |
-| **WP11** CLI, browser bundle, docs | not started | After the executors are broader. Still no npm/JSR publish. |
+| **WP10** conformance + REST | options exist; handler in `packages/engine/rest.ts` | `$tofhir` / `$toopenehr` Parameters (+ direct payload) handler with D30 and D12 Provenance. Per-D profile table tests remain in `engine_test.ts` / `divergences_test.ts`. |
+| **WP11** CLI, browser bundle, docs | CLI `check`/`run` started | `deno task cli -- check|run …`. Browser demo / Pages still open. Still no npm/JSR publish. |
 | **WP12** R4B/R5, FLAT, LINKED, … | not started | Phase 2. FLAT input is already a WP7/WP8 gap. |
 
 Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/2).
@@ -229,6 +229,14 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 | `openfhir-compat` | 0.813 → **0.847** | 0.802 | 0.819 → **0.871** | 0 → **0** |
 
   `bench:matrix` vs oracle (spec): F1 0.348 → **0.371**, ok **276**/561.
+
+### Update after WP6/WP10/WP11 + compile-name pin (2026-12-08)
+
+- **WP6:** codecs for `PARTY_SELF` ↔ Reference, `PARTY_RELATED` ↔ Reference, `PARTICIPATION` ↔ BackboneElement (`packages/datatypes/identity.ts`). Spec tables only name `PARTY_IDENTIFIED`; extra fields are R11 `fc-datatype-lossy`. No new D-id. Avoided EventTiming / dosage Timing (parallel agent).
+- **WP10:** `packages/engine/rest.ts` — parse FHIR Parameters / direct payloads for `$tofhir` and `$toopenehr`, enforce **D30** (`unknownContextParams`), attach **D12** Provenance on `$tofhir` (REST defaults `emitProvenance: true`; library `toFhir` still does not invent Provenance so golden F1 is unchanged). Tests cover the spec-rest-api fixtures and a Vitalstatus Parameters round-trip.
+- **WP11:** `deno task cli -- check|run` (`packages/cli/main.ts`). `check` compiles a context against an OPT; empty YAML documents in a models tree are skipped. No npm/JSR.
+- **Compile names (4/36):** pinned the exact dangling names under D37 (EPS `SECTION.adhoc.v1_medication_summary`, person `KDS_person_data.v0`, person_pseudo `KDS_person_pseudo_cluster.v1` + `COMPOSITION.person.v1`, lab `COMPOSITION.report-result.v1.DiagnosticReport`). Mapping-lib defects; `unresolvedName: 'skip'` still yields 36/36. No D72 — near-miss aliases were considered and rejected (openFHIR skips, it does not rename).
+- Golden bench / matrix unchanged vs #42 by design (no engine F1 work in this slice).
 
 ## Critical path
 

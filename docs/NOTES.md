@@ -152,7 +152,24 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
-D46–D59 are reserved for parallel agents. **D64–D66** (dosage/narrative) and **D70–D71** are taken. **Next free id is D67**.
+D46–D59 are reserved for parallel agents. **D64–D66** (dosage/narrative) and **D70–D71** are taken. **Next free id is D67** (parallel EventTiming / dosage agents may take D67–D71 leftovers; new ids from this line of work start at **D72**).
+
+### Compile-name failures (D37), pinned 2026-12-08
+
+Four oracle (context, OPT) combos fail with `unresolvedName: 'error'` because the mapping corpus names files that do not exist under those names:
+
+| corpus | context | dangling name(s) | near miss in the same set? |
+|---|---|---|---|
+| core | `eps-patient-summary` | `SECTION.adhoc.v1_medication_summary` | only `SECTION.adhoc.v1` (and other section variants) |
+| core | `KDS_Person.context` (person) | `KDS_person_data.v0` | none (`ADMIN_ENTRY.person_data.v0` is a model, not that extension) |
+| core | `KDS_Person.context` (pseudo) | `KDS_person_pseudo_cluster.v1`, `COMPOSITION.person.v1` | `person_pseudo_cluster.v1`; model is `COMPOSITION.person.v0` |
+| lib | `eehrxf_lab.context` | `COMPOSITION.report-result.v1.DiagnosticReport` | `COMPOSITION.report-result.v1.Composition` |
+
+openFHIR drops dangling names (`unresolvedName: 'skip'`). Inventing aliases would be a new divergence (D72+); not added — keep the loud D37 pin.
+
+### WP10 REST (2026-12-08)
+
+`packages/engine/rest.ts` implements the Parameters / direct-payload shapes from `engine/rest-api.adoc`. Known `$tofhir` context fields: `ehr_id`, `patient`, `who`, `onBehalfOf` (D30). Provenance is attached by the REST handler when `emitProvenance` is true (D12); the in-process golden path leaves it off so oracle F1 is stable.
 
 
 ### 6a. Gemini reports J and K checked (2026-12-07) — unverified hints, compared with the v1.0.0 spec, openFHIR source and golden outputs
