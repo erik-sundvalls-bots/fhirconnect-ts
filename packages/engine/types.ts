@@ -113,6 +113,35 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * is the CodeableConcept's `text`, when it has one.
    */
   siblingCoding?: "ignore" | "sibling";
+  /**
+   * D60: an unregistered or failed `mappingCode`. `error` (spec default): error diagnostic.
+   * `warn` (openFHIR): warning and skip the rule.
+   */
+  unknownMappingCode?: "error" | "warn";
+  /**
+   * D61: a `link` rule whose FHIR Reference cannot be resolved to a bundle entry. `error` (spec
+   * default): error diagnostic `fc-engine-link`. `warn`: no LINK, warning `fc-engine-link-skipped`.
+   */
+  unresolvedLink?: "error" | "warn";
+  /**
+   * D62: `link` rules (spec Linked mappings). `map` (spec default): openEHR LINK <-> FHIR Reference.
+   * `ignore` (openFHIR, which parses `link` but never executes it): the rule writes nothing, with an
+   * info diagnostic `fc-engine-link-ignored`.
+   */
+  linkRules?: "map" | "ignore";
+  /**
+   * D63: HierarchyMappings `unique` / `openehr.create: event`. `group` (spec default): dosages (or
+   * events) that differ on the named relative paths get their own EVENT (or resource). `ignore`
+   * (openFHIR: the `unique` field is parsed but never read): one EVENT per start resource and one
+   * resource per EVENT occurrence, as if `unique` were absent.
+   */
+  uniqueSplit?: "group" | "ignore";
+  /**
+   * D70 (toOpenEhr): how a Coding's `version` joins `system` in `TERMINOLOGY_ID.value`. `compact`
+   * (spec default; the openEHR TERMINOLOGY_ID syntax): `name(version)`. `spaced` (openFHIR):
+   * `name (version)`.
+   */
+  terminologyIdFormat?: "compact" | "spaced";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /** D17: `1.0.0` only, or also load pre-1.0 grammars. */
@@ -212,7 +241,12 @@ export type EngineProfileKeys =
   | "codeTerminologyFallback"
   | "nonIntegerCount"
   | "conceptWithoutCoding"
-  | "siblingCoding";
+  | "siblingCoding"
+  | "unknownMappingCode"
+  | "unresolvedLink"
+  | "linkRules"
+  | "uniqueSplit"
+  | "terminologyIdFormat";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -298,6 +332,16 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   nonIntegerCount: "error",
   conceptWithoutCoding: "error",
   siblingCoding: "ignore",
+  // D60
+  unknownMappingCode: "error",
+  // D61
+  unresolvedLink: "error",
+  // D62
+  linkRules: "map",
+  // D63
+  uniqueSplit: "group",
+  // D70
+  terminologyIdFormat: "compact",
 };
 
 /**
@@ -356,6 +400,16 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   conceptWithoutCoding: "text",
   // D45: observed in KDS Medikationseintrag: terminology = Coding.system, value = CodeableConcept.text
   siblingCoding: "sibling",
+  // D60: openFHIR warns and continues when a mapping code is missing or declines
+  unknownMappingCode: "warn",
+  // D61: skip with a warning rather than fail (only reached when D62 is `map`)
+  unresolvedLink: "warn",
+  // D62: openFHIR parses `link` but has no executor for it; no oracle output contains a LINK
+  linkRules: "ignore",
+  // D63: openFHIR never reads SplitModel.unique (observed: openfhir@554a83b)
+  uniqueSplit: "ignore",
+  // D70: observed in every oracle TERMINOLOGY_ID that carries a version (`http://snomed.info/sct (20230131)`)
+  terminologyIdFormat: "spaced",
 };
 
 /** Profile constants for `options.profile`. */

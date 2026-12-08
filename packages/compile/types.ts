@@ -21,6 +21,13 @@ export interface CompileOptions {
    * the same-named contexts the one whose template id is the one compiled for is used.
    */
   contextResolution?: "name" | "templateId";
+  /**
+   * Source path (`MappingFile.source.path`) of the context file to compile. A mapping set may hold
+   * several contexts that share a `metadata.name`; a caller that addresses one file picks it
+   * unambiguously, so `contextResolution` is not consulted. Not a divergence: names stay unique for
+   * every reference (`archetypes`, `contexts`, `slotContext`, ...).
+   */
+  contextFile?: string;
   /** D06 */
   extensionOrder?: "declaration" | "name";
   /** D07 */
@@ -62,17 +69,30 @@ export interface CompiledProgram {
 }
 
 /**
- * One `preprocessor.hierarchy` block. `supported` is true for the plain `split: fhir: create:
- * resource` form (one resource per occurrence of `openehrPath`); `unique` / `openehr.create` forms
- * are kept verbatim with `supported: false` so the engine can report them.
+ * One `preprocessor.hierarchy` block (spec HierarchyMappings).
+ *
+ * - Plain: `split.fhir.create: resource` with `with.fhir: $resource` → one resource per occurrence
+ *   of `openehrPath`.
+ * - Unique: `split.fhir.unique` / `split.openehr.create: event` with `unique` → group by the named
+ *   relative paths (medication name / dosage route+timing.event). See docs/NOTES.md D63.
  */
 export interface CompiledSplit {
   readonly id: string;
   readonly model: string;
   readonly origin: { file: string; yamlPath: string };
-  /** Absolute openEHR path whose occurrences each get their own resource. */
+  /** Absolute openEHR path whose occurrences each get their own resource (or unique group). */
   readonly openehrPath: string;
   readonly resourceType: string;
+  /** `with.fhir` from the hierarchy block (`$resource` or `$resource.dosage`). */
+  readonly fhirWith?: string;
+  /** openEHR→FHIR: relative openEHR paths under each occurrence that decide the resource group. */
+  readonly fhirUnique?: readonly string[];
+  /** FHIR→openEHR: create an EVENT (or other) per unique dosage group. */
+  readonly openehrCreate?: string;
+  /** Absolute openEHR path of the element created (`split.openehr.path`). Defaults to `openehrPath`. */
+  readonly openehrCreatePath?: string;
+  /** FHIR→openEHR: relative FHIR paths under `fhirWith` that decide the event group. */
+  readonly openehrUnique?: readonly string[];
   readonly supported: boolean;
   readonly reason?: string;
 }

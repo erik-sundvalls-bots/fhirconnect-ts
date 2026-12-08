@@ -6,9 +6,10 @@
  * Implemented: leaf value rules (choice type picked through the codec registry), `manual` rules
  * gated on their openEHR path, `openehrCondition` as a filter on the composition (inherited by
  * `followedBy` children) and `fhirCondition` `one of` stamping (a `where()` creation path, or the
- * attribute set on the condition root once the rule or a descendant wrote a value). Reported as
- * `fc-engine-unsupported-rule` (never silently dropped): `link`, `reference`, `hierarchy`, and
- * condition shapes that cannot be evaluated.
+ * attribute set on the condition root once the rule or a descendant wrote a value). Implemented:
+ * `mappingCode` (registered built-ins / hooks) and `link` (openEHR LINK → FHIR Reference). Reported
+ * as `fc-engine-unsupported-rule` (never silently dropped): `reference`, `hierarchy`, and condition
+ * shapes that cannot be evaluated.
  */
 import type { Diagnostic } from "@fhirconnect/model";
 import type { CompiledProgram, CompiledRule } from "@fhirconnect/compile";
@@ -28,6 +29,9 @@ import {
   type EngineOptions,
   type ToFhirResult,
 } from "./types.ts";
+import { linksOnCanonical, type LinkSpec, readLinkToReference } from "./link.ts";
+import { extractMappingCode, type MappingCodeRule, resolveMappingCode } from "./mappingcodes.ts";
+import { groupByUnique, uniqueKey } from "./unique_split.ts";
 import {
   type Cond,
   ConditionError,
@@ -44,6 +48,7 @@ type Rule = CompiledRule & {
   manual?: { name?: string; fhir?: { path: string; value: unknown }[] }[];
   withType?: string;
   link?: unknown;
+  mappingCode?: string;
   slotArchetype?: string;
   referenceResourceType?: string;
   fhirCondition?: unknown;
@@ -66,11 +71,12 @@ function jsonAt(v: unknown, path: string): string | undefined {
   return cur === undefined || cur === null ? undefined : String(cur);
 }
 
-/** One pass of a hierarchy split: the shared builder and the occurrence that stays in view. */
+/** One pass of a hierarchy split: the shared builder and the occurrence(s) that stay in view. */
 interface SplitPass {
   b: ReturnType<FhirModelEx["builder"]>;
   all: ResolvedPath[];
-  keep: ResolvedPath;
+  /** Occurrences visible in this pass (one for plain split; a unique-group for D63). */
+  keep: ResolvedPath[];
   /**
    * Nested split (a model slotted inside a `reference`): only the rules under `owner` (the
    * `reference` rule) are split; rules under other split owners are skipped, and rules outside
@@ -132,15 +138,20 @@ export function runToFhir(
   };
   const source = new CompositionSource(composition, template);
   const ser = new serialization.JsonConfigurableSerializer({ alwaysIncludeType: true });
+  /** RM instance -> canonical JSON record; ELEMENT -> its value. Used before the main pass too. */
+  const asCanonical = (n: OpenEhrValue): Obj | undefined => {
+    const v = n.rmType === "ELEMENT" ? (n.value as { value?: unknown }).value : n.value;
+    return v === undefined || v === null ? undefined : JSON.parse(ser.serialize(v as never));
+  };
   const select = (
     path: string,
   ): OpenEhrValue[] => {
     const all = [...source.select(path.replace(/\/+$/, "") || "/")];
     if (!pass || (pass.nested && !inSplit)) return all;
-    // hierarchy split: the composition as if it held only the kept occurrence
+    // hierarchy split: the composition as if it held only the kept occurrence(s)
     return all.filter((n) => {
       const own = pass.all.find((o) => under(n.path, o));
-      return !own || under(n.path, pass.keep);
+      return !own || pass.keep.some((k) => under(n.path, k));
     });
   };
 
@@ -163,8 +174,20 @@ export function runToFhir(
       [...source.select(x.openehrPath)].map((n) => n.path)
     );
     if (start.length && all.length > 0) {
-      for (const keep of all) {
-        const r = runToFhir(fhir, composition, program, options, { b, all, keep });
+      const uniqueMode = options.uniqueSplit ?? defaults.uniqueSplit;
+      const uniq = uniqueMode === "group"
+        ? start.find((x) => x.fhirUnique && x.fhirUnique.length > 0)
+        : undefined;
+      const nodes = start.flatMap((x) => [...source.select(x.openehrPath)]);
+      const groups = uniq
+        ? groupByUnique(nodes, (n) => uniqueKey(asCanonical(n), uniq.fhirUnique!))
+        : nodes.map((n) => [n]);
+      for (const g of groups) {
+        const r = runToFhir(fhir, composition, program, options, {
+          b,
+          all,
+          keep: g.map((n) => n.path),
+        });
         diagnostics.push(...r.diagnostics);
       }
       return { bundle: finish(b.bundle("collection")), diagnostics };
@@ -192,7 +215,7 @@ export function runToFhir(
           const r = runToFhir(fhir, composition, program, options, {
             b,
             all,
-            keep: n.path,
+            keep: [n.path],
             nested: nestedPass,
           });
           shared.res = nestedPass.res;
@@ -209,11 +232,7 @@ export function runToFhir(
   if (pass?.nested) pass.nested.res = res;
   /** in a nested split pass: true while the current rule is under the split's owner */
   let inSplit = false;
-  /** RM instance -> canonical JSON record for the codecs; ELEMENT -> its value. */
-  const canonicalValue = (n: OpenEhrValue): Obj | undefined => {
-    const v = n.rmType === "ELEMENT" ? (n.value as { value?: unknown }).value : n.value;
-    return v === undefined || v === null ? undefined : JSON.parse(ser.serialize(v as never));
-  };
+  const canonicalValue = asCanonical;
   const rel = (fhirPath: string, rt: string = resourceType) =>
     fhirPath === rt ? "" : fhirPath.startsWith(`${rt}.`) ? fhirPath.slice(rt.length + 1) : fhirPath;
   const manualCount = new Map<string, number>();
@@ -380,8 +399,100 @@ export function runToFhir(
       }
     }
     const target = restamp(relOf(r), stamps.get(r.id) ?? []);
+    if (r.mappingCode) {
+      const handler = resolveMappingCode(String(r.mappingCode), options.hooks?.mappingCode);
+      if (!handler?.toFhir) {
+        const sev = options.unknownMappingCode ?? defaults.unknownMappingCode;
+        diagnostics.push({
+          severity: sev === "error" ? "error" : "warning",
+          code: sev === "error" ? "fc-engine-mapping-code" : "fc-engine-unsupported-rule",
+          message: `${r.name ?? r.id}: mappingCode ${
+            extractMappingCode(String(r.mappingCode)).code
+          }`,
+          file: r.origin.file,
+          yamlPath: r.origin.yamlPath,
+          mapping: r.name,
+        });
+        continue;
+      }
+      const ok = handler.toFhir({
+        rule: r as unknown as MappingCodeRule,
+        composition: composition as Obj,
+        template,
+        write: (fp, value, occ = 0) => {
+          const relPath = rel(fp, ownerOf(r)?.referenceResourceType ?? resourceType);
+          try {
+            const h = b.ensure(handleFor(r), relPath, [occ]);
+            b.set(h, "", value as never);
+            markWrote(r);
+          } catch (err) {
+            if (!(err instanceof FhirError)) throw err;
+            diagnostics.push({
+              severity: "warning",
+              code: "fc-engine-fhir-element",
+              message: err.message,
+              mapping: r.name,
+            });
+          }
+        },
+        diagnostics,
+      });
+      if (!ok) {
+        const sev = options.unknownMappingCode ?? defaults.unknownMappingCode;
+        diagnostics.push({
+          severity: sev === "error" ? "error" : "warning",
+          code: "fc-engine-mapping-code",
+          message: `${r.name ?? r.id}: mappingCode ${
+            extractMappingCode(String(r.mappingCode)).code
+          } wrote nothing`,
+          mapping: r.name,
+        });
+      }
+      continue;
+    }
+    if (r.link && (options.linkRules ?? defaults.linkRules) === "ignore") {
+      diagnostics.push({
+        severity: "info",
+        code: "fc-engine-link-ignored",
+        message: `${r.name ?? r.id}: link rule not executed (linkRules: ignore)`,
+        file: r.origin.file,
+        yamlPath: r.origin.yamlPath,
+        mapping: r.name,
+      });
+      continue;
+    }
     if (r.link) {
-      unsupported(r, "link");
+      if (!r.openehrPath) continue;
+      const spec = r.link as LinkSpec;
+      const found = select(r.openehrPath);
+      if (found.length === 0) continue;
+      const all = options.occurrences === "first" ? found.slice(0, 1) : found;
+      const bundleMid = finish(b.bundle("collection"));
+      let refOcc = 0;
+      for (const node of all) {
+        const canon = canonicalValue(node);
+        let links = linksOnCanonical(canon);
+        const absPath = node.path.path;
+        if (links.length === 0 && absPath.endsWith("/links")) {
+          const parent = select(absPath.replace(/\/links$/, ""));
+          if (parent[0]) links = linksOnCanonical(canonicalValue(parent[0]));
+        }
+        const ref = readLinkToReference(links, spec, bundleMid, cctx(r.openehrPath));
+        if (!ref) continue;
+        try {
+          const h = b.ensure(handleFor(r), target, [refOcc++]);
+          b.set(h, "", ref as never);
+          markWrote(r);
+        } catch (err) {
+          if (!(err instanceof FhirError)) throw err;
+          diagnostics.push({
+            severity: "warning",
+            code: "fc-engine-fhir-element",
+            message: err.message,
+            mapping: r.name,
+          });
+        }
+      }
       continue;
     }
     if (r.referenceResourceType) continue; // structural: the referenced resource is created on first write
@@ -389,20 +500,41 @@ export function runToFhir(
       unsupported(r, "hierarchy");
       continue;
     }
-    if (r.slotArchetype || r.withType === "NONE" || parents.has(r.id)) continue; // structural parents
+    // structural parents; a `manual` block on a structural rule (`type: NONE`) still applies
+    if ((r.slotArchetype || r.withType === "NONE" || parents.has(r.id)) && !r.manual) continue;
     if (r.manual) {
       if (!r.manual.some((m) => m.fhir?.length)) continue; // openEHR-side manual values (to-openEHR only)
       const gateNodes = r.openehrPath ? select(r.openehrPath) : [];
       if (r.openehrPath && gateNodes.length === 0) continue;
       // manual items that carry openEHR values are selected by the actual openEHR value
       const gateValue = gateNodes[0] ? canonicalValue(gateNodes[0]) : undefined;
-      const entries = r.manual.flatMap((m) => {
+      const entries = r.manual.flatMap((m, mi) => {
         const conds = (m as { openehr?: { path: string; value: unknown }[] }).openehr ?? [];
         if (
           conds.length &&
           !conds.every((c) => c.path === "value" || jsonAt(gateValue, c.path) === String(c.value))
         ) {
           return [];
+        }
+        // the entry's own openehrCondition selects it by the openEHR value
+        const own = conditionsOf((m as { openehrCondition?: unknown }).openehrCondition);
+        if (own.length) {
+          const roots = (r as { manualConditionRoots?: (string | undefined)[][] })
+            .manualConditionRoots?.[mi] ?? [];
+          try {
+            const ok = own.map(normalise).every((c: Cond, i) =>
+              roots[i] !== undefined &&
+              holds(
+                c,
+                c.attributes.flatMap((a) => openehrValues(roots[i]!, a, c.operator === "type")),
+              )
+            );
+            if (!ok) return [];
+          } catch (e) {
+            if (!(e instanceof ConditionError)) throw e;
+            unsupported(r, e.message);
+            return [];
+          }
         }
         return m.fhir ?? [];
       });

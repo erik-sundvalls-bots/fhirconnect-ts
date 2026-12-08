@@ -115,7 +115,92 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - **D42** `codeTerminologyFallback` (`error` | `local`), **D43** `nonIntegerCount` (`error` | `skip`), **D44** `conceptWithoutCoding` (`error` | `text`), **D45** `siblingCoding` (`ignore` | `sibling`); `openfhir-compat` uses `local`, `skip`, `text`, `sibling`. A string from `CodeableConcept.text` / `Coding.display` is written as DV_TEXT, not as a code.
 - Golden bench before (main at `bdf701e`) → after: `spec` mean F1 0.603 → **0.607** (toOpenEhr 0.583 → **0.590**, failed 285 → 285); `openfhir-compat` 0.667 → **0.774** (toFhir 0.707 → **0.790**, toOpenEhr 0.646 → **0.765**, failed 103 → **3**). After the D41 step alone: compat 0.707 (failed 74); after the manual-condition step 0.773 (failed 36).
 - Worse: spec none; compat one case, KDS Medikationseintrag `MedicationStatement-dosage-custom-mapping`, 0.785 → 0.737: the CodeableConcept without coding now becomes a DV_TEXT (D44) that the oracle does not have; its error is gone but the leaf is wrong. D44 may be better as `error`/skip there; undecided.
-- Left: 3 compat failures (two KDS Person bundles: `fc-no-resource` and `gender.extension.value.ofType(CodeableConcept)`), the 56 spec-profile Medikationseintrag errors (by design), `mappingCode` rules, `link`, `fhirCondition` operator `type` (step 4, not started), nested extension values (Diagnosesicherheit). Next free divergence id is D46.
+- Left (other agents): 3 compat failures (two KDS Person bundles: `fc-no-resource` and `gender.extension.value.ofType(CodeableConcept)`), the 56 spec-profile Medikationseintrag errors (by design), `fhirCondition` operator `type` (D46+). Next divergence ids from **D60** for mapping-code / link options in this branch.
+- **mappingCode / link / nested extensions (2026-12-07, branch `cursor/mappingcode-link-extensions-4a89`)**: Built-in `mappingCode` registry (feederAudit, timingToDaily/NonDaily, dosage helpers from openFHIR); `link` openEHR LINK ↔ FHIR Reference; Extension `value[x]` traversal for nested extensions (KDS Diagnosesicherheit). Options **D60** `unknownMappingCode`, **D61** `unresolvedLink`. Golden bench before → after (`deno task bench -- --golden-only`, semdiff `openfhir-compat`):
+
+  | profile | mean F1 | failed | tofhir | toopenehr |
+  |---|---:|---:|---:|---:|
+  | `spec` | 0.607 → **0.605** | 285 → **294** | 0.64 (unch.) | 0.590 → **0.587** |
+  | `openfhir-compat` | 0.774 → **0.771** | 3 → **4** | 0.79 (unch.) | 0.765 → **0.762** |
+
+  Spec `failed` rises mostly from **D60** (`generateNarrative`, partial dosage codes) where rules used to be silent `fc-engine-unsupported-rule`; compat stays within a few cases of prior pins. Not done: `unique` / `openehr.create` splits, full dosage / narrative mapping-code parity, toFhir link coverage on all composition-level LINK paths.
+
+### Update after compat zero-fail + ehrtslib v0.21 (2026-12-07)
+
+- **ehrtslib** pinned to `@v0.21` (strict implied-`_type` [#341](https://github.com/ErikSundvall/ehrtslib/issues/341), EHRbase FLAT dialect [#342](https://github.com/ErikSundvall/ehrtslib/pull/342)).
+- **Empty Bundle** (inactive Patient filtered in toFhir): `toOpenEhr` emits template defaults only (`fc-engine-empty-bundle`), matching the oracle.
+- **toFhir** primitive extensions: paths like `Patient.gender.extension` use the `_gender` JSON container (FHIR R4).
+- **`fhirCondition` `type`** in `toOpenEhr`: filters on inferred FHIR type names (e.g. `Extension`).
+- **D44** narrowed: `conceptWithoutCoding: text` only writes **DV_TEXT** when the template slot is DV_TEXT; **DV_CODED_TEXT** targets are skipped like openFHIR (fixes Medikationseintrag `MedicationStatement-dosage-custom-mapping` F1 regression).
+- Golden bench before (`main` at `90dbbcb`) → after:
+
+| engine profile | mean F1 | `tofhir` F1 | `toopenehr` F1 | failed jobs |
+|---|---|---|---|---|
+| `spec` | 0.607 → 0.607 | 0.64 → 0.64 | 0.59 → 0.59 | 285 → 285 |
+| `openfhir-compat` | 0.774 → **0.778** | 0.790 → **0.793** | 0.765 → **0.770** | 3 → **0** |
+
+  `bench:matrix` vs oracle (`spec` scoring): F1 0.351 → **0.353**, 276/561 ok.
+- Still open: spec-profile Medikationseintrag loud errors (by design), `mappingCode`, `link`, nested extension values (Diagnosesicherheit), spec `toOpenEhr` F1 lifts that are grammar not divergences. Next free D-id remains **D46** (D46–D69 reserved for parallel agents; this line of work continues at **D70**).
+
+### Update after spec-profile grammar fixes (2026-12-07)
+
+- **toOpenEhr manual `fhirCondition`**: `$resource` / ancestor roots are evaluated with `condHolds` (ISM transition on KDS Procedure). Inside `manual`, empty/`$fhirRoot` still means the matched node.
+- **toFhir**: a `type: NONE` (or other structural) rule that carries `manual` is no longer skipped; each entry's own `openehrCondition` is compiled (`manualConditionRoots`) and applied (Procedure.status).
+- **`CompileOptions.contextFile`**: when the caller names the context file, that file wins even if several share `metadata.name`. Not a divergence (D41 still applies when no file is named). The bench adapter always passes the job's file; the 70 prior `fc-compile-ambiguous-name` person jobs now fail as **D37** `fc-compile-unresolved-name` (`KDS_person_data.v0`).
+- **D70** `terminologyIdFormat`: `compact` (`name(version)`, spec) vs `spaced` (`name (version)`, openFHIR).
+- **`as(DateTime)` / `ofType(DateTime)`**: FhirSource normalises PascalCase / HAPI `*Type` primitives to fhirpath.js camelCase (spec examples write `DateTime`). Fixes ACTION.time from `performedDateTime`.
+- **FLAT `_attr`**: RM attribute lookup accepts a leading underscore (`_end_time` → `end_time`) used in openFHIR-staged mappings.
+- **Identifier → DV_CODED_TEXT**: codec for case_identification (system/value → defining_code); Identifier without `system` stays a warning (`fc-datatype-unpaired`), not a job error.
+- Golden bench before (compat zero-fail pin on this line) → after:
+
+| engine profile | mean F1 | `tofhir` F1 | `toopenehr` F1 | failed jobs |
+|---|---|---|---|---|
+| `spec` | 0.607 → **0.632** | 0.64 → **0.647** | 0.59 → **0.624** | 285 → 285 |
+| `openfhir-compat` | 0.778 → **0.809** | 0.793 → **0.800** | 0.770 → **0.814** | 0 → 0 |
+
+  `bench:matrix` vs oracle (`spec` scoring): F1 0.353 → **0.361**, 276/561 ok.
+- Spec failure codes (intentional strictness): 115 `fc-datatype-missing-hint` (D39), 77 `fc-compile-unresolved-name` (D37), 67 `fc-datatype-unpairable` (D40), 26 `fc-datatype-invalid` (23× D38 Coding without display, 2× D44, 1× D43). Two IPS `tofhir` cases drop ~0.015 (oracle stub vs more complete `type: NONE` manual output).
+- Still open: SNOMED `Coding.version` URI → version_id date (oracle strips the URI), Laborbericht at0015 CLUSTER items, Medikationseintrag Dosis/Frequenz (`mappingCode`/unique — other agents), D32 as a real option, tofhir `missingTemplateNode: keep` Medication fan-out, nested extension leftovers beyond Diagnosesicherheit.
+
+### Integration: mappingCode/link + openfhir-compat fixes (2026-12-07)
+
+- Branch `cursor/integration-unique-split-b8b6` merges `cursor/mappingcode-link-extensions-4a89` (D60–D61) with `cursor/openfhir-compat-fixes-42f0` (empty Bundle, `_gender`, D44 skip on DV_CODED_TEXT, `fhirCondition` `type`, ehrtslib `@v0.21`) on top of `main` @ `90dbbcb`.
+- Follow-ups on the merge: timing mappingCodes write the at-codes of `CLUSTER.timing_daily` / `timing_nondaily` (and accept `d` for both, as openFHIR does); Extension `value.as(T)` / `ofType(T)` is honoured; **D61** now actually fires (no invented `ehr://unresolved…` URI); **D62** `linkRules` (`map` | `ignore`) because openFHIR parses `link` but never executes it and no oracle output has a LINK.
+- Golden bench after the merge (561 jobs, semdiff `openfhir-compat`):
+
+| engine profile | mean F1 | `tofhir` F1 | `toopenehr` F1 | failed jobs | matrix F1 (vs oracle) |
+|---|---|---|---|---|---|
+| `spec` | 0.607 → **0.612** | 0.640 | 0.590 → **0.598** | 285 → **294** | 0.353 → **0.341** (267/561) |
+| `openfhir-compat` | 0.774 → **0.784** | 0.790 → **0.793** | 0.765 → **0.779** | 3 → **0** | 0.771 → **0.781** (561/561) |
+
+  Spec `failed` rises from D60 (unknown mapping codes) and D61 (unresolved `link` References) — loud by design. Compat gains come from timing + Extension `as(T)` + D62 ignoring LINKs the oracle never writes.
+- Still open after the merge: `generateNarrative` (HAPI Thymeleaf) and fuller dosage mappingCode toFhir parity; D46–D59 / D70+ reserved for other agents.
+
+### Unique / openehr.create hierarchy splits (2026-12-07)
+
+- Compiler: `CompiledSplit` now carries `fhirWith`, `fhirUnique`, `openehrCreate`, `openehrCreatePath`, `openehrUnique`. The medication_statement form (`with.fhir: $resource.dosage`, `split.fhir.unique` + `split.openehr.create: event`) is **supported**.
+- Engine: **D63** `uniqueSplit` (`group` | `ignore`). Spec groups dosages (or events) by the named relative paths with null-tolerant merge; `openfhir-compat` ignores `unique` (openFHIR parses it but never reads it). Conflicting dosage routes → two EVENTs under `spec`, one under compat (unit-tested).
+- Golden bench unchanged vs the integration pins (corpus has no conflicting unique keys): `spec` 0.612 / failed 294; `openfhir-compat` 0.784 / 0 failed; matrix F1 0.341 / 0.781.
+- Next free D-id after D63 was **D64** (D70 landed on the parallel spec-profile branch).
+
+### Merge: unique-split integration + spec-profile bench fixes (2026-12-07)
+
+- Branch `cursor/merge-spec-into-unique-8c5e` = `cursor/integration-unique-split-b8b6` + `cursor/spec-profile-bench-fixes-8c5e`.
+- Kept **D60–D63** and **D70**. Nested Extension.value: walk `valueCoding` locally under Extension objects *and* collapse deep `*.extension` bases in FhirSource (`fhirpathTypeBase`) — one combined implementation.
+- Also brought over: manual `$resource` fhirCondition, toFhir `type: NONE` + entry `openehrCondition`, `contextFile`, `as(DateTime)` aliases, FLAT `_end_time`, Identifier→DV_CODED_TEXT.
+- Golden bench vs both parents (must not drop below the better parent):
+
+| engine profile | integration | spec-profile | **merged** |
+|---|---|---|---|
+| `spec` mean F1 | 0.612 | 0.632 | **0.634** |
+| `spec` tofhir / toopenehr | 0.640 / 0.598 | 0.647 / 0.624 | **0.646 / 0.628** |
+| `spec` failed | 294 | 285 | **294** |
+| `openfhir-compat` mean F1 | 0.784 | 0.809 | **0.812** |
+| `openfhir-compat` tofhir / toopenehr | 0.793 / 0.779 | 0.800 / 0.814 | **0.799 / 0.818** |
+| `openfhir-compat` failed | 0 | 0 | **0** |
+| `bench:matrix` vs oracle (spec) | 0.341 | 0.361 | **0.347** (267/561) |
+
+- **Next free D-id: D64**, then **D71**. Still open: `generateNarrative`, dosage mappingCode toFhir completeness, SNOMED version URI strip, Laborbericht at0015, FLAT output from `toOpenEhr`, WP6/WP10/WP11.
 
 ## Critical path
 

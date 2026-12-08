@@ -1,5 +1,13 @@
 import { assertEquals, assertRejects, assertThrows } from "@std/assert";
-import { FhirError, loadFhirModel, parsePath, RESOURCE_TYPES, splitParentSteps } from "./mod.ts";
+import {
+  createSource,
+  FhirError,
+  fhirpathTypeBase,
+  loadFhirModel,
+  parsePath,
+  RESOURCE_TYPES,
+  splitParentSteps,
+} from "./mod.ts";
 
 const model = await loadFhirModel({ resourceTypes: ["Observation", "Patient", "Bundle"] });
 
@@ -47,6 +55,35 @@ Deno.test("builder: explicit suffix form and occurrence", () => {
   b.set(n2, "text", "b");
   assertEquals(b.resources()[0].note, [{ text: "a" }, { text: "b" }]);
   assertThrows(() => b.ensure(o, "note", [5]), FhirError, "fc-fhir-occurrence");
+});
+
+Deno.test("builder: extensions on primitive elements use the _field container", () => {
+  const b = model.builder({ idStrategy: "none" });
+  const p = b.create("Patient");
+  b.set(p, "gender", "other");
+  b.set(p, "gender.extension.url", "http://fhir.de/StructureDefinition/gender-amtlich-de");
+  b.set(
+    p,
+    "gender.extension.value.ofType(Coding).system",
+    "http://fhir.de/CodeSystem/gender-amtlich-de",
+  );
+  b.set(p, "gender.extension.value.ofType(Coding).code", "D");
+  assertEquals(
+    (b.resources()[0] as Record<string, unknown>).gender,
+    "other",
+  );
+  assertEquals(
+    (b.resources()[0] as Record<string, unknown>)._gender,
+    {
+      extension: [{
+        url: "http://fhir.de/StructureDefinition/gender-amtlich-de",
+        valueCoding: {
+          system: "http://fhir.de/CodeSystem/gender-amtlich-de",
+          code: "D",
+        },
+      }],
+    },
+  );
 });
 
 Deno.test("builder: where() on a single element, ofType() after where()", () => {
@@ -128,6 +165,25 @@ Deno.test("path parser", () => {
   assertThrows(() => parsePath("a.b("), FhirError);
 });
 
+Deno.test("source: as(DateTime) / ofType(DateTime) match FHIR choice primitives", () => {
+  // Spec and openFHIR mappings write PascalCase; fhirpath.js wants camelCase
+  const src = createSource();
+  const proc = {
+    resourceType: "Procedure",
+    performedDateTime: "2024-08-20T14:00:00Z",
+    status: "completed",
+  };
+  assertEquals(src.select(proc, "performed.as(DateTime)"), ["2024-08-20T14:00:00Z"]);
+  assertEquals(src.select(proc, "performed.as(DateTimeType)"), ["2024-08-20T14:00:00Z"]);
+  assertEquals(src.select(proc, "performed.as(Period)"), []);
+  const obs = {
+    resourceType: "Observation",
+    effectivePeriod: { start: "2024-01-01", end: "2024-01-02" },
+  };
+  assertEquals(src.select(obs, "effective.as(Period).start"), ["2024-01-01"]);
+  assertEquals(src.select(obs, "effective.ofType(DateTime)"), []);
+});
+
 Deno.test("source: fhirpath.js reads incl. where/ofType/extension and typed fragments", () => {
   const src = model.source();
   const obs = {
@@ -149,6 +205,31 @@ Deno.test("source: fhirpath.js reads incl. where/ofType/extension and typed frag
   );
   assertThrows(() => src.select(obs.component[0], "value"), FhirError, "fc-fhir-base-required");
   assertThrows(() => src.test(obs, "component.code.coding.code | extension.url"), FhirError);
+});
+
+Deno.test("source: deep *.extension bases type Extension.value[x] (Diagnosesicherheit)", () => {
+  // fhirpath.js rejects Condition.code.coding.extension as a type base; any .extension is Extension
+  assertEquals(fhirpathTypeBase("Condition.code.coding.extension"), "Extension");
+  assertEquals(fhirpathTypeBase("Patient.gender.extension"), "Extension");
+  assertEquals(fhirpathTypeBase("Coding.extension"), "Extension");
+  assertEquals(fhirpathTypeBase("Observation.component"), "Observation.component");
+  const src = createSource();
+  const ext = {
+    url: "http://fhir.de/StructureDefinition/icd-10-gm-diagnosesicherheit",
+    valueCoding: {
+      code: "G",
+      system: "https://fhir.kbv.de/CodeSystem/KBV_CS_SFHIR_ICD_DIAGNOSESICHERHEIT",
+      display: "gesicherte Diagnose",
+    },
+  };
+  assertEquals(
+    src.select(ext, "value", "Condition.code.coding.extension"),
+    [ext.valueCoding],
+  );
+  assertEquals(
+    src.select(ext, "value.as(Coding)", "Condition.code.coding.extension"),
+    [ext.valueCoding],
+  );
 });
 
 Deno.test("tables: all 146 R4 resources load and the closure is small", async () => {

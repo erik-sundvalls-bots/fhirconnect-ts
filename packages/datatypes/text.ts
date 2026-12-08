@@ -5,6 +5,7 @@ import {
   codePhrase,
   ctxStr,
   diag,
+  fail,
   failWith,
   isRec,
   lossy,
@@ -47,12 +48,14 @@ export function codePhraseToCoding(cp: Rec, display?: string): Rec {
   });
 }
 
-export function codingToCodePhrase(c: Rec, preferredTerm?: string): Rec {
+export function codingToCodePhrase(c: Rec, preferredTerm?: string, ctx?: CodecCtx): Rec {
   // spec: version_id is populated with an empty string when FHIR has no version, so the
-  // terminology id is `system` or `system(version)`
+  // terminology id is `system` or `name(version)` (openEHR TERMINOLOGY_ID); D70 `spaced` writes
+  // `name (version)` as openFHIR does
   const sys = str(c.system) ?? "";
   const ver = str(c.version);
-  return codePhrase(ver ? `${sys}(${ver})` : sys, str(c.code) ?? "", preferredTerm);
+  const sep = ctx?.terminologyIdSpaced ? " " : "";
+  return codePhrase(ver ? `${sys}${sep}(${ver})` : sys, str(c.code) ?? "", preferredTerm);
 }
 
 export const codePhraseCoding: Codec<Rec, Rec> = {
@@ -71,7 +74,7 @@ export const codePhraseCoding: Codec<Rec, Rec> = {
       return failWith("fc-datatype-invalid", "Coding without `code`", ctx);
     }
     const diags = userSelectedLoss(ctx, f.userSelected !== undefined);
-    return ok(carryUserSelected(f, codingToCodePhrase(f, str(f.display)), ctx), diags);
+    return ok(carryUserSelected(f, codingToCodePhrase(f, str(f.display), ctx), ctx), diags);
   },
 };
 
@@ -172,7 +175,7 @@ export const termMappingCoding: Codec<Rec, Rec> = {
     return ok({
       _type: "TERM_MAPPING",
       match,
-      target: carryUserSelected(f, codingToCodePhrase(f, str(f.display)), ctx),
+      target: carryUserSelected(f, codingToCodePhrase(f, str(f.display), ctx), ctx),
     }, diags);
   },
 };
@@ -327,7 +330,7 @@ export const codedTextCodeableConcept: Codec<Rec, Rec> = {
     const out: Rec = {
       _type: "DV_CODED_TEXT",
       value,
-      defining_code: codingToCodePhrase(def, display),
+      defining_code: codingToCodePhrase(def, display, ctx),
     };
     const maps = mappingsFromCodings(codings.filter((_, i) => i !== di), ctx);
     if (maps.length) out.mappings = maps;
@@ -374,7 +377,7 @@ export const codedTextCoding: Codec<Rec, Rec> = {
     return ok({
       _type: "DV_CODED_TEXT",
       value: display ?? code,
-      defining_code: carryUserSelected(f, codingToCodePhrase(f), ctx),
+      defining_code: carryUserSelected(f, codingToCodePhrase(f, undefined, ctx), ctx),
     }, diags);
   },
 };
@@ -418,6 +421,56 @@ export const codedTextCode: Codec<Rec, string> = {
   },
 };
 
+/**
+ * Identifier → DV_CODED_TEXT when a mapping targets a coded ELEMENT with an Identifier
+ * StructureDefinition (case_identification). Not in the spec datatype tables; system/value
+ * become defining_code and value (as openFHIR does on the public corpus).
+ */
+export const codedTextIdentifier: Codec<Rec, Rec> = {
+  openehrType: "DV_CODED_TEXT",
+  fhirType: "Identifier",
+  toFhir(o, ctx) {
+    if (!isRec(o) || !isRec(o.defining_code) || str(o.defining_code.code_string) === undefined) {
+      return failWith(
+        "fc-datatype-invalid",
+        "DV_CODED_TEXT without defining_code.code_string",
+        ctx,
+      );
+    }
+    const out: Rec = { value: o.defining_code.code_string };
+    const tid = isRec(o.defining_code.terminology_id)
+      ? str(o.defining_code.terminology_id.value)
+      : undefined;
+    if (tid) out.system = tid;
+    return ok(out, dropped(o, TEXT_ONLY_ATTRS, ctx, "R02"));
+  },
+  toOpenEhr(f, ctx) {
+    if (!isRec(f)) return notObject(ctx, "Identifier");
+    const id = str(f.value);
+    if (id === undefined) return failWith("fc-datatype-invalid", "Identifier without value", ctx);
+    const sys = str(f.system);
+    if (sys === undefined) {
+      // same loudness as the previous unpaired path: a warning, not a job-failing error
+      return fail([
+        diag(
+          "warning",
+          "fc-datatype-unpaired",
+          "Identifier without `system` cannot become a DV_CODED_TEXT",
+          ctx,
+        ),
+      ]);
+    }
+    const diags = (["use", "period", "type", "assigner"] as const)
+      .filter((k) => f[k] !== undefined)
+      .map((k) => lossy(ctx, "R02", `Identifier.${k}`));
+    return ok({
+      _type: "DV_CODED_TEXT",
+      value: id,
+      defining_code: codePhrase(sys, id),
+    }, diags);
+  },
+};
+
 export const textCodecs: Codec[] = [
   codePhraseCoding,
   codePhraseString,
@@ -429,4 +482,5 @@ export const textCodecs: Codec[] = [
   codedTextCodeableConcept,
   codedTextCoding,
   codedTextCode,
+  codedTextIdentifier,
 ] as Codec[];

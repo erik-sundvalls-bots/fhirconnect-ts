@@ -6,6 +6,7 @@
  * runs them on the same golden inputs, and writes matrix.md + matrix.json.
  *
  *   deno run -A packages/bench/run_matrix.ts [--root DIR] [--out DIR] [--limit N]
+ *     [--only a,b] [--engine-profile spec|openfhir-compat]
  */
 import { fromFileUrl, join, resolve } from "@std/path";
 import { createDotnetAdapter } from "./adapters/dotnet.ts";
@@ -39,6 +40,10 @@ export async function main(args = Deno.args): Promise<number> {
     throw new Error(`--limit must be a positive integer, got ${limitRaw}`);
   }
   const only = arg(args, "--only")?.split(",").map((s) => s.trim()).filter(Boolean);
+  const engineProfile = arg(args, "--engine-profile", "spec")!;
+  if (engineProfile !== "spec" && engineProfile !== "openfhir-compat") {
+    throw new Error(`--engine-profile must be spec or openfhir-compat, got ${engineProfile}`);
+  }
 
   const { jobs: allJobs, problems } = await loadGoldenJobs(root, { withExpected: true });
   if (problems.length) {
@@ -73,7 +78,7 @@ export async function main(args = Deno.args): Promise<number> {
     const t0 = performance.now();
     let run: AdapterRun;
     if (p.name === "fhirconnect-ts") {
-      const adapter: EngineAdapter = createFhirconnectAdapter({ profile: "spec", root });
+      const adapter: EngineAdapter = createFhirconnectAdapter({ profile: engineProfile, root });
       run = await runAdapterOnJobs(adapter, jobs);
     } else if (p.name === "openfhir") {
       const env: Record<string, string> = {};

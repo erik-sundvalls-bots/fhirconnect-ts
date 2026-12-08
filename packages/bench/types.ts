@@ -21,6 +21,9 @@ export interface BenchJob {
 export interface AdapterDiagnostic {
   code?: string;
   message: string;
+  severity?: string;
+  mapping?: string;
+  dataPath?: string;
 }
 
 export interface AdapterResult {

@@ -1,0 +1,95 @@
+/**
+ * FHIRconnect `mappingCode` registry (spec programmed mappings). Built-ins port openFHIR
+ * `custommappings` (Apache-2.0). Callers may override via `EngineOptions.hooks.mappingCode`.
+ */
+import type { Diagnostic } from "@fhirconnect/model";
+import type { CompositionBuilder, OpenEhrTemplateIndex } from "@fhirconnect/openehr";
+import type { HookCtx } from "./types.ts";
+import { applyBuiltinToFhir, applyBuiltinToOpenEhr } from "./mappingcodes/builtin.ts";
+
+export interface MappingCodeRule {
+  id: string;
+  name?: string;
+  mappingCode: string;
+  origin: { file: string; yamlPath: string };
+  openehrPath: string;
+  fhirPath: string;
+  openehrResolution?: {
+    kind: string;
+    nodes: { path: string; rmType: string }[];
+    remainder?: string;
+  };
+}
+
+export interface MappingCodeOpenEhrCtx {
+  rule: MappingCodeRule;
+  /** FHIR value selected for this rule (Timing.repeat, Ratio, entire resource, …). */
+  fhirValue: unknown;
+  /** Absolute FHIR path of the value. */
+  fhirPath: string;
+  resource: Record<string, unknown>;
+  target: { node: string; rmType: string; rest: string };
+  builder: CompositionBuilder;
+  idx: ReadonlyMap<string, number>;
+  template: OpenEhrTemplateIndex;
+  diagnostics: Diagnostic[];
+}
+
+export interface MappingCodeToFhirCtx {
+  rule: MappingCodeRule;
+  composition: Record<string, unknown>;
+  template: OpenEhrTemplateIndex;
+  /** FHIR builder handle + path relative to the resource being built. */
+  write: (fhirPath: string, value: unknown, occ?: number) => void;
+  diagnostics: Diagnostic[];
+}
+
+export type MappingCodeHandler = {
+  toOpenEhr?: (ctx: MappingCodeOpenEhrCtx) => boolean;
+  toFhir?: (ctx: MappingCodeToFhirCtx) => boolean;
+};
+
+/** `timingToDaily(foo)` → `timingToDaily`, optional arg `foo`. */
+export function extractMappingCode(raw: string): { code: string; args: string[] } {
+  const paren = raw.indexOf("(");
+  if (paren < 0) return { code: raw.trim(), args: [] };
+  const code = raw.slice(0, paren).trim();
+  const close = raw.lastIndexOf(")");
+  const inner = close > paren ? raw.slice(paren + 1, close) : "";
+  const args = inner.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
+  return { code, args };
+}
+
+export function resolveMappingCode(
+  raw: string | undefined,
+  hooks?: Record<string, (input: unknown, ctx: HookCtx) => unknown>,
+): MappingCodeHandler | undefined {
+  if (!raw) return undefined;
+  const { code } = extractMappingCode(raw);
+  const hook = hooks?.[code];
+  if (hook) {
+    return {
+      toOpenEhr(ctx) {
+        const v = hook(ctx.fhirValue, { direction: "toOpenEhr", dataPath: ctx.fhirPath });
+        if (v === undefined || v === false) return false;
+        return true;
+      },
+      toFhir(ctx) {
+        const v = hook(ctx.composition, { direction: "toFhir", dataPath: ctx.rule.openehrPath });
+        if (v === undefined || v === false) return false;
+        return true;
+      },
+    };
+  }
+  return BUILTIN[code];
+}
+
+const BUILTIN: Record<string, MappingCodeHandler> = {};
+
+export function registerBuiltin(code: string, handler: MappingCodeHandler): void {
+  BUILTIN[code] = handler;
+}
+
+// Register built-ins (ported from openFHIR).
+applyBuiltinToOpenEhr(registerBuiltin);
+applyBuiltinToFhir(registerBuiltin);

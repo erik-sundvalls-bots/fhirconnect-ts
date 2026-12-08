@@ -15,6 +15,7 @@ import {
   type OpenEhrTemplateIndex,
 } from "@fhirconnect/openehr";
 import { dateTimeNormalisationFor, defaultsFor, type EngineOptions } from "../types.ts";
+import { fhirWithTail, groupByUnique, uniqueKey, withArraySlice } from "../unique_split.ts";
 import { runTree } from "./tree.ts";
 
 /**
@@ -144,11 +145,26 @@ export function toOpenEhrSlice(
   const profile = defaultsFor(options.profile);
   const opt = { ...profile, ...stripUndefined(options) };
   const src = createSource(opt.fhirVersion);
-  const resource = pickResource(input, resourceTypeOf(program));
-  if (!resource) {
-    return { diagnostics: [diag("fc-no-resource", "input has no FHIR resource to convert")] };
-  }
+  const type = resourceTypeOf(program);
+  let resource = pickResource(input, type);
   const diagnostics: Diagnostic[] = [];
+  if (!resource) {
+    // openFHIR: an empty Bundle (e.g. inactive Patient filtered in toFhir) still yields a
+    // composition of template defaults only.
+    const emptyBundle = (input as { resourceType?: string })?.resourceType === "Bundle" &&
+      entriesOf(input).length === 0;
+    if (!emptyBundle) {
+      return {
+        diagnostics: [diag("fc-no-resource", "input has no FHIR resource to convert")],
+      };
+    }
+    resource = { resourceType: type ?? "Patient" };
+    diagnostics.push({
+      severity: "info",
+      code: "fc-engine-empty-bundle",
+      message: "input Bundle has no entries; emitting composition defaults only",
+    });
+  }
   // D10: `legacyDefaults: "openfhir"` writes language de / territory DE / composer PARTY_SELF.
   const legacy = opt.legacyDefaults === "openfhir";
   const builder = new CompositionBuilder(template, {
@@ -163,6 +179,7 @@ export function toOpenEhrSlice(
     userSelected: opt.codedText.userSelected,
     termMappingMatch: opt.codedText.termMappingMatch,
     referenceExternalRef: opt.referenceParty === "externalRef",
+    terminologyIdSpaced: opt.terminologyIdFormat === "spaced",
   };
   const common = {
     program,
@@ -178,13 +195,17 @@ export function toOpenEhrSlice(
     nonIntegerCount: opt.nonIntegerCount,
     conceptWithoutCoding: opt.conceptWithoutCoding,
     siblingCoding: opt.siblingCoding,
+    unknownMappingCode: opt.unknownMappingCode,
+    unresolvedLink: opt.unresolvedLink,
+    linkRules: opt.linkRules,
+    hooks: opt.hooks,
     diagnostics,
   };
   // Reverse hierarchy split: the start model splits one openEHR event per resource
   // (spec HierarchyMappings), so every further resource of the start type becomes the next
   // occurrence of the split path; composition-level fields keep the first resource's values.
+  // Unique form (D63): within one resource, dosages that differ on unique paths get their own event.
   const split = (program.splits ?? []).find((x) => !x.id.includes(">") && x.openehrPath);
-  const type = resourceTypeOf(program);
   const same = split && type && type !== "Bundle"
     ? entriesOf(input).map((e) => e.resource).filter((r) => r.resourceType === type)
     : [];
@@ -197,6 +218,27 @@ export function toOpenEhrSlice(
         ...(k === 0 ? {} : { join: { path: split.openehrPath.replace(/\/+$/, ""), index: k } }),
       })
     );
+  } else if (
+    split && opt.uniqueSplit === "group" && split.openehrUnique && split.openehrUnique.length > 0 &&
+    (split.openehrCreate === "event" || split.openehrCreate === undefined)
+  ) {
+    const eventPath = (split.openehrCreatePath ?? split.openehrPath).replace(/\/+$/, "");
+    const tail = fhirWithTail(split.fhirWith, type ?? String(resource.resourceType));
+    const arr = tail ? (resource[tail.split(".")[0]!] as unknown) : undefined;
+    const dosages = Array.isArray(arr) ? arr as Record<string, unknown>[] : [];
+    if (dosages.length <= 1 || !tail) {
+      runTree({ ...common, resource });
+    } else {
+      const groups = groupByUnique(dosages, (d) => uniqueKey(d, split.openehrUnique!));
+      groups.forEach((g, k) => {
+        const sliced = withArraySlice(resource, tail, g);
+        runTree({
+          ...common,
+          resource: sliced,
+          ...(k === 0 ? {} : { join: { path: eventPath, index: k } }),
+        });
+      });
+    }
   } else runTree({ ...common, resource });
   let canonicalJson: CanonicalJson | undefined;
   let composition: unknown;
