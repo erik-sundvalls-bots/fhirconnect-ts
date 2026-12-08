@@ -525,9 +525,11 @@ Deno.test("D88 unique-suffix binds IPS-style prefixed section names", () => {
     ["node", "node"],
   );
   assertEquals(
-    [...new Set(problems.map((r) =>
-      (r.openehrResolution as { nodes: { path: string }[] }).nodes[0].path
-    ))],
+    [
+      ...new Set(
+        problems.map((r) => (r.openehrResolution as { nodes: { path: string }[] }).nodes[0].path),
+      ),
+    ],
     [problem],
   );
   const loud = compile({ files }, "C", index, { nameMismatchResolve: "none" });
