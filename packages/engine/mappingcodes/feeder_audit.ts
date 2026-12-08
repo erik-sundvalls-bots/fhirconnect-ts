@@ -13,6 +13,8 @@ function feederAuditBase(openehrPath: string): string {
 }
 
 export const feederAudit: MappingCodeHandler = {
+  // toFhir: feederAudit only stores FHIR JSON under FEEDER_AUDIT; nothing to emit reverse.
+  toFhir: () => true,
   toOpenEhr(ctx) {
     const { code, args } = { code: "feederAudit", args: [] as string[] };
     void code;

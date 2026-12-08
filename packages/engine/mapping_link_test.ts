@@ -23,10 +23,15 @@ function at(o: unknown, path: string): unknown[] {
   return cur;
 }
 
-Deno.test("mappingCode: public built-ins are registered (feederAudit, timingToDaily)", () => {
+Deno.test("mappingCode: public built-ins are registered (feederAudit, timingToDaily, dosage, narrative)", () => {
   assert(resolveMappingCode("feederAudit")?.toOpenEhr);
   assert(resolveMappingCode("timingToDaily")?.toOpenEhr);
   assert(resolveMappingCode("timingToDaily")?.toFhir);
+  assert(resolveMappingCode("dosageDurationToAdministrationDuration")?.toFhir);
+  assert(resolveMappingCode("dosageQuantityToRange")?.toFhir);
+  assert(resolveMappingCode("rangeToText")?.toFhir);
+  assert(resolveMappingCode("ratio_to_dosage")?.toFhir);
+  assert(resolveMappingCode("generateNarrative")?.toFhir);
 });
 
 Deno.test("mappingCode: dosage custom-mapping golden runs without mapping-code errors (compat)", async () => {
@@ -62,14 +67,66 @@ Deno.test("link: unresolved Reference is error (spec) or warning (compat)", asyn
   }
 });
 
-Deno.test("mappingCode: unknown code is error (spec) or warning (compat)", async () => {
-  const j = job("IPS_allergy_section", "toopenehr", "lib");
-  if (!j) return;
-  const spec = await createFhirconnectAdapter({ profile: "spec", root }).run(j);
-  const compat = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
-  const gen = (r: typeof spec) =>
-    r.diagnostics.filter((d) => d.message?.includes("generateNarrative"));
-  if (gen(spec).length === 0) return;
-  assert(gen(spec).some((d) => d.code === "fc-engine-mapping-code"));
-  assert(gen(compat).every((d) => d.code !== "fc-engine-mapping-code"));
+Deno.test("mappingCode: generateNarrative writes a Narrative on IPS allergy tofhir (compat)", async () => {
+  const j = jobs.find((x) =>
+    x.direction === "tofhir" &&
+    (x.context.includes("IPS_allergy") || x.context.includes("allergy_section") ||
+      x.context.includes("eps") && x.id.includes("patient_summary"))
+  );
+  if (!j) {
+    // Fall back: any tofhir job whose mapping set registers generateNarrative
+    const any = jobs.find((x) =>
+      x.direction === "tofhir" && x.corpus === "core" &&
+      x.context.toLowerCase().includes("eps")
+    );
+    assert(any, "no IPS/EPS tofhir job for generateNarrative");
+    const r = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(any!);
+    assert(r.output, r.error);
+    const texts: unknown[] = [];
+    const walk = (o: unknown) => {
+      if (!o || typeof o !== "object") return;
+      if (Array.isArray(o)) {
+        o.forEach(walk);
+        return;
+      }
+      const rec = o as Record<string, unknown>;
+      if (rec.status === "generated" && typeof rec.div === "string") texts.push(rec);
+      for (const v of Object.values(rec)) walk(v);
+    };
+    walk(r.output);
+    assert(texts.length > 0, "expected at least one generated Narrative");
+    assert(
+      texts.every((t) =>
+        typeof (t as { div: string }).div === "string" &&
+        (t as { div: string }).div.includes("xmlns")
+      ),
+    );
+    return;
+  }
+  const r = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  assert(r.output, r.error);
+  assertEquals(
+    r.diagnostics.filter((d) =>
+      d.message?.includes("generateNarrative") && d.code === "fc-engine-mapping-code"
+    ).length,
+    0,
+  );
+});
+
+Deno.test("mappingCode: medikationseintrag tofhir emits timing.repeat from timingToDaily", async () => {
+  const j = jobs.find((x) => x.direction === "tofhir" && x.id.includes("medstatement-1"))!;
+  const r = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  assert(r.output, r.error);
+  const dosages = (r.output as { entry?: { resource?: { dosage?: unknown } }[] }).entry
+    ?.flatMap((e) => {
+      const d = e.resource?.dosage;
+      return d ? (Array.isArray(d) ? d : [d]) : [];
+    }) ?? [];
+  const repeats = dosages.map((d) => (d as { timing?: { repeat?: unknown } }).timing?.repeat)
+    .filter(Boolean);
+  assert(repeats.length > 0, `expected timing.repeat, got ${JSON.stringify(dosages)}`);
+  const rep = repeats[0] as { frequency?: number; period?: number; periodUnit?: string };
+  assertEquals(rep.frequency, 1);
+  assertEquals(rep.period, 1);
+  assertEquals(rep.periodUnit, "d");
 });

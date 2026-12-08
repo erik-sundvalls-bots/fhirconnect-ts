@@ -142,6 +142,25 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * `name (version)`.
    */
   terminologyIdFormat?: "compact" | "spaced";
+  /**
+   * D64 (toFhir `generateNarrative`): how far to follow openFHIR's HAPI/Thymeleaf narrative HTML.
+   * `minimal` (spec default): a small XHTML div with resource type + primary display text.
+   * `hapi-table` (openFHIR): approximate the IPS section `hapiPropertyTable` markup without Thymeleaf.
+   */
+  narrativeStyle?: "minimal" | "hapi-table";
+  /**
+   * D65 (toFhir `generateNarrative`): when generation throws. `error` (spec default): the exception
+   * propagates (fail loud). `skip` (openFHIR: catch and continue): warning `fc-engine-narrative`,
+   * rule writes nothing.
+   */
+  narrativeFailure?: "error" | "skip";
+  /**
+   * D66 (toFhir dosage `ratio_to_dosage*`): when openEHR rate units are outside the KDS allow-list
+   * (`l/h`, `ml/h`, `ml/s`, `ml/min`). `any` (spec default): still emit the Ratio.
+   * `kds` (openFHIR): fall back to splitting a unit string only (rate quantity omitted on toOpenEhr;
+   * toFhir still emits when duration+rate resolve).
+   */
+  dosageRateUnits?: "any" | "kds";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /** D17: `1.0.0` only, or also load pre-1.0 grammars. */
@@ -246,7 +265,10 @@ export type EngineProfileKeys =
   | "unresolvedLink"
   | "linkRules"
   | "uniqueSplit"
-  | "terminologyIdFormat";
+  | "terminologyIdFormat"
+  | "narrativeStyle"
+  | "narrativeFailure"
+  | "dosageRateUnits";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -342,6 +364,12 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   uniqueSplit: "group",
   // D70
   terminologyIdFormat: "compact",
+  // D64
+  narrativeStyle: "minimal",
+  // D65
+  narrativeFailure: "error",
+  // D66
+  dosageRateUnits: "any",
 };
 
 /**
@@ -410,6 +438,12 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   uniqueSplit: "ignore",
   // D70: observed in every oracle TERMINOLOGY_ID that carries a version (`http://snomed.info/sct (20230131)`)
   terminologyIdFormat: "spaced",
+  // D64: openFHIR uses HAPI CustomThymeleafNarrativeGenerator + IPS section tables
+  narrativeStyle: "hapi-table",
+  // D65: GenerateNarrativeCustomMapping catches and continues
+  narrativeFailure: "skip",
+  // D66: DosageCustomMappings.ALLOWED_RATE_UNITS
+  dosageRateUnits: "kds",
 };
 
 /** Profile constants for `options.profile`. */

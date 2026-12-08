@@ -415,36 +415,75 @@ export function runToFhir(
         });
         continue;
       }
-      const ok = handler.toFhir({
-        rule: r as unknown as MappingCodeRule,
-        composition: composition as Obj,
-        template,
-        write: (fp, value, occ = 0) => {
-          const relPath = rel(fp, ownerOf(r)?.referenceResourceType ?? resourceType);
-          try {
-            const h = b.ensure(handleFor(r), relPath, [occ]);
-            b.set(h, "", value as never);
-            markWrote(r);
-          } catch (err) {
-            if (!(err instanceof FhirError)) throw err;
-            diagnostics.push({
-              severity: "warning",
-              code: "fc-engine-fhir-element",
-              message: err.message,
-              mapping: r.name,
-            });
-          }
-        },
-        diagnostics,
-      });
-      if (!ok) {
+      const selected = r.openehrPath ? select(r.openehrPath) : [];
+      const codeName = extractMappingCode(String(r.mappingCode)).code;
+      // Leaf rules skip quietly when the openEHR path matches nothing. generateNarrative (and
+      // other codes that read the FHIR side) still run once with an empty node list.
+      const needsOpenEhr = codeName !== "generateNarrative";
+      if (needsOpenEhr && r.openehrPath && selected.length === 0) continue;
+      const passes = selected.length > 0 ? selected : [undefined];
+      const resourceObj = (): Obj | undefined => {
+        const h = handleFor(r) as { rec?: { obj?: Obj } };
+        return h.rec?.obj;
+      };
+      const selectRel = (path: string, from?: OpenEhrValue) =>
+        [...source.select(path, from)].filter((n) => {
+          if (!pass || (pass.nested && !inSplit)) return true;
+          const own = pass.all.find((o) => under(n.path, o));
+          return !own || pass.keep.some((k) => under(n.path, k));
+        });
+      let anyOk = false;
+      for (let occ = 0; occ < passes.length; occ++) {
+        const node = passes[occ];
+        const nodes = node ? [node] : [];
+        const ok = handler.toFhir({
+          rule: r as unknown as MappingCodeRule,
+          composition: composition as Obj,
+          template,
+          nodes,
+          select: selectRel,
+          write: (fp, value, writeOcc = occ) => {
+            const relPath = rel(fp, ownerOf(r)?.referenceResourceType ?? resourceType);
+            try {
+              // Same occurrence indexing as leaf rules (one FHIR index per selected openEHR match).
+              const h = b.ensure(handleFor(r), relPath, [writeOcc]);
+              // Merge object values into an existing complex element so sibling mappingCodes
+              // (timingToDaily + dosageDuration → Timing.repeat) compose instead of replacing.
+              if (value && typeof value === "object" && !Array.isArray(value)) {
+                const cur = (h as { obj?: Obj }).obj;
+                if (cur && typeof cur === "object") {
+                  Object.assign(cur, value as Obj);
+                } else {
+                  b.set(h, "", value as never);
+                }
+              } else {
+                b.set(h, "", value as never);
+              }
+              markWrote(r);
+            } catch (err) {
+              if (!(err instanceof FhirError)) throw err;
+              diagnostics.push({
+                severity: "warning",
+                code: "fc-engine-fhir-element",
+                message: err.message,
+                mapping: r.name,
+              });
+            }
+          },
+          currentResource: resourceObj,
+          bundleResources: () => b.resources() as Obj[],
+          narrativeStyle: options.narrativeStyle ?? defaults.narrativeStyle,
+          narrativeFailure: options.narrativeFailure ?? defaults.narrativeFailure,
+          diagnostics,
+        });
+        if (ok) anyOk = true;
+      }
+      if (!anyOk) {
         const sev = options.unknownMappingCode ?? defaults.unknownMappingCode;
         diagnostics.push({
           severity: sev === "error" ? "error" : "warning",
           code: "fc-engine-mapping-code",
-          message: `${r.name ?? r.id}: mappingCode ${
-            extractMappingCode(String(r.mappingCode)).code
-          } wrote nothing`,
+          message: `${r.name ?? r.id}: mappingCode ${codeName} wrote nothing`,
           mapping: r.name,
         });
       }
