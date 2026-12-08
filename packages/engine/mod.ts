@@ -1,5 +1,13 @@
 export type * from "./types.ts";
 export { dateTimeNormalisationFor, defaultsFor, OPENFHIR_COMPAT, SPEC_DEFAULTS } from "./types.ts";
+export {
+  DIVERGENCE_REGISTRY,
+  divergenceCatalog,
+  type DivergenceMeta,
+  type DivergenceRow,
+  formatOptionValue,
+  renderDivergencesMarkdown,
+} from "./divergences.ts";
 export { initEngine, toFhir, toOpenEhr } from "./api.ts";
 export {
   buildProvenance,
