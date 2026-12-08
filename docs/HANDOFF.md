@@ -322,7 +322,13 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 
 - Audited all **76** ESD-D37 jobs: **35 (a)** dead person extension, **41 (b)** typos (pseudo + EEHRxF lab), **0 (c)** engine bugs, **0 (d)** residual D37.
 - Fixture-patches D111–D114 (NOTES re-sync list). Spec posture unchanged; `unresolvedName: skip` stays compat-only (D118).
-- Spec overall **0.688 → 0.789**, expectedDivergences **230 → 200**, D37 expected **76 → 0**. Compat **0.902 → 0.892** (pseudo applies previously skipped slots; leaf gap = other agent). Next free D-id **D120**.
+- Spec overall **0.688 → 0.789**, expectedDivergences **230 → 200**, D37 expected **76 → 0**. Compat **0.902 → 0.892** (pseudo applies previously skipped slots; leaf gap = other agent). Next free D-id was **D120**.
+
+### Update after D120–D129 (D39 + residual ESD audit) (2026-12-08)
+
+- Audited **140** ESD-D39 + residuals D40/D44/D61/D43: **all genuine** under spec; **0** corpus defects; **0** engine bugs. No new fixture-patches.
+- D90 would clear **43** HL7-ValueSet D39 jobs if enabled — stays opt-in. `pseudo_person` compat **0.731** not liftably vs these goldens (D126).
+- Bench unchanged: spec **0.789** / exp **200**; compat **0.892**. Next free D-id **D130**.
 
 ## Critical path
 
