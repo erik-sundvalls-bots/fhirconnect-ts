@@ -173,6 +173,28 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * `display = value`.
    */
   inventCodingDisplay?: "omit" | "value";
+  /**
+   * D67 (toFhir): EventTiming `Timing.repeat.when` from `CLUSTER.timing_daily` / `timing_nondaily`.
+   * `leaf` (spec default): only the `when.as(Enumeration)` leaf rule writes the code.
+   * `both` (openFHIR): `timingToDaily` / `timingNonDaily` also copy `items[at0026]` / ereignis
+   * into `when` (oracle often has the code twice).
+   */
+  timingEventWhen?: "leaf" | "both";
+  /**
+   * D68 (toFhir): a registered `mappingCode` whose `toFhir` returns false (children missing /
+   * value not convertible, e.g. `ratio_to_dosage` without a rate, `rangeToText` on a Quantity).
+   * `error` (spec default): error diagnostic `fc-engine-mapping-code` ("wrote nothing").
+   * `skip` (openFHIR): quiet continue (openFHIR returns null from DosageCustomMappings).
+   */
+  mappingCodeEmpty?: "error" | "skip";
+  /**
+   * D69 (toFhir): sibling rules that target the same repeating FHIR element (e.g. `dosage.route`
+   * beside a `dosage` slot). `merge` (spec default): share the openEHR occurrence index.
+   * `family-append` (openFHIR): each topmost sibling family that mentions the repeating head
+   * gets its own array index (route → dosage[0], dosage slot → dosage[1]). Applied only to
+   * `MedicationStatement.dosage` (not `MedicationAdministration.dosage`, which is 0..1).
+   */
+  repeatingSiblingIndex?: "merge" | "family-append";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /**
@@ -289,7 +311,10 @@ export type EngineProfileKeys =
   | "narrativeFailure"
   | "dosageRateUnits"
   | "snomedVersionUri"
-  | "inventCodingDisplay";
+  | "inventCodingDisplay"
+  | "timingEventWhen"
+  | "mappingCodeEmpty"
+  | "repeatingSiblingIndex";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -395,6 +420,12 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   snomedVersionUri: "keep",
   // D32
   inventCodingDisplay: "omit",
+  // D67
+  timingEventWhen: "leaf",
+  // D68
+  mappingCodeEmpty: "error",
+  // D69
+  repeatingSiblingIndex: "merge",
 };
 
 /**
@@ -473,6 +504,12 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   snomedVersionUri: "date",
   // D32: openFHIR sets Coding.display = DV_CODED_TEXT.value when preferred_term is absent
   inventCodingDisplay: "value",
+  // D67: DosageCustomMappings.toFhirTiming also copies ereignis into Timing.repeat.when
+  timingEventWhen: "both",
+  // D68: DosageCustomMappings returns null when rate/duration/text children do not resolve
+  mappingCodeEmpty: "skip",
+  // D69: observed KDS Medikationseintrag — route and dosage-slot content are separate Dosage entries
+  repeatingSiblingIndex: "family-append",
 };
 
 /** Profile constants for `options.profile`. */

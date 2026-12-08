@@ -22,8 +22,14 @@ const NON_DAILY_UNITS = new Set(["d", "wk", "mo", "a"]);
 
 /** Element at-codes of `CLUSTER.timing_daily.v1` / `CLUSTER.timing_nondaily.v1`. */
 const ELEMENTS = {
-  daily: { frequency: "at0003", period: "at0014", time: "at0004" },
-  nonDaily: { period: "at0002" },
+  daily: {
+    frequency: "at0003",
+    period: "at0014",
+    time: "at0004",
+    event: "at0026",
+    eventCluster: "at0039",
+  },
+  nonDaily: { period: "at0002", event: "at0005", eventCluster: "at0006" },
 } as const;
 
 function asRepeat(v: unknown): Repeat | undefined {
@@ -247,6 +253,25 @@ function applyTimingToFhir(
   }
   // Non-daily: openFHIR implies frequency=1 when only a period is present.
   if (nonDaily && repeat.period != null && repeat.frequency == null) repeat.frequency = 1;
+  // D67: openFHIR's timingToDaily also copies Bestimmtes Ereignis / ereignis into when[].
+  if ((ctx.timingEventWhen ?? "leaf") === "both") {
+    let eventDv = childValue(el.event);
+    if (!eventDv && cluster) {
+      const clusterHit = ctx.select(`items[${el.eventCluster}]`, cluster)[0];
+      if (clusterHit) eventDv = dvOf(ctx.select(`items[${el.event}]`, clusterHit)[0]);
+    }
+    if (!eventDv && legacyRoot) {
+      eventDv = canonicalAt(legacyRoot, `items[${el.eventCluster}]/items[${el.event}]`)
+        ?.value as Obj | undefined;
+    }
+    const code = eventDv && typeof eventDv.value === "string"
+      ? String(eventDv.value)
+      : eventDv && eventDv._type === "DV_CODED_TEXT" &&
+          typeof (eventDv.defining_code as Obj | undefined)?.code_string === "string"
+      ? String((eventDv.defining_code as Obj).code_string)
+      : undefined;
+    if (code) repeat.when = [code];
+  }
   if (Object.keys(repeat).length === 0) return false;
   // Field-wise writes so dosageDuration (same Timing.repeat) can compose.
   if (/\.repeat$/.test(ctx.rule.fhirPath) || ctx.rule.fhirPath.endsWith("repeat")) {

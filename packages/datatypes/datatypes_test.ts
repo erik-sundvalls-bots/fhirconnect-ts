@@ -929,3 +929,9 @@ Deno.test("hints remain an escape hatch for untyped rule leftovers", () => {
     "http://hl7.org/fhir/observation-status",
   );
 });
+
+Deno.test("DV_TEXT <-> code (EventTiming / when.as(Enumeration))", () => {
+  const c = codec("DV_TEXT", "code");
+  assertEquals(good(c.toFhir({ _type: "DV_TEXT", value: "CD" }, ctx())).value, "CD");
+  assertEquals(good(c.toOpenEhr("HS", ctx())).value, { _type: "DV_TEXT", value: "HS" });
+});

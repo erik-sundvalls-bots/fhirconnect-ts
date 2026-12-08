@@ -69,8 +69,13 @@ export function holds(c: Cond, values: (string | undefined)[]): boolean {
 /**
  * toFhir stamping of a `one of` fhirCondition: the FHIRPath `where()` that selects (and, in the
  * builder, creates) the element carrying the criteria. Other operators do not stamp.
+ * Only a single criterion is stampable: a multi-value list (e.g. periodUnit one of s|min|h|d)
+ * is a toOpenEhr gate, not a creation discriminator — stamping criteria[0] spawned empty
+ * Dosage siblings once EventTiming `when` writes started succeeding.
  */
 export function stampWhere(c: Cond): string | undefined {
-  if (c.operator !== "one of" || c.attributes.length !== 1) return undefined;
+  if (c.operator !== "one of" || c.attributes.length !== 1 || c.criteria.length !== 1) {
+    return undefined;
+  }
   return `where(${c.attributes[0]} = '${c.criteria[0].replace(/'/g, "\\'")}')`;
 }

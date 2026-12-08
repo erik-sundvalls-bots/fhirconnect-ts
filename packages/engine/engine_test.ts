@@ -104,3 +104,12 @@ Deno.test("toFhir / toOpenEhr fail loudly without a compiled program", () => {
     "fc-not-implemented",
   );
 });
+
+Deno.test("D67–D69 profile defaults", () => {
+  assertEquals(SPEC_DEFAULTS.timingEventWhen, "leaf");
+  assertEquals(SPEC_DEFAULTS.mappingCodeEmpty, "error");
+  assertEquals(SPEC_DEFAULTS.repeatingSiblingIndex, "merge");
+  assertEquals(OPENFHIR_COMPAT.timingEventWhen, "both");
+  assertEquals(OPENFHIR_COMPAT.mappingCodeEmpty, "skip");
+  assertEquals(OPENFHIR_COMPAT.repeatingSiblingIndex, "family-append");
+});

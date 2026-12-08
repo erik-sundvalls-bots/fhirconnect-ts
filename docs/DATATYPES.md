@@ -8,7 +8,7 @@ One `Codec` per (openEHR RM type, FHIR R4 type) pair, both directions, looked up
 
 | openEHR | FHIR | Notes |
 |---|---|---|
-| `DV_TEXT` | `string`, `Coding`, `CodeableConcept` | codings <-> `mappings` |
+| `DV_TEXT` | `string`, `Coding`, `CodeableConcept`, `code` | codings <-> `mappings`; `code` for EventTiming / `when.as(Enumeration)` (D67) |
 | `DV_CODED_TEXT` | `CodeableConcept`, `Coding`, `code` | `defining_code` = coding with `terminology`, else first; rest -> `mappings`; `code` needs `terminology` |
 | `CODE_PHRASE` | `Coding`, `string` (`system::code`) | |
 | `TERM_MAPPING` | `Coding` | `match` is `=` |

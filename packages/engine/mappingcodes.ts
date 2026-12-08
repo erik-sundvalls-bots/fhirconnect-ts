@@ -58,6 +58,8 @@ export interface MappingCodeToFhirCtx {
   narrativeStyle?: "minimal" | "hapi-table";
   /** D65 */
   narrativeFailure?: "error" | "skip";
+  /** D67 */
+  timingEventWhen?: "leaf" | "both";
   diagnostics: Diagnostic[];
 }
 
