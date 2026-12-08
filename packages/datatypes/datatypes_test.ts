@@ -597,6 +597,52 @@ Deno.test("DV_URI / DV_EHR_URI / PARTY_IDENTIFIED", () => {
   assert(bad(p.toFhir({}, ctx())).includes("fc-datatype-invalid"));
 });
 
+Deno.test("PARTY_SELF / PARTY_RELATED / PARTICIPATION", () => {
+  const self = codec("PARTY_SELF", "Reference");
+  assertEquals(good(self.toFhir({ _type: "PARTY_SELF" }, ctx())).value, {});
+  assertEquals(good(self.toOpenEhr({}, ctx())).value, { _type: "PARTY_SELF" });
+  assertEquals(
+    good(self.toOpenEhr({ reference: "Patient/1" }, ctx())).codes,
+    ["fc-datatype-lossy"],
+  );
+
+  const related = codec("PARTY_RELATED", "Reference");
+  const party = {
+    _type: "PARTY_RELATED",
+    name: "Mother",
+    identifiers: [{ _type: "DV_IDENTIFIER", id: "42" }],
+    relationship: {
+      _type: "DV_CODED_TEXT",
+      value: "mother",
+      defining_code: { code_string: "10" },
+    },
+  };
+  const rf = good(related.toFhir(party, ctx()));
+  assertEquals(rf.value, { identifier: { value: "42" }, display: "Mother" });
+  assertEquals(rf.codes, ["fc-datatype-lossy"]);
+  assertEquals(good(related.toOpenEhr(rf.value, ctx())).value._type, "PARTY_RELATED");
+
+  const part = codec("PARTICIPATION", "BackboneElement");
+  const participation = {
+    _type: "PARTICIPATION",
+    function: { _type: "DV_TEXT", value: "performer" },
+    performer: { _type: "PARTY_IDENTIFIED", name: "Dr X" },
+  };
+  assertEquals(good(part.toFhir(participation, ctx())).value, {
+    function: { text: "performer" },
+    performer: { display: "Dr X" },
+  });
+  roundTrip("PARTICIPATION", "BackboneElement", {
+    _type: "PARTICIPATION",
+    function: { _type: "DV_TEXT", value: "performer" },
+    performer: {
+      _type: "PARTY_IDENTIFIED",
+      name: "Dr X",
+      identifiers: [{ _type: "DV_IDENTIFIER", id: "1" }],
+    },
+  });
+});
+
 Deno.test("DV_INTERVAL <-> Range (R05)", () => {
   const c = codec("DV_INTERVAL", "Range");
   const iv = {

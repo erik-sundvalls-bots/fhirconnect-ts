@@ -267,11 +267,130 @@ export const nullFlavourCode: Codec<Rec, string> = {
   },
 };
 
+/**
+ * PARTY_SELF ↔ Reference. openEHR PARTY_SELF has no fields; FHIR has no dedicated self type.
+ * Spec tables cover PARTY_IDENTIFIED only; this pairing is the demographic "subject is the
+ * patient" case used for `composer` / `subject` defaults (R11). An empty Reference (or one
+ * whose display is the conventional `"self"`) round-trips; any other payload is lossy.
+ */
+export const partySelfReference: Codec<Rec, Rec> = {
+  openehrType: "PARTY_SELF",
+  fhirType: "Reference",
+  toFhir(_o, ctx) {
+    return ok({}, [lossy(ctx, "R11", "PARTY_SELF has no FHIR fields", "info")]);
+  },
+  toOpenEhr(f, ctx) {
+    if (!isRec(f)) return notObject(ctx, "Reference");
+    const diags: Diagnostic[] = [];
+    for (const k of ["reference", "identifier", "type"] as const) {
+      if (f[k] !== undefined) diags.push(lossy(ctx, "R11", `Reference.${k}`));
+    }
+    if (str(f.display) !== undefined && f.display !== "self") {
+      diags.push(lossy(ctx, "R11", '`display` other than "self"'));
+    }
+    return ok({ _type: "PARTY_SELF" }, diags);
+  },
+};
+
+/**
+ * PARTY_RELATED ↔ Reference. Spec has no dedicated table; relatedness (`relationship`) has no
+ * FHIR Reference counterpart and is reported as R11 loss. Inline `name` / `identifier` follow
+ * PARTY_IDENTIFIED.
+ */
+export const partyRelatedReference: Codec<Rec, Rec> = {
+  openehrType: "PARTY_RELATED",
+  fhirType: "Reference",
+  toFhir(o, ctx) {
+    if (!isRec(o)) return notObject(ctx, "PARTY_RELATED");
+    const base = partyIdentifiedReference.toFhir({ ...o, _type: "PARTY_IDENTIFIED" }, ctx);
+    const diags = [...base.diagnostics];
+    if (o.relationship !== undefined) {
+      diags.push(lossy(ctx, "R11", "`relationship` (no Reference counterpart)"));
+    }
+    if (!base.ok) return { ok: false, diagnostics: diags };
+    return ok(base.value, diags);
+  },
+  toOpenEhr(f, ctx) {
+    const base = partyIdentifiedReference.toOpenEhr(f, ctx);
+    if (!base.ok) return base;
+    return ok({ ...base.value, _type: "PARTY_RELATED" }, base.diagnostics);
+  },
+};
+
+/**
+ * PARTICIPATION ↔ BackboneElement-shaped JSON (`function` / `mode` as CodeableConcept-like,
+ * `performer` as Reference). The FHIRconnect tables do not define PARTICIPATION; mappings bind
+ * its attributes (`performer`, `function`) individually. This codec covers the whole object when
+ * a rule targets it, and reports unpaired fields as R11.
+ */
+export const participationBackbone: Codec<Rec, Rec> = {
+  openehrType: "PARTICIPATION",
+  fhirType: "BackboneElement",
+  toFhir(o, ctx) {
+    if (!isRec(o)) return notObject(ctx, "PARTICIPATION");
+    const diags: Diagnostic[] = [];
+    const out: Rec = {};
+    if (isRec(o.function) && str(o.function.value) !== undefined) {
+      out.function = { text: o.function.value };
+    }
+    if (isRec(o.mode) && str(o.mode.value) !== undefined) {
+      out.mode = { text: o.mode.value };
+    }
+    if (isRec(o.performer)) {
+      const t = str(o.performer._type) ?? "PARTY_IDENTIFIED";
+      const codec = t === "PARTY_SELF"
+        ? partySelfReference
+        : t === "PARTY_RELATED"
+        ? partyRelatedReference
+        : partyIdentifiedReference;
+      const r = codec.toFhir(o.performer, ctx);
+      diags.push(...r.diagnostics);
+      if (!r.ok) return { ok: false, diagnostics: diags };
+      out.performer = r.value;
+    }
+    if (o.time !== undefined) diags.push(lossy(ctx, "R11", "`time`"));
+    if (Object.keys(out).length === 0) {
+      return failWith("fc-datatype-invalid", "PARTICIPATION without function/mode/performer", ctx);
+    }
+    return ok(out, diags);
+  },
+  toOpenEhr(f, ctx) {
+    if (!isRec(f)) return notObject(ctx, "BackboneElement");
+    const diags: Diagnostic[] = [];
+    const out: Rec = { _type: "PARTICIPATION" };
+    if (isRec(f.function) && str(f.function.text) !== undefined) {
+      out.function = { _type: "DV_TEXT", value: f.function.text };
+    }
+    if (isRec(f.mode) && str(f.mode.text) !== undefined) {
+      out.mode = { _type: "DV_TEXT", value: f.mode.text };
+    }
+    if (isRec(f.performer)) {
+      const r = partyIdentifiedReference.toOpenEhr(f.performer, ctx);
+      diags.push(...r.diagnostics);
+      if (r.ok) out.performer = r.value;
+      else if (Object.keys(f.performer).length === 0) {
+        out.performer = { _type: "PARTY_SELF" };
+      } else return { ok: false, diagnostics: diags };
+    }
+    if (out.function === undefined && out.mode === undefined && out.performer === undefined) {
+      return failWith(
+        "fc-datatype-invalid",
+        "participation BackboneElement without function/mode/performer",
+        ctx,
+      );
+    }
+    return ok(out, diags);
+  },
+};
+
 export const identityCodecs: Codec[] = [
   identifierIdentifier,
   uriUrl,
   uriUri,
   ehrUriReference,
   partyIdentifiedReference,
+  partySelfReference,
+  partyRelatedReference,
+  participationBackbone,
   nullFlavourCode,
 ] as Codec[];
