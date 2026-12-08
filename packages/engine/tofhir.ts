@@ -156,19 +156,42 @@ function emitBundle(
       b.resources().some((r) => isRec(r) && isPatientSummaryComposition(r))
     ? "document"
     : "collection";
-  const bundle = finish(b.bundle(type), pruneShells);
+  let bundle = finish(b.bundle(type), pruneShells);
+  // D105: drop section.emptyReason when the section already lists entries.
+  if ((options.emptyReasonWithEntries ?? defaults.emptyReasonWithEntries) === "entries-block") {
+    bundle = scrubEmptyReasonWithEntries(bundle);
+  }
   if (
     type === "document" &&
     (options.documentBundleMeta ?? defaults.documentBundleMeta) === "openfhir"
   ) {
     const id = (bundle.identifier ?? {}) as Obj;
-    return {
+    const stamped: FhirBundle = {
       ...bundle,
       identifier: {
         system: typeof id.system === "string" ? id.system : "urn:oid:2.16.840.1.113883.3.72",
         value: typeof id.value === "string" ? id.value : crypto.randomUUID(),
       },
     };
+    // D106: complete D83 — openFHIR also stamps Bundle.timestamp.
+    if ((options.documentBundleTimestamp ?? defaults.documentBundleTimestamp) === "stamp") {
+      return { ...stamped, timestamp: new Date().toISOString() };
+    }
+    return stamped;
+  }
+  return bundle;
+}
+
+/** D105: remove Composition.section.emptyReason when `entry` is non-empty. */
+function scrubEmptyReasonWithEntries(bundle: FhirBundle): FhirBundle {
+  for (const e of bundle.entry ?? []) {
+    const r = e.resource as Obj | undefined;
+    if (!r || r.resourceType !== "Composition" || !Array.isArray(r.section)) continue;
+    for (const s of r.section as Obj[]) {
+      if (Array.isArray(s.entry) && s.entry.length > 0 && s.emptyReason !== undefined) {
+        delete s.emptyReason;
+      }
+    }
   }
   return bundle;
 }

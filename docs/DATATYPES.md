@@ -67,4 +67,5 @@ Timing beyond `event[]` is gated by D81 (`period-duration`); corpus Timing.repea
 goes through programmed mappingCodes, not the HISTORY codec. **D87** freezes that split: the
 FHIRconnect v1.0.0 `HISTORY.adoc` is WIP with no field table, openEHR HISTORY has no frequency
 attribute, and openFHIR/goldens put frequency only on `CLUSTER.timing_daily` — so no gated
-frequency-on-HISTORY mode (D88/D89 left unused).
+frequency-on-HISTORY mode. IPS section scoping is D88/D89 (unique-suffix name bind + skip slot
+fan-out), not a datatype change.

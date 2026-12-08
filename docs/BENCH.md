@@ -57,7 +57,7 @@ computed. Same-instant lexical variants (`Z` vs `+01:00`) stay D08.
 | profile | besides `id`, `fullUrl`, `uid`, `_type`, `meta`, `text` |
 | --- | --- |
 | `spec` | (nothing else — `territory=DE` remains a visible D10 diff) |
-| `openfhir-compat` | also `territory` (D10, openFHIR hard-codes `DE`), `start_time` (wall clock), `preferred_term` (D34, see below) |
+| `openfhir-compat` | also `territory` (D10, openFHIR hard-codes `DE`), `start_time` (wall clock), `timestamp` (D106 Bundle wall clock), `preferred_term` (D34, see below) |
 | `roundtrip` | compat + `archetype_details`, `feeder_audit`, `time`, `origin`, `start_time`, `end_time`, `language`, `encoding` |
 
 Golden replay defaults to `openfhir-compat` so a compat-profile engine can be

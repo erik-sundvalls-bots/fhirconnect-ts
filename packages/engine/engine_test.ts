@@ -152,6 +152,19 @@ Deno.test("D80–D87 profile defaults", () => {
   assertEquals(OPENFHIR_COMPAT.historyTimingFrequency, "mapping-code");
 });
 
+Deno.test("D88–D89 / D105–D107 IPS fidelity profile defaults", () => {
+  assertEquals(SPEC_DEFAULTS.nameMismatchResolve, "unique-suffix");
+  assertEquals(SPEC_DEFAULTS.slotNameMismatch, "skip");
+  assertEquals(SPEC_DEFAULTS.emptyReasonWithEntries, "always");
+  assertEquals(SPEC_DEFAULTS.documentBundleTimestamp, "omit");
+  assertEquals(SPEC_DEFAULTS.authorDisplay, "composer");
+  assertEquals(OPENFHIR_COMPAT.nameMismatchResolve, "unique-suffix");
+  assertEquals(OPENFHIR_COMPAT.slotNameMismatch, "skip");
+  assertEquals(OPENFHIR_COMPAT.emptyReasonWithEntries, "always");
+  assertEquals(OPENFHIR_COMPAT.documentBundleTimestamp, "stamp");
+  assertEquals(OPENFHIR_COMPAT.authorDisplay, "composer");
+});
+
 Deno.test("D100–D104 narrative profile defaults", () => {
   assertEquals(SPEC_DEFAULTS.mappingCodeFhirStamp, "inherit");
   assertEquals(SPEC_DEFAULTS.narrativeEntryScope, "section");

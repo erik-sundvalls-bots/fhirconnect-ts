@@ -39,6 +39,8 @@ export const OPENFHIR_COMPAT_IGNORE: ReadonlySet<string> = new Set([
   ...BASE_IGNORE,
   "territory", // D10: openFHIR hard-codes territory=DE on to-openEHR output
   "start_time", // oracle stamps wall-clock time when no start_time is mapped (D10)
+  // D106: Bundle.timestamp is wall-clock under documentBundleMeta=openfhir (same class as start_time)
+  "timestamp",
   // D34: our DV_CODED_TEXT codec copies Coding.display to CODE_PHRASE.preferred_term,
   // openFHIR omits it. Ignored only for oracle comparison; listed in docs/BENCH.md.
   "preferred_term",

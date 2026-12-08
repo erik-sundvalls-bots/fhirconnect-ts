@@ -48,6 +48,34 @@ const looseSpec = (f: MappingFile): LooseSpec => ((f.ast as { spec?: LooseSpec }
 
 const VERSIONS: FhirVersion[] = ["R4", "R4B", "R5"];
 
+/** Names asked for by `name/value='…'` or the `, '…'` / `, "…"` shorthand in a path. */
+function wantedNamesOf(abs: string): string[] {
+  const out: string[] = [];
+  for (const m of abs.matchAll(/name\/value='([^']*)'/g)) out.push(m[1]);
+  for (const m of abs.matchAll(/name\/value="([^"]*)"/g)) out.push(m[1]);
+  for (const m of abs.matchAll(/,\s*'([^']*)'/g)) out.push(m[1]);
+  for (const m of abs.matchAll(/,\s*"([^"]*)"/g)) out.push(m[1]);
+  return [...new Set(out)];
+}
+
+/**
+ * D88: unique template node whose constrained `name` equals `wanted`, or is a trailing
+ * space-delimited phrase of it (`IPS Problem List` → `Problem List`).
+ */
+function uniqueSuffixName(wanted: string, nodes: TemplateNode[]): TemplateNode | undefined {
+  const hits = nodes.filter((n) => {
+    const name = n.name;
+    if (!name) return false;
+    if (name === wanted) return true;
+    if (wanted.length > name.length && wanted.endsWith(name)) {
+      const prefix = wanted.slice(0, wanted.length - name.length);
+      return prefix.endsWith(" ");
+    }
+    return false;
+  });
+  return hits.length === 1 ? hits[0] : undefined;
+}
+
 function deepFreeze<T>(o: T): T {
   if (o && typeof o === "object" && !Object.isFrozen(o)) {
     Object.freeze(o);
@@ -679,13 +707,19 @@ class Compiler {
         .replace(/,\s*"[^"]*"/g, "");
       const byId = this.#resolve(stripped) ?? [];
       if (byId.length > 0) {
-        const names = [
-          ...new Set(abs.match(/name\/value='([^']*)'/g)?.map((m) => m.slice(12, -1)) ?? []),
-        ];
+        const names = wantedNamesOf(abs);
+        const wanted = names[0];
+        // D88: unique trailing-phrase bind (IPS `IPS Problem List` → OPT `Problem List`).
+        if ((this.opts.nameMismatchResolve ?? "unique-suffix") === "unique-suffix" && wanted) {
+          const hit = uniqueSuffixName(wanted, byId);
+          if (hit) {
+            return { kind: "node", nodes: [{ path: hit.path, rmType: hit.rmType }] };
+          }
+        }
         return {
           kind: "name-mismatch",
           nodes: byId.map((n) => ({ path: n.path, rmType: n.rmType })),
-          wantedName: names[0],
+          wantedName: wanted,
           reason: "name-mismatch",
         };
       }
@@ -874,19 +908,19 @@ class Compiler {
       if (rule.slotArchetype) {
         const sm = this.lookup(rule.slotArchetype, ["model"], file, `${path}/slotArchetype`);
         if (sm) {
-          const within = res?.kind === "node" && res.nodes[0].path
-            ? res.nodes[0].path
-            : scope.archetypeRoot;
-          const exts = this.extensionsOf(ctx);
-          this.compileModel(
-            sm,
-            exts,
-            ctx,
-            chain,
-            within,
-            fhirAbs ?? scope.fhir ?? scope.resource,
-            id,
-          );
+          const within = this.slotWithin(res, scope, file, `${path}/slotArchetype`, rule.name);
+          if (within !== false) {
+            const exts = this.extensionsOf(ctx);
+            this.compileModel(
+              sm,
+              exts,
+              ctx,
+              chain,
+              within,
+              fhirAbs ?? scope.fhir ?? scope.resource,
+              id,
+            );
+          }
         }
       }
       if (rule.slotContext) {
@@ -916,18 +950,52 @@ class Compiler {
               { mapping: rule.name },
             );
           } else {
-            const within = res?.kind === "node" ? res.nodes[0].path : scope.archetypeRoot;
-            this.compileContext(
-              sub,
-              [...chain, sub.name],
-              within,
-              fhirAbs ?? scope.fhir ?? scope.resource,
-              id,
-            );
+            const within = this.slotWithin(res, scope, file, `${path}/slotContext`, rule.name);
+            if (within !== false) {
+              this.compileContext(
+                sub,
+                [...chain, sub.name],
+                within,
+                fhirAbs ?? scope.fhir ?? scope.resource,
+                id,
+              );
+            }
           }
         }
       }
     }
+  }
+
+  /**
+   * D89: scope for a slotted model/context.
+   * - resolved node → that path
+   * - name-mismatch + `fan-out` → composition/archetype root (legacy; multiplies SECTION.adhoc)
+   * - name-mismatch + `skip` (default) → do not compile the slot (`false`)
+   * - otherwise → archetype root
+   */
+  slotWithin(
+    res: PathResolution | undefined,
+    scope: Scope,
+    file: MappingFile,
+    yamlPath: string,
+    mapping: string,
+  ): string | undefined | false {
+    if (res?.kind === "node" && res.nodes[0]?.path) return res.nodes[0].path;
+    if (res?.kind === "name-mismatch") {
+      if ((this.opts.slotNameMismatch ?? "skip") === "fan-out") return scope.archetypeRoot;
+      this.diag(
+        "warning",
+        "fc-compile-slot-name-mismatch",
+        `slot under name/value ${
+          JSON.stringify(res.wantedName)
+        } skipped (D89); would fan out across ${res.nodes.length} id-matched node(s)`,
+        file,
+        yamlPath,
+        { mapping, divergence: "D89" },
+      );
+      return false;
+    }
+    return scope.archetypeRoot;
   }
 
   #ctxExt = new Map<MappingFile, MappingFile[]>();
