@@ -14,7 +14,12 @@
 import type { Diagnostic } from "@fhirconnect/model";
 import type { CompiledProgram, CompiledRule } from "@fhirconnect/compile";
 import { type CodecCtx, defaultRegistry } from "@fhirconnect/datatypes";
-import { type FhirBundle, FhirError, type FhirModelEx } from "@fhirconnect/fhir";
+import {
+  type FhirBundle,
+  FhirError,
+  type FhirModelEx,
+  normalizeFhirpathType,
+} from "@fhirconnect/fhir";
 import { serialization } from "ehrtslib";
 import {
   type CanonicalJson,
@@ -238,6 +243,8 @@ export function runToFhir(
   const manualCount = new Map<string, number>();
   const periods = new Map<string, Map<string, { r: Rule; target: string; all: OpenEhrValue[] }>>();
   const parents = new Set((program.rules as Rule[]).map((r) => r.parent).filter(Boolean));
+  /** D69: first free index claimed by each sibling family for a repeating FHIR head. */
+  const familyBase = new Map<string, number>();
   const unsupported = (r: Rule, why: string) =>
     diagnostics.push({
       severity: "warning",
@@ -247,7 +254,6 @@ export function runToFhir(
       yamlPath: r.origin.yamlPath,
       mapping: r.name,
     });
-
   const byId = new Map((program.rules as Rule[]).map((r) => [r.id, r]));
   /** nearest ancestor `reference` rule: its resource owns the rule's FHIR paths */
   const ownerOf = (r: Rule): Rule | undefined => {
@@ -286,6 +292,48 @@ export function runToFhir(
   };
   /** FHIR path of a rule relative to the resource it writes into */
   const relOf = (r: Rule) => rel(r.fhirPath, ownerOf(r)?.referenceResourceType ?? resourceType);
+  /**
+   * D69: topmost ancestor (or self) whose relative FHIR path equals `head` or `head.…`.
+   * Sibling families (dosageRoute vs dosage slot) get distinct ids.
+   */
+  const familyTopId = (r: Rule, head: string): string | undefined => {
+    let top: Rule | undefined;
+    for (let p: Rule | undefined = r; p; p = p.parent ? byId.get(p.parent) : undefined) {
+      const fp = relOf(p);
+      if (fp === head || fp.startsWith(`${head}.`)) top = p;
+      else if (top) break;
+    }
+    return top?.id;
+  };
+  /**
+   * D69 family-append: pin the repeating head to an explicit `[i]` so where()-stamped paths
+   * do not consume the family index as a filtered-match occurrence. Scoped to `dosage`
+   * (KDS Medikationseintrag / MedicationStatement): other heads are left to openEHR occ.
+   */
+  const familyPath = (
+    r: Rule,
+    target: string,
+    openEhrOcc: number,
+  ): { path: string; occ: number } => {
+    if ((options.repeatingSiblingIndex ?? defaults.repeatingSiblingIndex) !== "family-append") {
+      return { path: target, occ: openEhrOcc };
+    }
+    const head = /^([^.([]+)/.exec(target)?.[1];
+    if (head !== "dosage") return { path: target, occ: openEhrOcc };
+    // MedicationAdministration.dosage is 0..1 (not an array); only Statement splits siblings.
+    const root = (handleFor(r) as { rec?: { obj?: Obj } }).rec?.obj;
+    const rt = String(root?.resourceType ?? resourceType);
+    if (rt !== "MedicationStatement") return { path: target, occ: openEhrOcc };
+    const fam = familyTopId(r, head);
+    if (!fam) return { path: target, occ: openEhrOcc };
+    if (!familyBase.has(fam)) {
+      const arr = root?.[head];
+      familyBase.set(fam, Array.isArray(arr) ? arr.length : 0);
+    }
+    const idx = familyBase.get(fam)! + openEhrOcc;
+    if (target.startsWith(`${head}[`)) return { path: target, occ: 0 };
+    return { path: target.replace(new RegExp(`^${head}`), `${head}[${idx}]`), occ: 0 };
+  };
   /** rule ids excluded by a failed openehrCondition (children inherit) */
   const skipped = new Set<string>();
   /** where() stamps per rule id, inherited by children: relative prefix -> prefix.where(...) */
@@ -445,8 +493,8 @@ export function runToFhir(
           write: (fp, value, writeOcc = occ) => {
             const relPath = rel(fp, ownerOf(r)?.referenceResourceType ?? resourceType);
             try {
-              // Same occurrence indexing as leaf rules (one FHIR index per selected openEHR match).
-              const h = b.ensure(handleFor(r), relPath, [writeOcc]);
+              const pinned = familyPath(r, relPath, writeOcc);
+              const h = b.ensure(handleFor(r), pinned.path, [pinned.occ]);
               // Merge object values into an existing complex element so sibling mappingCodes
               // (timingToDaily + dosageDuration → Timing.repeat) compose instead of replacing.
               if (value && typeof value === "object" && !Array.isArray(value)) {
@@ -474,14 +522,17 @@ export function runToFhir(
           bundleResources: () => b.resources() as Obj[],
           narrativeStyle: options.narrativeStyle ?? defaults.narrativeStyle,
           narrativeFailure: options.narrativeFailure ?? defaults.narrativeFailure,
+          timingEventWhen: options.timingEventWhen ?? defaults.timingEventWhen,
           diagnostics,
         });
         if (ok) anyOk = true;
       }
       if (!anyOk) {
-        const sev = options.unknownMappingCode ?? defaults.unknownMappingCode;
+        // D68: handler declined (missing children / unconvertible value) vs D60 unknown code.
+        const empty = options.mappingCodeEmpty ?? defaults.mappingCodeEmpty;
+        if (empty === "skip") continue;
         diagnostics.push({
-          severity: sev === "error" ? "error" : "warning",
+          severity: "error",
           code: "fc-engine-mapping-code",
           message: `${r.name ?? r.id}: mappingCode ${codeName} wrote nothing`,
           mapping: r.name,
@@ -610,7 +661,10 @@ export function runToFhir(
       periods.set(pm[1], g);
       continue;
     }
-    for (let occ = 0; occ < all.length; occ++) mapValue(r, target, all[occ], occ);
+    for (let occ = 0; occ < all.length; occ++) {
+      const pinned = familyPath(r, target, occ);
+      mapValue(r, pinned.path, all[occ], pinned.occ);
+    }
   }
   for (const [pbase, g] of periods) {
     // D33 (observed): openFHIR drops the Period when another type already filled the same choice element
@@ -622,7 +676,10 @@ export function runToFhir(
       )
     ) continue;
     for (const { r, target, all } of g.values()) {
-      for (let occ = 0; occ < all.length; occ++) mapValue(r, target, all[occ], occ);
+      for (let occ = 0; occ < all.length; occ++) {
+        const pinned = familyPath(r, target, occ);
+        mapValue(r, pinned.path, all[occ], pinned.occ);
+      }
     }
   }
   for (const p of pending) {
@@ -655,8 +712,9 @@ export function runToFhir(
       return;
     }
     let done = false;
+    // Enumeration → code (HAPI), DateTimeType → dateTime, …
     const pre = /^(.*)\.(?:as|ofType)\((\w+?)(?:Type)?\)$/.exec(target);
-    const fixed = pre ? pre[2][0].toLowerCase() + pre[2].slice(1) : undefined; // DateTimeType -> dateTime
+    const fixed = pre ? normalizeFhirpathType(pre[2]) : undefined;
     const candidates = fixed
       ? defaultRegistry.fhirTypesFor(rm).filter((t) => t.toLowerCase() === fixed.toLowerCase())
       : defaultRegistry.fhirTypesFor(rm);
@@ -667,7 +725,32 @@ export function runToFhir(
       const out = defaultRegistry.get(rm, t)!.toFhir(dv, cctx(r.openehrPath));
       if (out.ok) {
         try {
-          handle = b.ensure(handleFor(r), typed, [occ]);
+          // D67 both: if timingToDaily already filled `when`, append rather than overwrite.
+          let writeOcc = occ;
+          if (
+            (options.timingEventWhen ?? defaults.timingEventWhen) === "both" &&
+            t === "code" &&
+            /(?:^|\.)when(?:\.|$)/.test(target)
+          ) {
+            const root = (handleFor(r) as { rec?: { obj?: Obj } }).rec?.obj;
+            const whenPath = (pre ? pre[1] : target).replace(/\.(?:as|ofType)\([^)]*\)$/, "");
+            let cur: unknown = root;
+            for (const raw of whenPath.split(".").filter(Boolean)) {
+              const sm = /^([^[]+)(?:\[(\d+)\])?$/.exec(raw);
+              if (!sm || !cur || typeof cur !== "object") {
+                cur = undefined;
+                break;
+              }
+              cur = (cur as Obj)[sm[1]];
+              if (sm[2] !== undefined) {
+                cur = Array.isArray(cur) ? cur[Number(sm[2])] : undefined;
+              } else if (Array.isArray(cur) && raw !== whenPath.split(".").pop()) {
+                cur = cur[0];
+              }
+            }
+            if (Array.isArray(cur) && cur.length > writeOcc) writeOcc = cur.length;
+          }
+          handle = b.ensure(handleFor(r), typed, [writeOcc]);
         } catch (e) {
           if (e instanceof FhirError && e.code === "fc-fhir-choice-type") continue;
           if (e instanceof FhirError && e.code === "fc-fhir-unknown-element") {

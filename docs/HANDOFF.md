@@ -238,6 +238,21 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - **Compile names (4/36):** pinned the exact dangling names under D37 (EPS `SECTION.adhoc.v1_medication_summary`, person `KDS_person_data.v0`, person_pseudo `KDS_person_pseudo_cluster.v1` + `COMPOSITION.person.v1`, lab `COMPOSITION.report-result.v1.DiagnosticReport`). Mapping-lib defects; `unresolvedName: 'skip'` still yields 36/36. No D72 — near-miss aliases were considered and rejected (openFHIR skips, it does not rename).
 - Golden bench / matrix unchanged vs #42 by design (no engine F1 work in this slice).
 
+### Update after EventTiming / mappingCodeEmpty / dosage family-append (2026-12-08)
+
+- **D67** `timingEventWhen` (`leaf` | `both`): DV_TEXT↔`code` for `when.as(Enumeration)` (EventTiming); `Enumeration` normalises to `code` in the executor. Compat also lets `timingToDaily`/`timingNonDaily` copy ereignis into `when`.
+- **D68** `mappingCodeEmpty` (`error` | `skip`): registered dosage mappingCodes that decline (`ratio_to_dosage` without rate, `rangeToText` on a Quantity) are quiet in compat; spec still errors "wrote nothing".
+- **D69** `repeatingSiblingIndex` (`merge` | `family-append`): compat gives route and the dosage slot separate `Dosage` entries (KDS Medikationseintrag: **28/28** MedicationStatements with 2 dosages). Scoped to **`MedicationStatement.dosage` only** (`MedicationAdministration.dosage` is 0..1).
+- Also: multi-criteria `one of` no longer stamps `where(attr = criteria[0])` (was spawning empty Dosage siblings once EventTiming writes succeeded).
+- Golden bench before (`main` @ #43 / 80673e0) → after (branch `cursor/dosage-eventtiming-split-4baa`):
+
+| engine profile | mean F1 | `tofhir` F1 | `toopenehr` F1 | failed jobs | matrix F1 (vs oracle) |
+|---|---|---|---|---|---|
+| `spec` | 0.663 → **0.663** | 0.649 | 0.671 | 285 → **285** | 0.371 → **0.371** (276/561) |
+| `openfhir-compat` | 0.847 → **0.848** | 0.802 | 0.871 | 0 → **0** | — |
+
+  Still open: remaining Medikationseintrag leaf gaps beyond the 1→2 Dosage split; next free D-id **D72** (aliases for dangling compile names still rejected).
+
 ## Critical path
 
 The compiler and both executors are on `main`. Next week is about **raising full-corpus F1**, not about unblocking stubs.

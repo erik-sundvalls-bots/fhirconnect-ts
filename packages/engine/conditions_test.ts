@@ -30,6 +30,15 @@ Deno.test("conditions: stamping and loud failures", () => {
     stampWhere(normalise({ targetAttribute: "a", operator: "not of", criteria: "b" })),
     undefined,
   );
+  // multi-value one of is a gate, not a creation stamp (periodUnit s|min|h|d)
+  assertEquals(
+    stampWhere(normalise({
+      targetAttribute: "timing.repeat.periodUnit",
+      operator: "one of",
+      criterias: ["s", "min", "h", "d"],
+    })),
+    undefined,
+  );
   assertThrows(() => normalise({ operator: "matches", criteria: "x" }), ConditionError);
   assertThrows(() => normalise({ operator: "one of" }), ConditionError);
 });

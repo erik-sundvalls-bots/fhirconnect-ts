@@ -435,6 +435,28 @@ export const codedTextCode: Codec<Rec, string> = {
 };
 
 /**
+ * DV_TEXT <-> FHIR `code` (EventTiming / `when.as(Enumeration)`). The openEHR side of KDS
+ * timing_daily stores the EventTiming code as a plain DV_TEXT value (e.g. `CD`), not a
+ * DV_CODED_TEXT. Spec tables do not list this pair; the leaf mapping still needs it.
+ */
+export const textCode: Codec<Rec, string> = {
+  openehrType: "DV_TEXT",
+  fhirType: "code",
+  toFhir(o, ctx) {
+    if (!isRec(o)) return notObject(ctx, "DV_TEXT");
+    const v = str(o.value);
+    if (v === undefined) return failWith("fc-datatype-invalid", "DV_TEXT without value", ctx);
+    return ok(v, dropped(o, [...TEXT_ONLY_ATTRS, "mappings"], ctx, "R02"));
+  },
+  toOpenEhr(f, ctx) {
+    if (typeof f !== "string") {
+      return failWith("fc-datatype-invalid", "expected a code string", ctx);
+    }
+    return ok({ _type: "DV_TEXT", value: f });
+  },
+};
+
+/**
  * Identifier → DV_CODED_TEXT when a mapping targets a coded ELEMENT with an Identifier
  * StructureDefinition (case_identification). Not in the spec datatype tables; system/value
  * become defining_code and value (as openFHIR does on the public corpus).
@@ -492,6 +514,7 @@ export const textCodecs: Codec[] = [
   textString,
   textCoding,
   textCodeableConcept,
+  textCode,
   codedTextCodeableConcept,
   codedTextCoding,
   codedTextCode,
