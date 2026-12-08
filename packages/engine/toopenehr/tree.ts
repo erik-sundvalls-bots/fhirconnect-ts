@@ -608,12 +608,16 @@ export function runTree(t: TreeInput): void {
   ) => {
     let targetType: string;
     let isElement = false;
+    let valueTypes: string[] | undefined;
     if (tgt.rest) {
       const chain = attrChain(tgt.rmType, tgt.rest);
       targetType = chain[chain.length - 1].type;
     } else if (tgt.rmType === "ELEMENT") {
       isElement = true;
-      targetType = template.nodes.get(`${tgt.node}/value`)?.rmType ?? "DV_TEXT";
+      const valueNode = template.nodes.get(`${tgt.node}/value`) ??
+        template.resolve(`${tgt.node}/value`)[0];
+      targetType = valueNode?.rmType ?? "DV_TEXT";
+      valueTypes = valueNode?.valueTypes;
     } else targetType = tgt.rmType;
     if (PRIMITIVE.has(targetType)) {
       if (typeof v === "object") {
@@ -636,6 +640,8 @@ export function runTree(t: TreeInput): void {
       ]
       : targetType === "EVENT"
       ? ["INTERVAL_EVENT", "POINT_EVENT", "EVENT"]
+      : valueTypes && valueTypes.length > 1
+      ? valueTypes
       : [targetType];
     const hinted = r.withType ? WITH_TYPE[String(r.withType).toUpperCase()] : undefined;
     const asType = /\.(?:as|ofType)\((\w+)\)$/.exec(path)?.[1];
@@ -685,11 +691,13 @@ export function runTree(t: TreeInput): void {
         // no sibling to read
       }
     }
-    const terminology = template.nodes.get(`${tgt.node}/value`)?.valueSet?.terminology ??
+    const valueNode = template.nodes.get(`${tgt.node}/value`) ??
+      template.resolve(`${tgt.node}/value`)[0];
+    const terminology = valueNode?.valueSet?.terminology ??
       template.nodes.get(`${tgt.node}/value/defining_code`)?.valueSet?.terminology ??
       t.terminologies?.[path] ?? t.terminologies?.[path.replace(/^[A-Z]\w*\./, "")] ?? sibling ??
       (t.codeTerminology === "template"
-        ? template.nodes.get(`${tgt.node}/value`)?.referenceSet ??
+        ? valueNode?.referenceSet ??
           template.nodes.get(`${tgt.node}/value/defining_code`)?.referenceSet ??
           template.nodes.get(tgt.node)?.referenceSet
         : undefined);
@@ -697,9 +705,7 @@ export function runTree(t: TreeInput): void {
     else if (t.codeTerminologyFallback === "local" && picked.rm === "DV_CODED_TEXT") {
       hints.terminology = "local";
     }
-    const openEhrValueType = isElement
-      ? (template.nodes.get(`${tgt.node}/value`)?.rmType ?? "DV_TEXT")
-      : targetType;
+    const openEhrValueType = isElement ? (valueNode?.rmType ?? "DV_TEXT") : targetType;
     const cctx = { ...t.codecCtx, hints, dataPath: path };
     let res = picked.codec.toOpenEhr(v, cctx);
     if (
@@ -941,7 +947,8 @@ export function runTree(t: TreeInput): void {
       try {
         for (const c of conditionsOf(r.openehrCondition).map(normalise)) {
           if (c.operator !== "type" || c.attributes.some((a) => a.includes("/"))) continue;
-          const vt = template.nodes.get(`${tgt.node}/value`)?.rmType ?? tgt.rmType;
+          const vt = (template.nodes.get(`${tgt.node}/value`) ??
+            template.resolve(`${tgt.node}/value`)[0])?.rmType ?? tgt.rmType;
           if (!c.criteria.some((x) => x.toUpperCase() === vt.toUpperCase())) return;
         }
       } catch (e) {

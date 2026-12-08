@@ -1,5 +1,6 @@
 import type { IgnoreProfile } from "./semdiff.ts";
 import { diff, emptyActualDiff } from "./semdiff.ts";
+import { matchExpectedSpecDivergence } from "./expected_spec_divergences.ts";
 import type {
   AdapterResult,
   BenchJob,
@@ -14,10 +15,13 @@ export function scoreCase(
   result: AdapterResult,
   profile: IgnoreProfile,
   expected: unknown,
+  /** When true (engine profile `spec`), tag intentional oracle divergences. */
+  tagExpectedDivergences = false,
 ): CaseScore {
   const d = result.output === undefined
     ? emptyActualDiff(expected, profile)
     : diff(expected, result.output, { profile });
+  const hit = tagExpectedDivergences ? matchExpectedSpecDivergence(job, result.error) : undefined;
   return {
     id: job.id,
     direction: job.direction,
@@ -25,6 +29,7 @@ export function scoreCase(
     contextLabel: job.contextLabel,
     corpus: job.corpus,
     error: result.error,
+    ...(hit ? { expectedDivergence: { id: hit.id, reason: hit.reason, dids: [...hit.dids] } } : {}),
     ms: result.ms,
     ...d,
   };
@@ -64,6 +69,9 @@ export function aggregate(
       meanF1: round3(mean(cs.map((c) => c.f1))),
     }))
     .sort((a, b) => a.contextLabel.localeCompare(b.contextLabel));
+  const isFail = (c: CaseScore) =>
+    !c.expectedDivergence &&
+    !!(c.error || (c.actualLeaves === 0 && c.expectedLeaves > 0));
   return {
     kind,
     adapter,
@@ -72,8 +80,8 @@ export function aggregate(
     cases,
     byContext,
     n: cases.length,
-    failed: cases.filter((c) => c.error || c.actualLeaves === 0 && c.expectedLeaves > 0)
-      .length,
+    failed: cases.filter(isFail).length,
+    expectedDivergences: cases.filter((c) => c.expectedDivergence).length,
     crashed,
     meanRecall: round3(mean(cases.map((c) => c.recall))),
     meanPrecision: round3(mean(cases.map((c) => c.precision))),
@@ -86,6 +94,7 @@ export async function runJobs(
   adapter: EngineAdapter,
   profile: IgnoreProfile,
   expectedOf: (job: BenchJob) => unknown,
+  tagExpectedDivergences = false,
 ): Promise<{ cases: CaseScore[]; crashed: number }> {
   const cases: CaseScore[] = [];
   let crashed = 0;
@@ -104,7 +113,9 @@ export async function runJobs(
         ms: 0,
       };
     }
-    cases.push(scoreCase(job, result, profile, expectedOf(job) ?? {}));
+    cases.push(
+      scoreCase(job, result, profile, expectedOf(job) ?? {}, tagExpectedDivergences),
+    );
   }
   return { cases, crashed };
 }
