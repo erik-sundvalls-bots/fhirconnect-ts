@@ -18,19 +18,18 @@ Deno.test("every oracle (context, OPT) combination compiles or fails with the pi
   const got = [];
   for (const c of cs) got.push(await coverage(c, compile as never));
   assertEquals(got.length, 36);
-  assertEquals(got.filter((g) => g.compiled).length, 32);
-  // D88 none (spec) + D89 skip slot fan-out (was 5328 rules / 137 name-mismatches with fan-out).
-  assertEquals(got.reduce((n, g) => n + g.rules, 0), 4682);
+  assertEquals(got.filter((g) => g.compiled).length, 33);
+  // D88 none + D89 skip + D110 EPS dangling archetype removed from context list.
+  assertEquals(got.reduce((n, g) => n + g.rules, 0), 4855);
   const sum = got.reduce((a, g) => ({
     node: a.node + g.paths.node,
     attribute: a.attribute + g.paths.attribute,
     "name-mismatch": a["name-mismatch"] + g.paths["name-mismatch"],
     none: a.none + g.paths.none,
   }), { node: 0, attribute: 0, "name-mismatch": 0, none: 0 });
-  assertEquals(sum, { node: 2328, attribute: 314, "name-mismatch": 4, none: 1467 });
-  // the four contexts that cannot compile reference mappings that are not in their corpus
+  assertEquals(sum, { node: 2474, attribute: 314, "name-mismatch": 5, none: 1490 });
+  // three contexts still cannot compile (mapping-lib dangling names; D37)
   assertEquals(got.filter((g) => !g.compiled).map((g) => g.context), [
-    "eps-patient-summary",
     "KDS_Person.context",
     "KDS_Person.context",
     "eehrxf_lab.context",
@@ -38,19 +37,13 @@ Deno.test("every oracle (context, OPT) combination compiles or fails with the pi
   // pin the dangling names (mapping-lib defects; D37). Near-misses exist for some
   // (`person_pseudo_cluster.v1`, `COMPOSITION.report-result.v1.Composition`) but the
   // referenced names are absent as written — openFHIR drops them (unresolvedName=skip).
+  // D110: EPS no longer listed — its only dangling name was an unused medication section.
   const dangling = got.filter((g) => !g.compiled).map((g) => ({
     corpus: g.corpus,
     context: g.context,
     errors: g.errors,
   }));
   assertEquals(dangling, [
-    {
-      corpus: "core",
-      context: "eps-patient-summary",
-      errors: [
-        'fc-compile-unresolved-name: model mapping "SECTION.adhoc.v1_medication_summary" is not in the set',
-      ],
-    },
     {
       corpus: "core",
       context: "KDS_Person.context",
@@ -477,7 +470,7 @@ Deno.test("D37 unresolvedName=skip: all 36 oracle combinations compile; dangling
     0,
   );
   assertEquals(got.reduce((n, g) => n + g.rules, 0), 5099);
-  assertEquals(dangling, 10);
+  assertEquals(dangling, 9);
   assertEquals(
     got.reduce((a, g) => ({
       node: a.node + g.paths.node,
