@@ -256,6 +256,39 @@ const CONCRETE: Record<string, string> = {
 const concrete = (t: string) => (meta.isAbstractType(t) ? CONCRETE[t] ?? t : t);
 const PRIMITIVE = new Set(["String", "Integer", "Boolean", "Real", "Double", "Integer64"]);
 
+/**
+ * Resolve a FHIR Reference string to a resource of `wantType`. Looks in Bundle entries, each
+ * entry's `contained`, and the current resource's `contained` (local `#id` refs).
+ */
+function resolveReference(
+  ref: string,
+  wantType: string,
+  bundle: { resource: Obj; fullUrl?: string }[],
+  current?: Obj,
+): Obj | undefined {
+  if (!ref) return undefined;
+  const matches = (x: Obj, fullUrl?: string): boolean =>
+    x.resourceType === wantType && (
+      ref === `${x.resourceType}/${x.id}` ||
+      (fullUrl !== undefined && ref === fullUrl) ||
+      (ref.startsWith("#") && ref.slice(1) === x.id) ||
+      ref.endsWith(`/${x.resourceType}/${x.id}`)
+    );
+  for (const { resource: x, fullUrl } of bundle) {
+    if (matches(x, fullUrl)) return x;
+    for (const c of (x.contained as Obj[] | undefined) ?? []) {
+      if (c && matches(c)) return c;
+    }
+  }
+  if (current) {
+    if (matches(current)) return current;
+    for (const c of (current.contained as Obj[] | undefined) ?? []) {
+      if (c && matches(c)) return c;
+    }
+  }
+  return undefined;
+}
+
 export function runTree(t: TreeInput): void {
   const { program, template, builder, src, diagnostics } = t;
   const rules = (program.rules as Rule[]).filter((r) => r.direction !== "openehr->fhir");
@@ -837,12 +870,12 @@ export function runTree(t: TreeInput): void {
           return [{ node: n, path: r.referenceResourceType!, resource: n as Obj }];
         }
         const ref = String((n as Obj)?.reference ?? "");
-        const hit = t.bundle.find(({ resource: x, fullUrl }) =>
-          x.resourceType === r.referenceResourceType &&
-          (ref === `${x.resourceType}/${x.id}` || (fullUrl !== undefined && ref === fullUrl) ||
-            (ref.startsWith("#") && ref.slice(1) === x.id) ||
-            ref.endsWith(`/${x.resourceType}/${x.id}`))
-        )?.resource;
+        const hit = resolveReference(
+          ref,
+          r.referenceResourceType!,
+          t.bundle,
+          sel.resource,
+        );
         return hit
           ? [{ node: hit as unknown, path: r.referenceResourceType!, resource: hit as Obj }]
           : [];

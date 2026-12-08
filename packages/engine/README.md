@@ -15,8 +15,9 @@ const { bundle, diagnostics } = toFhir(compositionCanonicalJson, program, { prof
 - Reported, not silently dropped (`fc-engine-unsupported-rule`, `fc-engine-no-codec`,
   `fc-engine-fhir-element` for mapping targets that do not exist in R4): `link`, `reference`,
   conditions, `hierarchy`, only the first of several matches (D14).
-- Divergence D32 (new): openFHIR sets `Coding.display = DV_CODED_TEXT.value` when no
-  `preferred_term` exists; only the `openfhir-compat` profile does the same.
+- Divergence D32: `inventCodingDisplay: 'omit' | 'value'` — openFHIR sets
+  `Coding.display = DV_CODED_TEXT.value` when no `preferred_term` exists (`value` in
+  `openfhir-compat`).
 - `toFhir` is synchronous (frozen interface) but FHIR tables load asynchronously: call `initEngine`
   once first (`fc-engine-not-initialised` otherwise).
 - TODO: the engine API does not carry the template index yet (`CompositionSource` ignores it).

@@ -213,7 +213,15 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 | `spec` | 0.634 → **0.635** | 0.646 → **0.649** | 0.628 | 294 | 0.347 → **0.348** |
 | `openfhir-compat` | 0.812 → **0.813** | 0.799 → **0.802** | 0.818 → **0.819** | 0 | — |
 
-- Still open: `when.as(Enumeration)` codec for EventTiming on dosage timing; ratio_to_dosage toFhir when rate/duration children are absent (D60 warn); Medikationseintrag still emits one Dosage where the oracle has two (hierarchy/split); SNOMED version URI strip / Laborbericht / FLAT output (other agents); D67–D69 free, next after those is D71.
+- Still open after #41: `when.as(Enumeration)` codec for EventTiming on dosage timing; ratio_to_dosage toFhir when rate/duration children are absent (D60 warn); Medikationseintrag still emits one Dosage where the oracle has two (hierarchy/split); WP6/WP10/WP11. **Next free D-id: D67** (D64–D66 and D70–D71 taken).
+
+### Update after FLAT out / SNOMED URI / Laborbericht / D32 (2026-12-08)
+
+- **FLAT output** from `toOpenEhr`: `emitFlat: true` adds `result.flat` via ehrtslib `serializeToFlat` (`compositionToFlat` in `packages/openehr/flat.ts`); dialect follows existing D16 `flatDialect` (`ehrbase` in compat).
+- **D71** `snomedVersionUri`: `keep` (spec) vs `date` (openFHIR strips `http://snomed.info/sct/{edition}/version/{YYYYMMDD}` to `YYYYMMDD`).
+- **D32** is a real option: `inventCodingDisplay: 'omit' | 'value'` (was hard-coded on `profile === "openfhir-compat"`).
+- **Laborbericht at0015**: `reference` (and `link`) resolve `#id` against `contained` resources, so `CLUSTER.specimen` / Collection date-time is written. A `link` child that sees the resolved resource as `$fhirRoot` is treated as already resolved (not a missing Reference).
+- Golden bench before (`main` @ #41: spec 0.635 / compat 0.813 / matrix 0.348) → after: *re-measured after rebase; see pins in `harness_test.ts`*.
 
 ## Critical path
 

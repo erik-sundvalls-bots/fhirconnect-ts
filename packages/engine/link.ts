@@ -15,25 +15,42 @@ export interface LinkSpec {
   type?: string;
 }
 
+function matchRef(r: string, res: Obj, fullUrl?: string): boolean {
+  const id = res.id as string | undefined;
+  return !!r && (
+    r === `${res.resourceType}/${id}` ||
+    (fullUrl !== undefined && r === fullUrl) ||
+    r === `#${id}` ||
+    (id !== undefined && r.endsWith(`/${res.resourceType}/${id}`))
+  );
+}
+
 function resolveReference(
   ref: Obj,
   bundle: FhirBundle,
 ): { uri?: string; reference?: Obj } | undefined {
+  // a `reference` rule's child may see the resolved resource itself (`$fhirRoot`), not a Reference
+  if (typeof ref.resourceType === "string" && ref.resourceType !== "Reference") {
+    const id = (ref.id as string | undefined) ?? "unknown";
+    return {
+      uri: `ehr://fhir/${ref.resourceType}/${id}`,
+      reference: { reference: `${ref.resourceType}/${id}` },
+    };
+  }
   const r = typeof ref.reference === "string" ? ref.reference : "";
   if (r.startsWith("ehr:")) return { uri: r };
+  const hit = (res: Obj): { uri?: string; reference?: Obj } => ({
+    uri: `ehr://fhir/${res.resourceType}/${(res.id as string | undefined) ?? "unknown"}`,
+    reference: {
+      reference: `${res.resourceType}/${res.id}`,
+    },
+  });
   for (const e of bundle.entry ?? []) {
     const res = e.resource as Obj | undefined;
     if (!res) continue;
-    const id = res.id as string | undefined;
-    const full = e.fullUrl;
-    if (r && (r === `${res.resourceType}/${id}` || (full && r === full) || r === `#${id}`)) {
-      return {
-        uri: `ehr://fhir/${res.resourceType}/${id ?? "unknown"}`,
-        reference: {
-          reference: `${res.resourceType}/${id}`,
-          display: res.meta ? undefined : undefined,
-        },
-      };
+    if (matchRef(r, res, e.fullUrl)) return hit(res);
+    for (const c of (res.contained as Obj[] | undefined) ?? []) {
+      if (c && matchRef(r, c)) return hit(c);
     }
   }
   return undefined;

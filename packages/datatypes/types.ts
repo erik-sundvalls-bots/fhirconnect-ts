@@ -52,6 +52,11 @@ export interface CodecCtx {
    * Off (spec, and the openEHR TERMINOLOGY_ID syntax): `name(version)`.
    */
   terminologyIdSpaced?: boolean;
+  /**
+   * D71: strip a SNOMED edition URI in `Coding.version` to its `YYYYMMDD` date, as openFHIR does.
+   * Off (spec): keep the version string as written.
+   */
+  snomedVersionDate?: boolean;
   /** R04: `DV_ORDINAL` / `DV_SCALE.value` is not in FHIR; the mapping supplies it. */
   ordinalValue?: number;
   /** D09: `DV_PROPORTION.type` when a FHIR Ratio has no kind (manual mapping covers `type`). */
