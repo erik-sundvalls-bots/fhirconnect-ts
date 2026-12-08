@@ -60,6 +60,8 @@ export interface TreeInput {
   join?: { path: string; index: number };
   /** D38 / D91 */
   textWithoutDisplay: "error" | "skip" | "code";
+  /** D142: CodeableConcept with codings into a DV_TEXT node */
+  textConceptCoded?: "mappings" | "coded";
   codeTerminology: "mapping" | "template";
   /** D90: derive HL7 CodeSystem from OPT ValueSet/$expand referenceSetUri. */
   codeFromHl7ValueSet: "none" | "hl7-system";
@@ -755,7 +757,7 @@ export function runTree(t: TreeInput): void {
       writeConst(r, { node: tgt.node, rmType: tgt.rmType, rest: "" }, tgt.rest, v, idx);
       return;
     }
-    const rmCandidates = targetType === "PARTY_PROXY"
+    const rmCandidates0 = targetType === "PARTY_PROXY"
       ? ["PARTY_IDENTIFIED"]
       : targetType === "DATA_VALUE"
       ? [
@@ -772,6 +774,11 @@ export function runTree(t: TreeInput): void {
       : valueTypes && valueTypes.length > 1
       ? valueTypes
       : [targetType];
+    // D142 `coded`: a coded CodeableConcept into a DV_TEXT node becomes DV_CODED_TEXT (RM subtype)
+    const rmCandidates = t.textConceptCoded === "coded" && rmCandidates0.includes("DV_TEXT") &&
+        isCodedConcept(v) && (rmCandidates0.length === 1 || rmCandidates0.includes("DV_CODED_TEXT"))
+      ? ["DV_CODED_TEXT", ...rmCandidates0.filter((x) => x !== "DV_CODED_TEXT")]
+      : rmCandidates0;
     const hinted = r.withType ? WITH_TYPE[String(r.withType).toUpperCase()] : undefined;
     const asType = /\.(?:as|ofType)\((\w+)\)$/.exec(path)?.[1];
     let picked: { rm: string; codec: Any } | undefined;
@@ -1238,4 +1245,17 @@ export function runTree(t: TreeInput): void {
   };
   for (const r of kids.get(undefined) ?? []) visit(r, root);
   for (const r of kids.get("\u0000orphan") ?? []) info(r, "parent rule not in this direction");
+}
+
+/** A FHIR Coding, or a CodeableConcept with a coding, that has `system` and `code` (D142). */
+function isCodedConcept(v: unknown): boolean {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  const o = v as Obj;
+  if (typeof o.code === "string" && typeof o.system === "string") return true;
+  const codings = o.coding;
+  return Array.isArray(codings) &&
+    codings.some((c) =>
+      c !== null && typeof c === "object" && typeof (c as Obj).code === "string" &&
+      typeof (c as Obj).system === "string"
+    );
 }

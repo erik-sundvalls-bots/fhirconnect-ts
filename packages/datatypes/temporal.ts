@@ -142,6 +142,9 @@ function dateTimeCodec(
         return failWith("fc-datatype-invalid", `FHIR date with time part: ${f}`, ctx);
       }
       if (ctx.dateTimeNormalisation === "normalised") p = toUtc(p);
+      if (openehrType === "DV_DATE_TIME" && ctx.dateOnlyMidnight && /^\d{4}-\d{2}-\d{2}$/.test(f)) {
+        return ok({ _type: openehrType, value: `${f}T00:00:00` });
+      }
       return ok({ _type: openehrType, value: render(p, ctx, [], false) });
     },
   };

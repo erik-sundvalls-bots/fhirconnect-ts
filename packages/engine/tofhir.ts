@@ -322,9 +322,18 @@ export function runToFhir(
   const source = new CompositionSource(composition, template);
   const ser = new serialization.JsonConfigurableSerializer({ alwaysIncludeType: true });
   /** RM instance -> canonical JSON record; ELEMENT -> its value. Used before the main pass too. */
+  // memoised per RM object: serialising walks the whole RM subtree and is the hot path of a run
+  const canonCache = new WeakMap<object, Obj>();
   const asCanonical = (n: OpenEhrValue): Obj | undefined => {
     const v = n.rmType === "ELEMENT" ? (n.value as { value?: unknown }).value : n.value;
-    return v === undefined || v === null ? undefined : JSON.parse(ser.serialize(v as never));
+    if (v === undefined || v === null) return undefined;
+    if (typeof v !== "object") return JSON.parse(ser.serialize(v as never));
+    let c = canonCache.get(v);
+    if (!c) {
+      c = JSON.parse(ser.serialize(v as never)) as Obj;
+      canonCache.set(v, c);
+    }
+    return c;
   };
   const select = (
     path: string,
@@ -427,6 +436,7 @@ export function runToFhir(
   const manualCount = new Map<string, number>();
   const periods = new Map<string, Map<string, { r: Rule; target: string; all: OpenEhrValue[] }>>();
   const parents = new Set((program.rules as Rule[]).map((r) => r.parent).filter(Boolean));
+  const parentValueMode = options.parentValue ?? defaults.parentValue;
   /** D69: first free index claimed by each sibling family for a repeating FHIR head. */
   const familyBase = new Map<string, number>();
   const unsupported = (r: Rule, why: string) =>
@@ -880,7 +890,26 @@ export function runToFhir(
       continue;
     }
     // structural parents; a `manual` block on a structural rule (`type: NONE`) still applies
-    if ((r.slotArchetype || r.withType === "NONE" || parents.has(r.id)) && !r.manual) continue;
+    if ((r.slotArchetype || r.withType === "NONE" || parents.has(r.id)) && !r.manual) {
+      // D141 `map`: a followedBy parent on an ELEMENT also writes the element's own value
+      if (
+        parentValueMode === "map" && parents.has(r.id) && !r.slotArchetype &&
+        r.withType !== "NONE" && r.openehrPath && target && !/^\$/.test(r.openehrPath)
+      ) {
+        const found = select(r.openehrPath).filter((n) => n.rmType === "ELEMENT");
+        for (let occ = 0; occ < found.length; occ++) {
+          if (!canonicalValue(found[occ])?._type) continue;
+          const pinned = familyPath(r, target, occ);
+          try {
+            mapValue(r, pinned.path, found[occ], pinned.occ);
+          } catch (err) {
+            // the parent path is a structure the children fill; its value does not fit there
+            if (!(err instanceof FhirError)) throw err;
+          }
+        }
+      }
+      continue;
+    }
     if (r.manual) {
       if (!r.manual.some((m) => m.fhir?.length)) continue; // openEHR-side manual values (to-openEHR only)
       const gateNodes = r.openehrPath ? select(r.openehrPath) : [];

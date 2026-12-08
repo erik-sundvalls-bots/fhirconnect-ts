@@ -162,18 +162,28 @@ export function pathMatches(
   nodePath: string,
   axis: "child" | "descendant" = "child",
 ): boolean {
-  const pat = splitAxes(pattern);
-  const node = splitSegments(nodePath).map(parseSegment);
+  return matchParsed(
+    splitAxes(pattern),
+    !pattern.startsWith("/"),
+    splitSegments(nodePath).map(parseSegment),
+    axis,
+  );
+}
+
+/** `pathMatches` on pre-parsed segments (the index parses each node path once). */
+function matchParsed(
+  pat: AxisSeg[],
+  relative: boolean,
+  node: Seg[],
+  axis: "child" | "descendant",
+): boolean {
   let i = 0;
-  const relative = !pattern.startsWith("/");
-  if (relative) {
-    // suffix match of the remaining pattern, first step may be a descendant
-  }
   for (const step of pat) {
     const desc = axis === "descendant" || step.descendant;
-    if (desc) {
+    // a descendant step, or the first step of a relative path, may start anywhere
+    if (desc || (relative && i === 0)) {
       let found = -1;
-      for (let j = relative ? 0 : i; j < node.length; j++) {
+      for (let j = desc && !relative ? i : 0; j < node.length; j++) {
         if (segmentMatches(step.seg, node[j])) {
           found = j;
           break;
@@ -182,21 +192,8 @@ export function pathMatches(
       if (found < 0) return false;
       i = found + 1;
     } else {
-      if (relative && i === 0) {
-        // first step of a relative path may start anywhere, then children follow
-        let found = -1;
-        for (let j = 0; j < node.length; j++) {
-          if (segmentMatches(step.seg, node[j])) {
-            found = j;
-            break;
-          }
-        }
-        if (found < 0) return false;
-        i = found + 1;
-      } else {
-        if (i >= node.length || !segmentMatches(step.seg, node[i])) return false;
-        i++;
-      }
+      if (i >= node.length || !segmentMatches(step.seg, node[i])) return false;
+      i++;
     }
   }
   return i === node.length;
@@ -204,6 +201,13 @@ export function pathMatches(
 
 /** The parsed OPT behind each index; the FLAT adapter derives its Web Template from it. */
 const optOf = new WeakMap<OpenEhrTemplateIndex, Any>();
+
+/** The OPT's original language code (`de`, `en`, …), or `undefined` for a hand-made index. */
+export function templateLanguageOf(index: OpenEhrTemplateIndex): string | undefined {
+  const l = optOf.get(index)?.original_language;
+  const s = l === undefined || l === null ? "" : String(prim(l));
+  return /^[a-z]{2,3}(-[A-Za-z]{2,})?$/.test(s) ? s : undefined;
+}
 
 /** The parsed ehrtslib OPT an index was built from, or `undefined` for a hand-made index. */
 export function parsedOptOf(index: OpenEhrTemplateIndex): Any {
@@ -227,8 +231,10 @@ class Index implements OpenEhrTemplateIndex {
     const cached = this.#cache.get(cacheKey);
     if (cached) return cached;
     const out: TemplateNode[] = [];
+    const pat = splitAxes(path);
+    const relative = !path.startsWith("/");
     for (const [p, node] of this.nodes) {
-      if (pathMatches(path, p, axis)) out.push(node);
+      if (matchParsed(pat, relative, this.#segs.get(p)!, axis)) out.push(node);
     }
     this.#cache.set(cacheKey, out);
     return out;
@@ -342,7 +348,13 @@ function walk(
         ? ""
         : `[${nodeId}${fixedName !== undefined ? ` and name/value='${fixedName}'` : ""}]`;
       const childPath = `${path}/${attrName}${pred}`;
-      const termId = isRoot ? "at0000" : nodeId;
+      // an archetype root's own term is its node_id (`at0000.1` in a specialisation), not at0000
+      const rootTerm = isRoot && child._node_id !== undefined
+        ? String(prim(child._node_id))
+        : undefined;
+      const termId = isRoot
+        ? (rootTerm && childScope.terms[rootTerm] ? rootTerm : "at0000")
+        : nodeId;
       const node: TemplateNode = {
         path: childPath,
         rmType,
@@ -373,7 +385,10 @@ export function indexOptXml(xml: string): OpenEhrTemplateIndex {
     path: "/",
     rmType: String(prim(def._rm_type_name)),
     nodeId: rootId,
-    name: def.opt_component_term_definitions?.at0000?.text,
+    name: constrainedName(def) ?? (def._node_id !== undefined
+      ? def.opt_component_term_definitions?.[String(prim(def._node_id))]?.text
+      : undefined) ??
+      def.opt_component_term_definitions?.at0000?.text,
     occurrences: interval(def.occurrences),
   });
   walk(def, "", { terms: def.opt_component_term_definitions ?? {} }, nodes);

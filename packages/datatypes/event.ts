@@ -142,7 +142,7 @@ export const intervalEventPeriod: Codec<Rec, Rec> = {
       out.math_function = {
         _type: "DV_CODED_TEXT",
         value: "actual",
-        defining_code: codePhrase("openehr", "145", "actual"),
+        defining_code: codePhrase("openehr", "640", "actual"),
       };
       diags.push(
         diag(

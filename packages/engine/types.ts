@@ -382,6 +382,39 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * display `"openFHIR"` to chase IPS/EPS shell oracles — not implemented (D86 sibling).
    */
   authorDisplay?: "composer" | "openfhir-literal";
+  /**
+   * D34 (toOpenEhr): `DV_CODED_TEXT.defining_code.preferred_term`. `display` (spec default):
+   * copy `Coding.display`. `omit` (openFHIR): leave it out (TERM_MAPPING targets are unaffected).
+   */
+  definingCodePreferredTerm?: "display" | "omit";
+  /**
+   * D140 (toOpenEhr): a FHIR full date (`YYYY-MM-DD`) written to DV_DATE_TIME. `keep` (spec
+   * default): the lexical date. `midnight` (openFHIR): append `T00:00:00`.
+   */
+  dateOnlyDateTime?: "keep" | "midnight";
+  /**
+   * D141 (toFhir): a mapping with `followedBy` whose openEHR path selects an ELEMENT. `skip` (spec
+   * default): the parent only scopes its children. `map` (openFHIR): the element's value is also
+   * written to the parent's FHIR path (e.g. a coded case id → `Encounter.identifier`).
+   */
+  parentValue?: "skip" | "map";
+  /**
+   * D142 (toOpenEhr): a CodeableConcept with a coded `coding` written to a DV_TEXT node. `mappings`
+   * (spec default): DV_TEXT with the codings as TERM_MAPPINGs. `coded` (openFHIR): DV_CODED_TEXT
+   * (an RM subtype of DV_TEXT) with the first coding as `defining_code`.
+   */
+  textConceptCoded?: "mappings" | "coded";
+  /**
+   * D143 (toOpenEhr): `DV_CODED_TEXT.value` for a code in the `openehr` terminology. `mapping`
+   * (spec default): the value the mapping or input supplies. `terminology` (openFHIR, via its FLAT
+   * layer): the openEHR terminology rubric (`completed`, `active`, …).
+   */
+  openehrRubric?: "mapping" | "terminology";
+  /**
+   * D144 (toOpenEhr): `EVENT_CONTEXT.start_time` when no mapping writes it. `omit` (spec default):
+   * leave it to the caller (`compositionDefaults.startTime`). `now` (openFHIR): the current time.
+   */
+  defaultStartTime?: "omit" | "now";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /**
@@ -532,7 +565,13 @@ export type EngineProfileKeys =
   | "eventEffective"
   | "emptyReasonWithEntries"
   | "documentBundleTimestamp"
-  | "authorDisplay";
+  | "authorDisplay"
+  | "definingCodePreferredTerm"
+  | "dateOnlyDateTime"
+  | "parentValue"
+  | "textConceptCoded"
+  | "openehrRubric"
+  | "defaultStartTime";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -705,6 +744,18 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   documentBundleTimestamp: "omit",
   // D107: author follows composer mapping
   authorDisplay: "composer",
+  // D34: copy Coding.display (optional RM attribute, kept for round trip)
+  definingCodePreferredTerm: "display",
+  // D140: keep the lexical FHIR date
+  dateOnlyDateTime: "keep",
+  // D141: followedBy parents only scope their children
+  parentValue: "skip",
+  // D142: DV_TEXT keeps codings as term mappings
+  textConceptCoded: "mappings",
+  // D143: keep the mapped value
+  openehrRubric: "mapping",
+  // D144: no invented clock values
+  defaultStartTime: "omit",
 };
 
 /**
@@ -843,6 +894,18 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   documentBundleTimestamp: "stamp",
   // D107: do not invent author.display = "openFHIR"
   authorDisplay: "composer",
+  // D34: observed — no oracle defining_code carries preferred_term (only TERM_MAPPING targets)
+  definingCodePreferredTerm: "omit",
+  // D140: observed — oracle writes FHIR dates into DV_DATE_TIME as `YYYY-MM-DDT00:00:00`
+  dateOnlyDateTime: "midnight",
+  // D141: observed — Fall-ID, Laborauftrag/Medikationsverabreichung identifiers
+  parentValue: "map",
+  // D142: observed — Medication.code / Specimen method into DV_TEXT nodes come out coded
+  textConceptCoded: "coded",
+  // D143: observed — ISM states come out as `completed` / `active` whatever the mapping says
+  openehrRubric: "terminology",
+  // D144: observed — unmapped start_time is the wall clock (Person, Vitalstatus, EHDS lab)
+  defaultStartTime: "now",
 };
 
 /** Profile constants for `options.profile`. */
