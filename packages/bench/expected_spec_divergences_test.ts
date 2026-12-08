@@ -25,13 +25,14 @@ Deno.test("expected spec divergences: every entry has id, dids, reason", () => {
   }
 });
 
-Deno.test("expected spec divergences: D37 person / D39 / D40 / D38 / mappingCode / link", () => {
+Deno.test("expected spec divergences: D39 / D40 / D38 / mappingCode / link (D37 cleared)", () => {
+  // D111–D114 cleared ESD-D37; a reintroduced unresolved-name must not be swallowed.
   assertEquals(
     matchExpectedSpecDivergence(
       job({ contextLabel: "core/person.context" }),
-      'fc-compile-unresolved-name: model mapping "KDS_person_data.v0" is not in the set',
-    )?.id,
-    "ESD-D37-unresolved-name",
+      'fc-compile-unresolved-name: extension mapping "KDS_person_data.v0" is not in the set',
+    ),
+    undefined,
   );
   assertEquals(
     matchExpectedSpecDivergence(

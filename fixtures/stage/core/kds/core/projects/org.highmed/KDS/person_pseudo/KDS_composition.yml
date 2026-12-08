@@ -6,7 +6,7 @@ metadata:
 spec:
   system: FHIR
   version: R4
-  extends: COMPOSITION.person.v1
+  extends: COMPOSITION.person.v0  # fixture-patch D113: was .v1 (model is .v0)
 
 mappings:
   - name: "gender"

@@ -316,7 +316,13 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 
 - **Cause:** EPS under `spec` was F1 0.000 because `eps-patient-summary.context.yml` listed `SECTION.adhoc.v1_medication_summary` in `archetypes` while no such mapping exists and the medication `slotArchetype` was already commented out — whole-job D37 abort (`fc-compile-unresolved-name`). Compat skipped the name (D37 `skip`) → F1 0.898.
 - **Fix (D110):** corpus hygiene — drop the stale list entry (cite `context-mappings.adoc` § Archetypes). Not an alias invent.
-- Spec EPS **0.000 → 0.858**; compat EPS unchanged **0.898**. Overall spec **0.687 → 0.688**, expectedDivergences **231 → 230**. Next free D-id **D111**.
+- Spec EPS **0.000 → 0.858**; compat EPS unchanged **0.898**. Overall spec **0.687 → 0.688**, expectedDivergences **231 → 230**. Next free D-id was **D111**.
+
+### Update after D111–D119 (D37 corpus audit) (2026-12-08)
+
+- Audited all **76** ESD-D37 jobs: **35 (a)** dead person extension, **41 (b)** typos (pseudo + EEHRxF lab), **0 (c)** engine bugs, **0 (d)** residual D37.
+- Fixture-patches D111–D114 (NOTES re-sync list). Spec posture unchanged; `unresolvedName: skip` stays compat-only (D118).
+- Spec overall **0.688 → 0.789**, expectedDivergences **230 → 200**, D37 expected **76 → 0**. Compat **0.902 → 0.892** (pseudo applies previously skipped slots; leaf gap = other agent). Next free D-id **D120**.
 
 ## Critical path
 

@@ -26,7 +26,7 @@ context:
     - "COMPOSITION.person.v0"
     - "ADMIN_ENTRY.versicherungsinformationen.v0"
   extensions:
-    - "KDS_person_data.v0"
+    # fixture-patch D111: removed dead extension KDS_person_data.v0 (no mapping file; KDS_admin_entry_person.v0 already listed)
     - "KDS_gender.v1"
     - "KDS_cluster_person.v1"
     - "KDS_address"
