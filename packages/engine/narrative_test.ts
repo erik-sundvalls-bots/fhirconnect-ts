@@ -1,5 +1,5 @@
 /**
- * Regression tests for generateNarrative correctness (D80–D84): per-section EPS narratives,
+ * Regression tests for generateNarrative correctness (D100–D104): per-section EPS narratives,
  * DeviceUseStatement deviceName, empty omit+warn, and XML 1.0 control-character stripping.
  */
 import { assert, assertEquals } from "@std/assert";
@@ -17,7 +17,7 @@ function compositionOf(bundle: unknown): Record<string, unknown> | undefined {
   return entries.find((e) => e.resource?.resourceType === "Composition")?.resource;
 }
 
-Deno.test("D80: EPS patient summary writes a distinct narrative per section (compat)", async () => {
+Deno.test("D100: EPS patient summary writes a distinct narrative per section (compat)", async () => {
   const j = jobs.find((x) => x.direction === "tofhir" && x.id.includes("eps_patient_summary"));
   assert(j, "EPS patient summary tofhir job missing");
   const r = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j!);
@@ -47,7 +47,7 @@ Deno.test("D80: EPS patient summary writes a distinct narrative per section (com
   );
 });
 
-Deno.test("D81/D82: EPS devices narrative has one DeviceUseStatement row with deviceName", async () => {
+Deno.test("D101/D102: EPS devices narrative has one DeviceUseStatement row with deviceName", async () => {
   const j = jobs.find((x) => x.direction === "tofhir" && x.id.includes("eps_patient_summary"))!;
   const r = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
   assert(r.output, r.error);
@@ -65,7 +65,7 @@ Deno.test("D81/D82: EPS devices narrative has one DeviceUseStatement row with de
   assert(!div.includes("focal device name") && !div.includes("used device name"));
 });
 
-Deno.test("D83: empty narrative under narrativeFailure=error writes nothing and warns", () => {
+Deno.test("D103: empty narrative under narrativeFailure=error writes nothing and warns", () => {
   const diagnostics: MappingCodeToFhirCtx["diagnostics"] = [];
   let wrote: unknown;
   const ctx: MappingCodeToFhirCtx = {
@@ -99,7 +99,7 @@ Deno.test("D83: empty narrative under narrativeFailure=error writes nothing and 
   assertEquals(diagnostics[0].code, "fc-engine-narrative");
 });
 
-Deno.test("D84: narrative escaper strips XML 1.0 illegal control characters", () => {
+Deno.test("D104: narrative escaper strips XML 1.0 illegal control characters", () => {
   const raw = `ok\u0001bad`;
   assertEquals(escapeNarrativeText(raw), "okbad");
   assertEquals(escapeNarrativeText(raw, "keep"), "ok\u0001bad");

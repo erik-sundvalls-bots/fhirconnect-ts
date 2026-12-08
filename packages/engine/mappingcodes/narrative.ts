@@ -4,7 +4,7 @@
  * openFHIR uses HAPI's CustomThymeleafNarrativeGenerator (GenerateNarrativeCustomMapping.java,
  * Apache-2.0). We do not ship Thymeleaf: `narrativeStyle: 'minimal'` (spec default) writes a small
  * div; `hapi-table` approximates the IPS section tables from openFHIR's templates without a
- * template engine (D64). D80–D84 cover slot write stamps, entry resolution, device column,
+ * template engine (D64). D100–D104 cover slot write stamps, entry resolution, device column,
  * empty narratives, and XML 1.0 escaping.
  */
 import { extractMappingCode, type MappingCodeHandler } from "../mappingcodes.ts";
@@ -128,7 +128,7 @@ function resourcesOf(
       if (hit) resolved.push(hit);
     }
     if (resolved.length) return resolved;
-    // D81 `bundle`: fall back to a whole-bundle profile scan (legacy). Spec default is section-only.
+    // D101 `bundle`: fall back to a whole-bundle profile scan (legacy). Spec default is section-only.
     if (scope === "bundle") return filterByProfile(all, profile);
     return [];
   }
@@ -283,7 +283,7 @@ function hapiTable(
   }
   if (p === "deviceusestatements" || p === "medicaldevices") {
     const head = "<th>Device</th><th>Status</th><th>Body Site</th><th>Timing</th><th>Notes</th>";
-    // D82: only DeviceUseStatement rows; resolve device Reference → deviceName → type.
+    // D102: only DeviceUseStatement rows; resolve device Reference → deviceName → type.
     const rows = resources.filter((r) => r.resourceType === "DeviceUseStatement");
     const body = rows.map((r) =>
       `<tr>${tdSpans([deviceLabel(r, entries, deviceMode)], false, ctx)}${
@@ -341,7 +341,7 @@ export const generateNarrative: MappingCodeHandler = {
           // openFHIR: nothing to narrate → continue without writing (not an error).
           return true;
         }
-        // D83 / D65 error: write nothing and push a warning (do not invent an empty placeholder).
+        // D103 / D65 error: write nothing and push a warning (do not invent an empty placeholder).
         if (emptyMode === "placeholder") {
           ctx.write(ctx.rule.fhirPath, {
             status: "generated",
@@ -377,7 +377,7 @@ export const generateNarrative: MappingCodeHandler = {
   },
 };
 
-/** Test seam: strip XML 1.0 illegal characters then entity-escape (D84 `strip`). */
+/** Test seam: strip XML 1.0 illegal characters then entity-escape (D104 `strip`). */
 export function escapeNarrativeText(s: string, xml: "strip" | "keep" = "strip"): string {
   return esc(s, xml);
 }

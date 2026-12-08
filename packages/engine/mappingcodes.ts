@@ -52,24 +52,24 @@ export interface MappingCodeToFhirCtx {
   write: (fhirPath: string, value: unknown, occ?: number) => void;
   /**
    * Current FHIR resource / BackboneElement being written (mutable). For section narratives this
-   * is the owning `Composition.section` (D80), not the Composition root.
+   * is the owning `Composition.section` (D100), not the Composition root.
    */
   currentResource?: () => Record<string, unknown> | undefined;
   /** All FHIR resources in the builder so far (for generateNarrative). */
   bundleResources?: () => Record<string, unknown>[];
-  /** Bundle entries with `fullUrl` (D81 urn:uuid resolution). */
+  /** Bundle entries with `fullUrl` (D101 urn:uuid resolution). */
   bundleEntries?: () => { fullUrl?: string; resource?: Record<string, unknown> }[];
   /** D64 */
   narrativeStyle?: "minimal" | "hapi-table";
   /** D65 */
   narrativeFailure?: "error" | "skip";
-  /** D81 */
+  /** D101 */
   narrativeEntryScope?: "section" | "bundle";
-  /** D82 */
+  /** D102 */
   narrativeDeviceColumn?: "reference" | "codeable";
-  /** D83 */
+  /** D103 */
   emptyNarrative?: "omit" | "placeholder";
-  /** D84 */
+  /** D104 */
   narrativeXml?: "strip" | "keep";
   /** D67 */
   timingEventWhen?: "leaf" | "both";

@@ -133,7 +133,7 @@ Deno.test("D72–D79 profile defaults", () => {
   assertEquals(OPENFHIR_COMPAT.ingredientReferenceDepth, "shell");
 });
 
-Deno.test("D80–D84 narrative profile defaults", () => {
+Deno.test("D100–D104 narrative profile defaults", () => {
   assertEquals(SPEC_DEFAULTS.mappingCodeFhirStamp, "inherit");
   assertEquals(SPEC_DEFAULTS.narrativeEntryScope, "section");
   assertEquals(SPEC_DEFAULTS.narrativeDeviceColumn, "reference");

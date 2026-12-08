@@ -605,7 +605,7 @@ export function runToFhir(
         const h = handleFor(r) as { rec?: { obj?: Obj } };
         return h.rec?.obj;
       };
-      /** D80: owning BackboneElement (e.g. Composition.section.where(...)) for narrative entry. */
+      /** D100: owning BackboneElement (e.g. Composition.section.where(...)) for narrative entry. */
       const focusObj = (): Obj | undefined => {
         if (stampMode === "bare") return resourceObj();
         const parentPath = target.includes(".") ? target.slice(0, target.lastIndexOf(".")) : "";
@@ -636,7 +636,7 @@ export function runToFhir(
           write: (fp, value, writeOcc = occ) => {
             const relPath = rel(fp, ownerOf(r)?.referenceResourceType ?? resourceType);
             try {
-              // D80: inherit parent fhirCondition where() stamps (section.where(...).text).
+              // D100: inherit parent fhirCondition where() stamps (section.where(...).text).
               const stamped = stampMode === "bare"
                 ? relPath
                 : restamp(relPath, stamps.get(r.id) ?? []);
