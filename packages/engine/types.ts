@@ -402,6 +402,7 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * it per item like `ofType(T)` (openFHIR; `Timing.repeat.when.as(Enumeration)`).
    */
   asOnCollection?: "error" | "filter";
+  /**
    * D34 (toOpenEhr): `DV_CODED_TEXT.defining_code.preferred_term`. `display` (spec default):
    * copy `Coding.display`. `omit` (openFHIR): leave it out (TERM_MAPPING targets are unaffected).
    */
