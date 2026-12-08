@@ -200,7 +200,20 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 | `openfhir-compat` failed | 0 | 0 | **0** |
 | `bench:matrix` vs oracle (spec) | 0.341 | 0.361 | **0.347** (267/561) |
 
-- **Next free D-id: D64**, then **D71**. Still open: `generateNarrative`, dosage mappingCode toFhir completeness, SNOMED version URI strip, Laborbericht at0015, FLAT output from `toOpenEhr`, WP6/WP10/WP11.
+- **Next free D-id was D64**, then **D71**. Still open after #40: `generateNarrative`, dosage mappingCode toFhir completeness, SNOMED version URI strip, Laborbericht at0015, FLAT output from `toOpenEhr`, WP6/WP10/WP11.
+
+### Update after dosage toFhir mappingCodes + generateNarrative (2026-12-08)
+
+- **toFhir mappingCode**: dosage handlers now have `toFhir` (`dosageDurationToAdministrationDuration`, `dosageQuantityToRange`, `rangeToText`, `ratio_to_dosage` / `_action`). The executor selects openEHR nodes (same as leaf rules), serialises ehrtslib RM values to canonical JSON before reading magnitudes/durations, and merges object writes so `timingToDaily` + duration compose on `Timing.repeat`. Empty openEHR selects skip quietly (no more spurious “wrote nothing”).
+- **`generateNarrative`**: dependency-free XHTML Narrative writer. **D64** `narrativeStyle` (`minimal` | `hapi-table`), **D65** `narrativeFailure` (`error` | `skip`), **D66** `dosageRateUnits` (`any` | `kds`). No Thymeleaf.
+- Golden bench before (`main` @ #40) → after:
+
+| engine profile | mean F1 | `tofhir` F1 | `toopenehr` F1 | failed jobs | matrix F1 (vs oracle) |
+|---|---|---|---|---|---|
+| `spec` | 0.634 → **0.635** | 0.646 → **0.649** | 0.628 | 294 | 0.347 → **0.348** |
+| `openfhir-compat` | 0.812 → **0.813** | 0.799 → **0.802** | 0.818 → **0.819** | 0 | — |
+
+- Still open: `when.as(Enumeration)` codec for EventTiming on dosage timing; ratio_to_dosage toFhir when rate/duration children are absent (D60 warn); Medikationseintrag still emits one Dosage where the oracle has two (hierarchy/split); SNOMED version URI strip / Laborbericht / FLAT output (other agents); D67–D69 free, next after those is D71.
 
 ## Critical path
 

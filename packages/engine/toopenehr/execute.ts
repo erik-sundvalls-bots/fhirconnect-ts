@@ -198,6 +198,7 @@ export function toOpenEhrSlice(
     unknownMappingCode: opt.unknownMappingCode,
     unresolvedLink: opt.unresolvedLink,
     linkRules: opt.linkRules,
+    dosageRateUnits: opt.dosageRateUnits,
     hooks: opt.hooks,
     diagnostics,
   };

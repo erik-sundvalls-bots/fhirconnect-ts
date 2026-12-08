@@ -3,7 +3,7 @@
  * `custommappings` (Apache-2.0). Callers may override via `EngineOptions.hooks.mappingCode`.
  */
 import type { Diagnostic } from "@fhirconnect/model";
-import type { CompositionBuilder, OpenEhrTemplateIndex } from "@fhirconnect/openehr";
+import type { CompositionBuilder, OpenEhrTemplateIndex, OpenEhrValue } from "@fhirconnect/openehr";
 import type { HookCtx } from "./types.ts";
 import { applyBuiltinToFhir, applyBuiltinToOpenEhr } from "./mappingcodes/builtin.ts";
 
@@ -32,6 +32,8 @@ export interface MappingCodeOpenEhrCtx {
   builder: CompositionBuilder;
   idx: ReadonlyMap<string, number>;
   template: OpenEhrTemplateIndex;
+  /** D66 */
+  dosageRateUnits?: "any" | "kds";
   diagnostics: Diagnostic[];
 }
 
@@ -39,8 +41,23 @@ export interface MappingCodeToFhirCtx {
   rule: MappingCodeRule;
   composition: Record<string, unknown>;
   template: OpenEhrTemplateIndex;
+  /**
+   * openEHR nodes selected for `rule.openehrPath` (occurrence-aware, same filter as leaf rules).
+   * Empty when the path is absent or matches nothing.
+   */
+  nodes: OpenEhrValue[];
+  /** Relative select under a previously selected node (CompositionSource). */
+  select: (path: string, from?: OpenEhrValue) => OpenEhrValue[];
   /** FHIR builder handle + path relative to the resource being built. */
   write: (fhirPath: string, value: unknown, occ?: number) => void;
+  /** Current FHIR resource object being written (mutable). */
+  currentResource?: () => Record<string, unknown> | undefined;
+  /** All FHIR resources in the builder so far (for generateNarrative). */
+  bundleResources?: () => Record<string, unknown>[];
+  /** D64 */
+  narrativeStyle?: "minimal" | "hapi-table";
+  /** D65 */
+  narrativeFailure?: "error" | "skip";
   diagnostics: Diagnostic[];
 }
 

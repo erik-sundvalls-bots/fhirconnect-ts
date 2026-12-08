@@ -65,6 +65,8 @@ export interface TreeInput {
   unknownMappingCode: "error" | "warn";
   unresolvedLink: "error" | "warn";
   linkRules: "map" | "ignore";
+  /** D66 */
+  dosageRateUnits: "any" | "kds";
   hooks?: Hooks;
   diagnostics: Diagnostic[];
 }
@@ -770,6 +772,7 @@ export function runTree(t: TreeInput): void {
           builder,
           idx: occIdx,
           template,
+          dosageRateUnits: t.dosageRateUnits,
           diagnostics,
         }) || ok;
       }

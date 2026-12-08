@@ -3,6 +3,7 @@
  * and TimingFlatMapper (Apache-2.0), writing canonical paths for CLUSTER.timing_* .
  */
 import type { MappingCodeHandler } from "../mappingcodes.ts";
+import { dvOf } from "./canonical.ts";
 import { writeElementValue } from "./write.ts";
 
 type Obj = Record<string, unknown>;
@@ -211,21 +212,32 @@ function applyTimingToFhir(
   ctx: Parameters<NonNullable<MappingCodeHandler["toFhir"]>>[0],
   nonDaily: boolean,
 ): boolean {
-  const root = canonicalAt(ctx.composition, ctx.rule.openehrPath.replace(/^\//, "")) ??
-    canonicalAt(ctx.composition, `content/${ctx.rule.openehrPath.split("/").pop() ?? ""}`);
-  if (!root) return false;
+  const cluster = ctx.nodes[0];
+  // Fall back to the old composition walk when the executor has not selected nodes yet.
+  const legacyRoot = !cluster
+    ? (canonicalAt(ctx.composition, ctx.rule.openehrPath.replace(/^\//, "")) ??
+      canonicalAt(ctx.composition, `content/${ctx.rule.openehrPath.split("/").pop() ?? ""}`))
+    : undefined;
+  if (!cluster && !legacyRoot) return false;
+
+  const childValue = (atCode: string): Obj | undefined => {
+    if (cluster) {
+      const el = ctx.select(`items[${atCode}]`, cluster)[0];
+      return dvOf(el);
+    }
+    return canonicalAt(legacyRoot!, `items[${atCode}]`)?.value as Obj | undefined;
+  };
+
   const repeat: Obj = {};
   if (!nonDaily) {
-    const time = canonicalAt(root, `items[${ELEMENTS.daily.time}]`)?.value as Obj | undefined;
+    const time = childValue(ELEMENTS.daily.time);
     if (time?._type === "DV_TIME" && time.value) repeat.timeOfDay = [String(time.value)];
-    const freq = canonicalAt(root, `items[${ELEMENTS.daily.frequency}]`)?.value as Obj;
+    const freq = childValue(ELEMENTS.daily.frequency);
     const mag = readQuantityMag(freq);
     if (mag != null) repeat.frequency = Math.round(mag);
   }
   const el = nonDaily ? ELEMENTS.nonDaily : ELEMENTS.daily;
-  const { value, max } = readDurationFromCanonical(
-    canonicalAt(root, `items[${el.period}]`)?.value as Obj,
-  );
+  const { value, max } = readDurationFromCanonical(childValue(el.period));
   const p = value ? fromIsoDuration(value) : undefined;
   if (p && (nonDaily ? NON_DAILY_UNITS : DAILY_UNITS).has(p.unit)) {
     repeat.period = p.n;
@@ -233,8 +245,17 @@ function applyTimingToFhir(
     const pm = max ? fromIsoDuration(max) : undefined;
     if (pm && pm.unit === p.unit) repeat.periodMax = pm.n;
   }
+  // Non-daily: openFHIR implies frequency=1 when only a period is present.
+  if (nonDaily && repeat.period != null && repeat.frequency == null) repeat.frequency = 1;
   if (Object.keys(repeat).length === 0) return false;
-  ctx.write(ctx.rule.fhirPath, repeat);
+  // Field-wise writes so dosageDuration (same Timing.repeat) can compose.
+  if (/\.repeat$/.test(ctx.rule.fhirPath) || ctx.rule.fhirPath.endsWith("repeat")) {
+    for (const [k, v] of Object.entries(repeat)) {
+      if (v !== undefined) ctx.write(`${ctx.rule.fhirPath}.${k}`, v);
+    }
+  } else {
+    ctx.write(ctx.rule.fhirPath, repeat);
+  }
   return true;
 }
 
