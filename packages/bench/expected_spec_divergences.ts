@@ -65,7 +65,8 @@ export const EXPECTED_SPEC_DIVERGENCES: readonly ExpectedSpecDivergence[] = [
   {
     id: "ESD-D38-coding-without-display",
     dids: ["D38"],
-    reason: "Coding → DV_TEXT requires display (DV_TEXT.adoc). openFHIR omits the leaf (D38 skip).",
+    reason:
+      "Coding → DV_TEXT requires display (DV_TEXT.adoc Coding table). openFHIR omits the leaf (D38 skip). D91 code is opt-in.",
     match: (_job, error) =>
       codeIs(error, "fc-datatype-invalid") && /Coding without `display`/i.test(error),
   },
@@ -87,7 +88,7 @@ export const EXPECTED_SPEC_DIVERGENCES: readonly ExpectedSpecDivergence[] = [
     id: "ESD-D60-D68-mapping-code",
     dids: ["D60", "D68"],
     reason:
-      "Unknown or empty dosage/narrative mappingCode fails under spec (D60/D68). openFHIR warns and continues.",
+      "Empty dosage mappingCode (dosageDuration without Timing.duration) fails under spec (D60/D68/D92). openFHIR skips.",
     match: (job, error) =>
       codeIs(error, "fc-engine-mapping-code") &&
       job.contextLabel.toLowerCase().includes("medikationseintrag"),

@@ -407,6 +407,7 @@ export function runToFhir(
     (options.untypedChoiceReference ?? defaults.untypedChoiceReference) === "auto";
   const shellIngredient =
     (options.ingredientReferenceDepth ?? defaults.ingredientReferenceDepth) === "shell";
+  const perParent = (options.followedByIteration ?? defaults.followedByIteration) === "per-parent";
   /** D79: nested Medication/Substance under an ingredient/wirkstoffrelation reference slot. */
   const isIngredientShellRef = (ref: Rule): boolean => {
     if (!shellIngredient) return false;
@@ -418,32 +419,65 @@ export function runToFhir(
       (outer.referenceResourceType === "Medication" ||
         outer.referenceResourceType === "Substance");
   };
+  /**
+   * D25: openEHR occurrence that drives a `reference` resource. Walks to the nearest ancestor
+   * with a real openehr path (not `$reference` / `$openehrRoot`) and finds which match contains
+   * `node` — so each analyte CLUSTER gets its own Observation (`FollowedBy.adoc` 0..n).
+   */
+  const refOccOf = (ref: Rule, node?: OpenEhrValue): number => {
+    if (!perParent || !node) return 0;
+    // Nested hierarchy split already runs one pass (and one referenced resource) per keep
+    // occurrence (stu3 BP / growth chart). Fan-out here would duplicate Observations.
+    if (pass?.nested) return 0;
+    let drive: Rule | undefined = ref.parent ? byId.get(ref.parent) : undefined;
+    while (
+      drive &&
+      (!drive.openehrPath || /^\$/.test(drive.openehrPath) || drive.openehrPath === "/")
+    ) {
+      drive = drive.parent ? byId.get(drive.parent) : undefined;
+    }
+    if (!drive?.openehrPath) return 0;
+    const matches = select(drive.openehrPath);
+    if (matches.length <= 1) return 0;
+    // Prefer occurrence-prefix match: AQL name predicates on the child path
+    // (`…analyte.v1 and name/value='…'`) break string `startsWith` against the parent path
+    // (`…analyte.v1`) even when the node is under that parent occurrence.
+    const idx = matches.findIndex((m) => {
+      const mo = m.path.occurrence;
+      const no = node.path.occurrence;
+      return mo.length <= no.length && mo.every((x, i) => no[i] === x);
+    });
+    return idx >= 0 ? idx : 0;
+  };
   /** Resource handle a rule writes into; referenced resources are created (and linked) lazily. */
-  const handleFor = (r: Rule): ReturnType<typeof b.create> => {
+  const handleFor = (r: Rule, node?: OpenEhrValue): ReturnType<typeof b.create> => {
     const ref = ownerOf(r);
     if (!ref) return res;
-    let h = referenced.get(ref.id);
+    const occ = refOccOf(ref, node);
+    const key = `${ref.id}#${occ}`;
+    let h = referenced.get(key);
     if (!h) {
       h = b.create(ref.referenceResourceType!);
-      referenced.set(ref.id, h);
-      const from = handleFor(ref);
+      referenced.set(key, h);
+      const from = handleFor(ref, node);
       try {
         let path = restamp(relOf(ref), stamps.get(ref.id) ?? []);
+        const linkOcc = [occ];
         // D78: choice elements that include Reference — prefer ofType(Reference).
         if (autoChoiceRef && !/\.(?:as|ofType)\(Reference\)$/i.test(path)) {
           try {
-            b.link(from, path, h);
+            b.link(from, path, h, linkOcc);
           } catch (err) {
             if (
               err instanceof FhirError &&
               (err.code === "fc-fhir-choice-ambiguous" || err.code === "fc-fhir-link")
             ) {
               path = `${path}.ofType(Reference)`;
-              b.link(from, path, h);
+              b.link(from, path, h, linkOcc);
             } else throw err;
           }
         } else {
-          b.link(from, path, h);
+          b.link(from, path, h, linkOcc);
         }
       } catch (err) {
         if (!(err instanceof FhirError)) throw err;
@@ -650,22 +684,6 @@ export function runToFhir(
       if (needsOpenEhr && r.openehrPath && selected.length === 0) continue;
       const passes = selected.length > 0 ? selected : [undefined];
       const stampMode = options.mappingCodeFhirStamp ?? defaults.mappingCodeFhirStamp;
-      const resourceObj = (): Obj | undefined => {
-        const h = handleFor(r) as { rec?: { obj?: Obj } };
-        return h.rec?.obj;
-      };
-      /** D100: owning BackboneElement (e.g. Composition.section.where(...)) for narrative entry. */
-      const focusObj = (): Obj | undefined => {
-        if (stampMode === "bare") return resourceObj();
-        const parentPath = target.includes(".") ? target.slice(0, target.lastIndexOf(".")) : "";
-        if (!parentPath) return resourceObj();
-        try {
-          const h = b.ensure(handleFor(r), parentPath, [0]) as { obj?: Obj };
-          return h.obj ?? resourceObj();
-        } catch {
-          return resourceObj();
-        }
-      };
       const selectRel = (path: string, from?: OpenEhrValue) =>
         [...source.select(path, from)].filter((n) => {
           if (!pass || (pass.nested && !inSplit)) return true;
@@ -676,6 +694,22 @@ export function runToFhir(
       for (let occ = 0; occ < passes.length; occ++) {
         const node = passes[occ];
         const nodes = node ? [node] : [];
+        const resourceObj = (): Obj | undefined => {
+          const h = handleFor(r, node) as { rec?: { obj?: Obj } };
+          return h.rec?.obj;
+        };
+        /** D100: owning BackboneElement (e.g. Composition.section.where(...)) for narrative entry. */
+        const focusObj = (): Obj | undefined => {
+          if (stampMode === "bare") return resourceObj();
+          const parentPath = target.includes(".") ? target.slice(0, target.lastIndexOf(".")) : "";
+          if (!parentPath) return resourceObj();
+          try {
+            const h = b.ensure(handleFor(r, node), parentPath, [0]) as { obj?: Obj };
+            return h.obj ?? resourceObj();
+          } catch {
+            return resourceObj();
+          }
+        };
         const ok = handler.toFhir({
           rule: r as unknown as MappingCodeRule,
           composition: composition as Obj,
@@ -690,7 +724,7 @@ export function runToFhir(
                 ? relPath
                 : restamp(relPath, stamps.get(r.id) ?? []);
               const pinned = familyPath(r, stamped, writeOcc);
-              const h = b.ensure(handleFor(r), pinned.path, [pinned.occ]);
+              const h = b.ensure(handleFor(r, node), pinned.path, [pinned.occ]);
               // Merge object values into an existing complex element so sibling mappingCodes
               // (timingToDaily + dosageDuration → Timing.repeat) compose instead of replacing.
               if (value && typeof value === "object" && !Array.isArray(value)) {
@@ -928,6 +962,20 @@ export function runToFhir(
     const candidates = fixed
       ? defaultRegistry.fhirTypesFor(rm).filter((t) => t.toLowerCase() === fixed.toLowerCase())
       : defaultRegistry.fhirTypesFor(rm);
+    // D25: under a reference fan-out, each parent occurrence owns a resource; leaf fields are
+    // singular on that resource (do not index code[i] across analytes onto one Observation).
+    const refOwner = ownerOf(r);
+    let fanOut = false;
+    if (refOwner && perParent) {
+      let drive: Rule | undefined = refOwner.parent ? byId.get(refOwner.parent) : undefined;
+      while (
+        drive &&
+        (!drive.openehrPath || /^\$/.test(drive.openehrPath) || drive.openehrPath === "/")
+      ) {
+        drive = drive.parent ? byId.get(drive.parent) : undefined;
+      }
+      fanOut = !!(drive?.openehrPath && select(drive.openehrPath).length > 1);
+    }
     for (const t of candidates) {
       let handle: ReturnType<typeof b.ensure> | undefined;
       const typed = pre ? `${pre[1]}.ofType(${t})` : `${target}.ofType(${t})`;
@@ -936,13 +984,13 @@ export function runToFhir(
       if (out.ok) {
         try {
           // D67 both: if timingToDaily already filled `when`, append rather than overwrite.
-          let writeOcc = occ;
+          let writeOcc = fanOut ? 0 : occ;
           if (
             (options.timingEventWhen ?? defaults.timingEventWhen) === "both" &&
             t === "code" &&
             /(?:^|\.)when(?:\.|$)/.test(target)
           ) {
-            const root = (handleFor(r) as { rec?: { obj?: Obj } }).rec?.obj;
+            const root = (handleFor(r, node) as { rec?: { obj?: Obj } }).rec?.obj;
             const whenPath = (pre ? pre[1] : target).replace(/\.(?:as|ofType)\([^)]*\)$/, "");
             let cur: unknown = root;
             for (const raw of whenPath.split(".").filter(Boolean)) {
@@ -960,7 +1008,7 @@ export function runToFhir(
             }
             if (Array.isArray(cur) && cur.length > writeOcc) writeOcc = cur.length;
           }
-          handle = b.ensure(handleFor(r), typed, [writeOcc]);
+          handle = b.ensure(handleFor(r, node), typed, [writeOcc]);
         } catch (e) {
           if (e instanceof FhirError && e.code === "fc-fhir-choice-type") continue;
           if (e instanceof FhirError && e.code === "fc-fhir-unknown-element") {

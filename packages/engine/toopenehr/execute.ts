@@ -207,6 +207,7 @@ export function toOpenEhrSlice(
     conceptWithoutCoding: opt.conceptWithoutCoding,
     siblingCoding: opt.siblingCoding,
     unknownMappingCode: opt.unknownMappingCode,
+    mappingCodeEmpty: opt.mappingCodeEmpty ?? "error",
     unresolvedLink: opt.unresolvedLink,
     linkRules: opt.linkRules,
     dosageRateUnits: opt.dosageRateUnits,

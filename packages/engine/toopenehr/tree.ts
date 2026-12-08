@@ -55,8 +55,8 @@ export interface TreeInput {
    * written at or below `path` is kept (composition-level fields stay those of the first resource).
    */
   join?: { path: string; index: number };
-  /** D38 */
-  textWithoutDisplay: "error" | "skip";
+  /** D38 / D91 */
+  textWithoutDisplay: "error" | "skip" | "code";
   codeTerminology: "mapping" | "template";
   /** D90: derive HL7 CodeSystem from OPT ValueSet/$expand referenceSetUri. */
   codeFromHl7ValueSet: "none" | "hl7-system";
@@ -65,6 +65,8 @@ export interface TreeInput {
   conceptWithoutCoding: "error" | "text";
   siblingCoding: "ignore" | "sibling";
   unknownMappingCode: "error" | "warn";
+  /** D68 / D92: registered mappingCode that declines (toOpenEhr). */
+  mappingCodeEmpty: "error" | "skip";
   unresolvedLink: "error" | "warn";
   linkRules: "map" | "ignore";
   /** D66 */
@@ -869,15 +871,39 @@ export function runTree(t: TreeInput): void {
       );
     }
     if (
-      !res.ok && t.textWithoutDisplay === "skip" && picked.rm === "DV_TEXT" &&
+      !res.ok && picked.rm === "DV_TEXT" &&
       res.diagnostics.some((d: Diagnostic) => /without `display`/.test(d.message))
     ) {
-      return info(
-        r,
-        "Coding without display left out of DV_TEXT (D38 skip)",
-        "fc-datatype-skipped",
-        "warning",
-      );
+      if (t.textWithoutDisplay === "skip") {
+        return info(
+          r,
+          "Coding without display left out of DV_TEXT (D38 skip)",
+          "fc-datatype-skipped",
+          "warning",
+        );
+      }
+      // D91: Coding.code → DV_TEXT.value (analogy with DV_CODED_TEXT.adoc when display empty).
+      if (
+        t.textWithoutDisplay === "code" && v !== null && typeof v === "object" &&
+        !Array.isArray(v) && typeof (v as Obj).code === "string" && (v as Obj).code
+      ) {
+        const fromCode = picked.codec.toOpenEhr({ ...(v as Obj), display: (v as Obj).code }, cctx);
+        if (fromCode.ok) {
+          res = {
+            ok: true,
+            value: fromCode.value,
+            diagnostics: [
+              ...fromCode.diagnostics,
+              {
+                severity: "info",
+                code: "fc-datatype-text-from-code",
+                message: "Coding without display: DV_TEXT.value from code (D91)",
+                dataPath: path,
+              },
+            ],
+          };
+        }
+      }
     }
     diagnostics.push(...res.diagnostics);
     if (!res.ok) return;
@@ -995,12 +1021,23 @@ export function runTree(t: TreeInput): void {
         }) || ok;
       }
       if (!ok) {
-        info(
-          r,
-          `mappingCode ${extractMappingCode(String(r.mappingCode)).code} wrote nothing`,
-          "fc-engine-mapping-code",
-          t.unknownMappingCode === "error" ? "error" : "warning",
-        );
+        // D92: empty registered mappingCode (same option as D68 toFhir).
+        const empty = t.mappingCodeEmpty;
+        if (empty === "skip") {
+          info(
+            r,
+            `mappingCode ${extractMappingCode(String(r.mappingCode)).code} wrote nothing`,
+            "fc-engine-mapping-code",
+            "warning",
+          );
+        } else {
+          info(
+            r,
+            `mappingCode ${extractMappingCode(String(r.mappingCode)).code} wrote nothing`,
+            "fc-engine-mapping-code",
+            "error",
+          );
+        }
       }
       const children = kids.get(r.id) ?? [];
       nodes.forEach((n, i) => {
