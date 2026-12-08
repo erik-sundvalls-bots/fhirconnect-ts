@@ -709,8 +709,8 @@ class Compiler {
       if (byId.length > 0) {
         const names = wantedNamesOf(abs);
         const wanted = names[0];
-        // D88: unique trailing-phrase bind (IPS `IPS Problem List` → OPT `Problem List`).
-        if ((this.opts.nameMismatchResolve ?? "unique-suffix") === "unique-suffix" && wanted) {
+        // D88: unique trailing-phrase bind (compat). Spec default is exact name only.
+        if ((this.opts.nameMismatchResolve ?? "none") === "unique-suffix" && wanted) {
           const hit = uniqueSuffixName(wanted, byId);
           if (hit) {
             return { kind: "node", nodes: [{ path: hit.path, rmType: hit.rmType }] };

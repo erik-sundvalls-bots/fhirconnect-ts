@@ -296,19 +296,19 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 ### Update after D87–D89 / D105–D109 (IPS section scoping) (2026-12-08)
 
 - **D87** freeze confirmed (no frequency-on-HISTORY).
-- **D88** `nameMismatchResolve: 'unique-suffix'` — bind `IPS Problem List` → OPT `Problem List` (and siblings); default on both profiles.
-- **D89** `slotNameMismatch: 'skip'` — do not compile slots under composition root on residual name-mismatch (stops SECTION.adhoc ×14 fan-out).
+- **D88** `nameMismatchResolve: 'none'` (spec — `sub-contexts.adoc` uses exact OPT names) / `'unique-suffix'` (`openfhir-compat` for mapping-lib `IPS …` prefixes).
+- **D89** `slotNameMismatch: 'skip'` (both profiles — composition-root fan-out is a bug); residual mismatches stay diagnostic-only.
 - **D105** `emptyReasonWithEntries` (default `always`; `entries-block` available).
 - **D106** `documentBundleTimestamp: 'stamp'` under openFHIR document meta; `timestamp` added to `OPENFHIR_COMPAT_IGNORE`.
 - **D107** `authorDisplay: 'composer'` (no inventing `"openFHIR"`).
 - **D108** remaining IPS clinical extras vs Composition-shell documented under D86.
 - **D109** compile coverage pins updated (4801 rules; name-mismatch 3).
-- Golden after rebase onto `#51` (`9b17ebc`) + IPS work (`cursor/d87-ips-fidelity-2f07`):
+- Golden after rebase onto `#51` + IPS work + **spec-strict D88** (`cursor/d87-ips-fidelity-2f07`):
 
 | engine profile | mean F1 | IPS F1 | EPS F1 | failed |
 |---|---|---|---|---|
-| `spec` | **0.685** (#51 pin; tofhir 0.667 with IPS) | 0.120 → **0.221** | 0.000 | 0 (exp 231) |
-| `openfhir-compat` | **0.902** (#51 pin; tofhir 0.859 with IPS) | 0.154 → **0.276** | 0.894 → **0.898** | 0 |
+| `spec` | **0.687** | 0.221 → **0.727** (exact name + skip fan-out) | 0.000 | 0 (exp 231) |
+| `openfhir-compat` | **0.902** | **0.276** (unique-suffix unchanged) | **0.898** | 0 |
 
   Next free D-id **D110**.
 

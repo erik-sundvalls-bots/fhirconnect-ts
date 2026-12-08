@@ -19,15 +19,15 @@ Deno.test("every oracle (context, OPT) combination compiles or fails with the pi
   for (const c of cs) got.push(await coverage(c, compile as never));
   assertEquals(got.length, 36);
   assertEquals(got.filter((g) => g.compiled).length, 32);
-  // D88 unique-suffix + D89 skip slot fan-out (was 5328 rules / 137 name-mismatches with fan-out).
-  assertEquals(got.reduce((n, g) => n + g.rules, 0), 4801);
+  // D88 none (spec) + D89 skip slot fan-out (was 5328 rules / 137 name-mismatches with fan-out).
+  assertEquals(got.reduce((n, g) => n + g.rules, 0), 4682);
   const sum = got.reduce((a, g) => ({
     node: a.node + g.paths.node,
     attribute: a.attribute + g.paths.attribute,
     "name-mismatch": a["name-mismatch"] + g.paths["name-mismatch"],
     none: a.none + g.paths.none,
   }), { node: 0, attribute: 0, "name-mismatch": 0, none: 0 });
-  assertEquals(sum, { node: 2441, attribute: 323, "name-mismatch": 3, none: 1471 });
+  assertEquals(sum, { node: 2328, attribute: 314, "name-mismatch": 4, none: 1467 });
   // the four contexts that cannot compile reference mappings that are not in their corpus
   assertEquals(got.filter((g) => !g.compiled).map((g) => g.context), [
     "eps-patient-summary",
@@ -476,7 +476,7 @@ Deno.test("D37 unresolvedName=skip: all 36 oracle combinations compile; dangling
     (n, g) => n + (g.diagnostics["warning fc-compile-unresolved-name"] ?? 0),
     0,
   );
-  assertEquals(got.reduce((n, g) => n + g.rules, 0), 5218);
+  assertEquals(got.reduce((n, g) => n + g.rules, 0), 5099);
   assertEquals(dangling, 10);
   assertEquals(
     got.reduce((a, g) => ({
@@ -486,10 +486,10 @@ Deno.test("D37 unresolvedName=skip: all 36 oracle combinations compile; dangling
       none: a.none + g.paths.none,
     }), { node: 0, attribute: 0, "name-mismatch": 0, none: 0 }),
     {
-      node: 2747,
-      attribute: 352,
-      "name-mismatch": 4,
-      none: 1538,
+      node: 2634,
+      attribute: 343,
+      "name-mismatch": 5,
+      none: 1534,
     },
   );
 });
@@ -515,7 +515,8 @@ Deno.test("D88 unique-suffix binds IPS-style prefixed section names", () => {
     ),
     "c.yml": ctx("C", `  archetypes: [M]\n  start: M\n`),
   });
-  const soft = compile({ files }, "C", index);
+  // Spec default is exact name; soft bind is openFHIR-compat only.
+  const soft = compile({ files }, "C", index, { nameMismatchResolve: "unique-suffix" });
   // Multi-root SECTION.adhoc still walks each mapping twice (once per OPT section root);
   // D88 binds the openEHR path to the unique OPT name on every copy.
   const problems = soft.program!.rules.filter((r) => r.name === "problems");
@@ -532,10 +533,13 @@ Deno.test("D88 unique-suffix binds IPS-style prefixed section names", () => {
     ],
     [problem],
   );
-  const loud = compile({ files }, "C", index, { nameMismatchResolve: "none" });
+  const loud = compile({ files }, "C", index); // spec default: nameMismatchResolve none
   assertEquals(
     (loud.program!.rules.find((r) => r.name === "problems")!
       .openehrResolution as { kind: string }).kind,
     "name-mismatch",
+  );
+  assert(
+    loud.diagnostics.some((d) => d.code === "fc-compile-openehr-name-mismatch"),
   );
 });

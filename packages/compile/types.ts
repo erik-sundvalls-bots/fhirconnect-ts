@@ -55,15 +55,16 @@ export interface CompileOptions {
    * D88: when a path's archetype id hits but `name/value` does not, try to bind a unique template
    * node whose constrained name is a trailing phrase of the wanted name (e.g. mapping
    * `IPS Problem List` → OPT `Problem List`).
-   * `unique-suffix` (default): promote that unique node to `kind: "node"`.
-   * `none`: leave `kind: "name-mismatch"` (previous loud behaviour; coverage pins).
+   * `none` (spec default): leave `kind: "name-mismatch"` — FHIRconnect
+   * `sub-contexts.adoc` writes the OPT name exactly (`name/value='Problem List'`).
+   * `unique-suffix` (openFHIR-compat): promote that unique node to `kind: "node"`.
    */
   nameMismatchResolve?: "none" | "unique-suffix";
   /**
    * D89: `slotContext` / `slotArchetype` when the parent openEHR path is still a name-mismatch
-   * (no unique D88 bind). `skip` (default): do not compile the slot under the composition root
-   * (avoids SECTION.adhoc × N fan-out). `fan-out` (legacy): previous behaviour — compile under
-   * `scope.archetypeRoot`, multiplying rules across every matching SECTION.
+   * (no unique D88 bind). `skip` (default, both profiles): do not compile the slot under the
+   * composition root (avoids SECTION.adhoc × N fan-out — a bug under any reading).
+   * `fan-out` (legacy): previous behaviour — compile under `scope.archetypeRoot`.
    */
   slotNameMismatch?: "skip" | "fan-out";
 }

@@ -331,13 +331,14 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
   /**
    * D88: resolve openEHR `name/value` mismatches to a unique template node whose constrained name
    * is a trailing phrase of the wanted name (IPS `IPS Problem List` → OPT `Problem List`).
-   * `unique-suffix` (default, both profiles): bind that node. `none`: leave name-mismatch.
+   * `none` (spec default): exact name only (`sub-contexts.adoc` uses OPT names verbatim).
+   * `unique-suffix` (openFHIR-compat): bind the unique trailing-phrase node.
    */
   nameMismatchResolve?: "none" | "unique-suffix";
   /**
    * D89: `slotContext` / `slotArchetype` when the parent path is still a name-mismatch.
-   * `skip` (default): do not compile under the composition root (prevents SECTION.adhoc fan-out).
-   * `fan-out`: legacy multiply-across-all-sections behaviour.
+   * `skip` (default, both profiles): do not compile under the composition root (prevents
+   * SECTION.adhoc fan-out — bug under any reading). `fan-out`: legacy multiply-across-all-sections.
    */
   slotNameMismatch?: "skip" | "fan-out";
   /**
@@ -661,8 +662,8 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   ipsOracleStub: "full",
   // D87: freeze frequency on timingToDaily mappingCodes (not HISTORY)
   historyTimingFrequency: "mapping-code",
-  // D88 / D89: IPS section name bind + no slot fan-out (correct scoping; both profiles)
-  nameMismatchResolve: "unique-suffix",
+  // D88 / D89: exact name/value (spec); never fan out slots on residual mismatch
+  nameMismatchResolve: "none",
   slotNameMismatch: "skip",
   // D105: keep mapped emptyReason even when entries exist
   emptyReasonWithEntries: "always",

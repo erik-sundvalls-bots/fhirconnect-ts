@@ -104,19 +104,17 @@
   "corpus": "core",
   "template": "International Patient Summary",
   "compiled": true,
-  "rules": 129,
+  "rules": 10,
   "errors": [],
   "diagnostics": {
-   "warning fc-compile-openehr-path-unresolved": 4,
-   "warning fc-compile-archetype-not-in-template": 1,
-   "warning fc-compile-openehr-name-mismatch": 3,
-   "warning fc-compile-slot-name-mismatch": 3
+   "warning fc-compile-openehr-name-mismatch": 4,
+   "warning fc-compile-slot-name-mismatch": 4
   },
   "paths": {
-   "node": 117,
-   "attribute": 11,
-   "name-mismatch": 3,
-   "none": 4
+   "node": 4,
+   "attribute": 2,
+   "name-mismatch": 4,
+   "none": 0
   }
  },
  {

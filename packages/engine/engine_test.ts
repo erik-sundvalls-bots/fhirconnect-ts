@@ -153,7 +153,7 @@ Deno.test("D80–D87 profile defaults", () => {
 });
 
 Deno.test("D88–D89 / D105–D107 IPS fidelity profile defaults", () => {
-  assertEquals(SPEC_DEFAULTS.nameMismatchResolve, "unique-suffix");
+  assertEquals(SPEC_DEFAULTS.nameMismatchResolve, "none");
   assertEquals(SPEC_DEFAULTS.slotNameMismatch, "skip");
   assertEquals(SPEC_DEFAULTS.emptyReasonWithEntries, "always");
   assertEquals(SPEC_DEFAULTS.documentBundleTimestamp, "omit");
