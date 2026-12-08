@@ -50,14 +50,27 @@ export interface MappingCodeToFhirCtx {
   select: (path: string, from?: OpenEhrValue) => OpenEhrValue[];
   /** FHIR builder handle + path relative to the resource being built. */
   write: (fhirPath: string, value: unknown, occ?: number) => void;
-  /** Current FHIR resource object being written (mutable). */
+  /**
+   * Current FHIR resource / BackboneElement being written (mutable). For section narratives this
+   * is the owning `Composition.section` (D100), not the Composition root.
+   */
   currentResource?: () => Record<string, unknown> | undefined;
   /** All FHIR resources in the builder so far (for generateNarrative). */
   bundleResources?: () => Record<string, unknown>[];
+  /** Bundle entries with `fullUrl` (D101 urn:uuid resolution). */
+  bundleEntries?: () => { fullUrl?: string; resource?: Record<string, unknown> }[];
   /** D64 */
   narrativeStyle?: "minimal" | "hapi-table";
   /** D65 */
   narrativeFailure?: "error" | "skip";
+  /** D101 */
+  narrativeEntryScope?: "section" | "bundle";
+  /** D102 */
+  narrativeDeviceColumn?: "reference" | "codeable";
+  /** D103 */
+  emptyNarrative?: "omit" | "placeholder";
+  /** D104 */
+  narrativeXml?: "strip" | "keep";
   /** D67 */
   timingEventWhen?: "leaf" | "both";
   diagnostics: Diagnostic[];
