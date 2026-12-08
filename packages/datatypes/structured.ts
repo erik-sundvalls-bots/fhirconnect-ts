@@ -217,6 +217,63 @@ function ordinalCodec(type: "DV_ORDINAL" | "DV_SCALE"): Codec<Rec, Rec> {
 export const ordinalCodeableConcept = ordinalCodec("DV_ORDINAL");
 export const scaleCodeableConcept = ordinalCodec("DV_SCALE");
 
+/**
+ * D72: DV_ORDINAL ↔ Quantity (NEWS2 and similar). Spec only pairs ordinal with CodeableConcept;
+ * openFHIR writes the numeric score as Quantity.value and drops the coded symbol.
+ */
+export const ordinalQuantity: Codec<Rec, Rec> = {
+  openehrType: "DV_ORDINAL",
+  fhirType: "Quantity",
+  toFhir(o, ctx) {
+    if (!isRec(o)) return notObject(ctx, "DV_ORDINAL");
+    const value = num(o.value);
+    if (value === undefined || !Number.isInteger(value)) {
+      return failWith("fc-datatype-invalid", "DV_ORDINAL without integer value", ctx);
+    }
+    const diags: Diagnostic[] = [
+      lossy(ctx, "R04", "`symbol` (Quantity carries only the numeric score)", "info", "D72"),
+    ];
+    return ok({ value }, diags);
+  },
+  toOpenEhr(f, ctx) {
+    if (!isRec(f)) return notObject(ctx, "Quantity");
+    const value = num(f.value);
+    if (value === undefined || !Number.isInteger(value)) {
+      return failWith(
+        "fc-datatype-invalid",
+        "Quantity → DV_ORDINAL needs an integer value",
+        ctx,
+        "D72",
+      );
+    }
+    const diags: Diagnostic[] = [];
+    for (const k of ["unit", "system", "code", "comparator"] as const) {
+      if (f[k] !== undefined) diags.push(lossy(ctx, "R04", `Quantity.${k}`, "info", "D72"));
+    }
+    // symbol is restored from the archetype / mapping; without one we still emit value-only and
+    // leave defining_code empty so the engine's template fill can complete it when present.
+    const out: Rec = {
+      _type: "DV_ORDINAL",
+      value,
+      symbol: {
+        _type: "DV_CODED_TEXT",
+        value: String(value),
+        defining_code: codePhrase("local", String(value)),
+      },
+    };
+    diags.push(
+      diag(
+        "info",
+        "fc-datatype-defaulted",
+        "DV_ORDINAL.symbol invented from Quantity.value (D72)",
+        ctx,
+        "D72",
+      ),
+    );
+    return ok(out, diags);
+  },
+};
+
 // ---- DV_MULTIMEDIA / DV_PARSABLE <-> Attachment -------------------------------------------------
 
 const b64Len = (b64: string) =>
@@ -361,6 +418,7 @@ export const structuredCodecs: Codec[] = [
   intervalRange,
   intervalPeriod,
   ordinalCodeableConcept,
+  ordinalQuantity,
   scaleCodeableConcept,
   multimediaAttachment,
   parsableAttachment,

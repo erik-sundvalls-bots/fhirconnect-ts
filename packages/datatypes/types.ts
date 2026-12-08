@@ -57,6 +57,20 @@ export interface CodecCtx {
    * Off (spec): keep the version string as written.
    */
   snomedVersionDate?: boolean;
+  /**
+   * D73: write DV_IDENTIFIER.issuer ↔ Identifier.system (openFHIR). Off (spec): issuer is R10
+   * lossy and system is not invented from it.
+   */
+  identifierIssuerAsSystem?: boolean;
+  /**
+   * D74: omit Quantity.system → DV_QUANTITY.units_system (openFHIR). Off (spec): copy system.
+   */
+  omitQuantityUnitsSystem?: boolean;
+  /**
+   * D76: invent INTERVAL/POINT_EVENT.math_function = actual on toOpenEhr (openFHIR). Off (spec):
+   * do not invent.
+   */
+  eventDefaults?: boolean;
   /** R04: `DV_ORDINAL` / `DV_SCALE.value` is not in FHIR; the mapping supplies it. */
   ordinalValue?: number;
   /** D09: `DV_PROPORTION.type` when a FHIR Ratio has no kind (manual mapping covers `type`). */

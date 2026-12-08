@@ -16,7 +16,7 @@ Repo: [erik-sundvalls-bots/fhirconnect-ts](https://github.com/erik-sundvalls-bot
 | **WP3** template index + canonical JSON | [#3](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/3) | Implied `_type` is a deserializer config, not an ehrtslib change. Still open: browser terminology hook, `{ webTemplate }` input, and [ehrtslib #341](https://github.com/ErikSundvall/ehrtslib/issues/341) (strict mode vs untagged `DV_TEXT`). |
 | **WP4** openEHR source + builder | [#8](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/8) | In use by the executors. |
 | **WP5** FHIR model | [#6](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/6) | R4 element tables, fhirpath.js reader, creation-path builder. |
-| **WP6** datatype codecs | [#4](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/4), [DATATYPES.md](DATATYPES.md); CodecCtx fields in [#9](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/9) | `PARTY_SELF`/`PARTY_RELATED`/`PARTICIPATION` codecs landed (R11 loss where the spec has no table). Still open: `EVENT`/`HISTORY` whole-object codecs, Timing/EventTiming (other agents). |
+| **WP6** datatype codecs | [#4](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/4), [DATATYPES.md](DATATYPES.md); parties in [#43](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/43); EVENT/HISTORY in this branch | HISTORY ↔ Timing beyond `event[]` waits on the spec (HISTORY.adoc WIP). |
 | **WP7** `toFhir` | [#10](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/10), [#15](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/15) | Wired on `main`. KDS Vitalstatus and KDS Todesursache pin at F1 **1.0** in `openfhir-compat`. Full-corpus `tofhir` is still **0.345**. Biggest gaps: `fhirCondition`/`openehrCondition`, `reference` + `link` + Bundle `urn:uuid`, hierarchy split (one Observation per event), FLAT inputs. **D32**: invent `Coding.display` from `DV_CODED_TEXT.value` only in `openfhir-compat`. **D33**: Period on a choice element may be deferred/dropped. |
 | **WP8** `toOpenEhr` | [#12](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/12), wired in [#18](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/18) | KDS Vitalstatus `toopenehr` **F1 99.1 %** in `openfhir-compat` (P3 gate for that slice). Full-corpus `toopenehr` is still **0.263**. Same rule gaps as WP7. **D34**: our codec writes `preferred_term` from `Coding.display`; ignored only in the compat bench profile. |
 | **WP9** bench harness | [#7](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/7), pairwise matrix [#14](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/14), D10 tag fix [#16](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/16), real adapter [#20](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/20), [BENCH.md](BENCH.md) | `deno task bench` runs the real engine in-process, no JVM. openFHIR and .NET adapters exist for a box with those binaries. No FerroBRIDGE adapter (BUSL). Atlas and extra corpora are evaluated, not staged. |
@@ -253,6 +253,28 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 
   Still open: remaining Medikationseintrag leaf gaps beyond the 1→2 Dosage split; next free D-id **D72** (aliases for dangling compile names still rejected).
 
+### Update after EVENT/HISTORY codecs + Medikationseintrag + D72–D79 (2026-12-08)
+
+- **WP6:** whole-object `POINT_EVENT` / `INTERVAL_EVENT` / `EVENT` / `HISTORY` codecs (`packages/datatypes/event.ts`). EVENT.adoc table (temporal → POINT, Period → INTERVAL); HISTORY ↔ Timing is WIP (only `Timing.event[]`).
+- **D72** `ordinalQuantity` — DV_ORDINAL ↔ Quantity (NEWS2).
+- **D73** `identifierIssuer` — `issuer` ↔ `Identifier.system`.
+- **D74** `quantityUnitsSystem` — omit `units_system` on toOpenEhr in compat.
+- **D75** `legacySetting` — D10 openfhir also sets `context.setting` = `238` / `other care`.
+- **D76** `eventDefaults` — invent `INTERVAL_EVENT.math_function=actual` (not on POINT_EVENT; RM has no such attribute).
+- **D77** `emptyReferencedResource` — prune empty Medication/Substance Bundle shells.
+- **D78** `untypedChoiceReference` — auto `.ofType(Reference)` on choice links.
+- **D79** `ingredientReferenceDepth` — skip nested wirkstoffrelation Medication/Substance fan-out.
+- Also: promote `DV_TEXT`+`defining_code` → `DV_CODED_TEXT` before deserialize (Diagnose / Laborauftrag manuals); EVENT whole-object merge into `$openehrRoot`.
+- Golden bench before (`main` @ #44 / `c477529`) → after (branch `cursor/wp6-event-history-kds-2f07`):
+
+| engine profile | mean F1 | `tofhir` F1 | `toopenehr` F1 | failed jobs | matrix F1 (vs oracle) |
+|---|---|---|---|---|---|
+| `spec` | 0.663 → **0.669** | 0.649 → **0.650** | 0.671 → **0.679** | 285 → **285** | 0.371 → **0.374** (276/561) |
+| `openfhir-compat` | 0.848 → **0.886** | 0.802 → **0.841** | 0.871 → **0.909** | 0 → **0** | — |
+
+  Biggest context gains (compat): Medikationseintrag 0.764 → **0.855**, laborauftrag 0.790 → **0.863**, NEWS2 0.635 → **0.702**, Diagnose 0.901 → **0.955**.
+- Still open: IPS oracle-stub parity (n=2, low ROI); nested study_participation path collision (Studienteilnahme period); HISTORY Timing beyond `event[]`; dosage dose/rate mappingCode gaps on some Medikationseintrag fixtures; next free D-id **D80**.
+
 ## Critical path
 
 The compiler and both executors are on `main`. Next week is about **raising full-corpus F1**, not about unblocking stubs.
@@ -282,7 +304,7 @@ These can be done from a clone of `main` plus the golden fixtures already in git
 |---|---|---|
 | First | **WP7 / WP8 next slices** | Raise full-corpus F1. Start with conditions, then `reference`/`link`/Bundle ids, then hierarchy split, then FLAT if cheap. Score with `deno task bench` against `fixtures/golden`. No need to regenerate the oracle. |
 | Parallel | **WP2 leftovers** | Unresolved/ambiguous names (person, IPS, lab, NEWS2); merger snapshots; compile-time `manual`/`hierarchy`. Fixtures already staged. |
-| Parallel | **WP6 remainders** | `PARTICIPATION`, `PARTY_*`, `EVENT`/`HISTORY`; same pattern as #4. |
+| Parallel | **WP6 remainders** | Mostly done (parties + EVENT/HISTORY); Timing beyond `event[]` waits on the spec. |
 | After F1 moves | **WP10** | Options already named; add per-D tests and a thin REST Parameters handler. |
 | After a broader slice is stable | **WP11** (CLI + brief docs + browser demo, no publish) | Uses public fixtures only. |
 | Optional, your call | **ehrtslib #341** on the bot fork, PR to you for upstream | Isolated TypeScript, existing reference branch. |

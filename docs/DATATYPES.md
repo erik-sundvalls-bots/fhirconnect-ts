@@ -25,8 +25,12 @@ One `Codec` per (openEHR RM type, FHIR R4 type) pair, both directions, looked up
 | `PARTY_SELF` | `Reference` | empty Reference (no RM fields); extra Reference fields are R11 lossy |
 | `PARTY_RELATED` | `Reference` | as `PARTY_IDENTIFIED`; `relationship` is R11 lossy (no Reference counterpart) |
 | `PARTICIPATION` | `BackboneElement` | `function`/`mode` text, `performer` via party codecs; attribute-level mapping is usual |
+| `POINT_EVENT` | `dateTime`, `instant`, `date`, `time` | whole-object: `time` ↔ temporal; optional `math_function=actual` (D76) |
+| `INTERVAL_EVENT` | `Period` | `time` → `start`, `width` → `end` (D72 event pairing / EVENT.adoc) |
+| `EVENT` | same as POINT / Period | FHIR type chooses POINT vs INTERVAL (EVENT.adoc) |
+| `HISTORY` | `Timing` | WIP in the spec: only `Timing.event[]` ↔ POINT_EVENTs; `repeat`/`code` are R11 |
 | `DV_INTERVAL` | `Range` (quantity), `Period` | `Period` refused unless `intervalOf` names `DV_DATE_TIME`/`DV_DATE` (D28) |
-| `DV_ORDINAL`, `DV_SCALE` | `CodeableConcept` | `value` is not in FHIR: `ordinalValue` restores it (R04); `DV_SCALE` has no spec mapping (info diagnostic) |
+| `DV_ORDINAL`, `DV_SCALE` | `CodeableConcept`, `Quantity` (D72) | `value` is not in FHIR CodeableConcept: `ordinalValue` restores it (R04); Quantity carries only the numeric score |
 | `DV_MULTIMEDIA`, `DV_PARSABLE` | `Attachment` | `hash` only for SHA-1; `DV_PARSABLE` needs a media type formalism or `contentType` |
 | `NULL_FLAVOUR` (`{null_flavour, null_reason}`) | `code` (data-absent-reason) | spec table; matching `null_reason` wins |
 
@@ -57,7 +61,6 @@ default), live on `SPEC_DEFAULTS` / `OPENFHIR_COMPAT` in `@fhirconnect/engine`.
 
 ## Not done yet
 
-`EVENT`/`HISTORY` as whole-object codecs (EVENT POINT vs INTERVAL is driven by the mapped time
-type in the engine; `HISTORY` Timing is WIP in the spec — EventTiming handled separately), FHIR
-`Range` <-> `normal_range` placement, `DV_QUANTITY` precision from lexical decimals, `R08` (needs
-the template), `instant` <-> `DV_DATE_TIME` in `normalised` mode for partials.
+FHIR `Range` <-> `normal_range` placement, `DV_QUANTITY` precision from lexical decimals, `R08`
+(needs the template), `instant` <-> `DV_DATE_TIME` in `normalised` mode for partials. HISTORY ↔
+Timing beyond `event[]` waits on the spec (HISTORY.adoc is still WIP).

@@ -4,6 +4,7 @@ import { quantityCodecs } from "./quantity.ts";
 import { temporalCodecs } from "./temporal.ts";
 import { identityCodecs } from "./identity.ts";
 import { structuredCodecs } from "./structured.ts";
+import { eventCodecs } from "./event.ts";
 
 export function createRegistry(extra: Codec[] = []): CodecRegistry {
   const codecs: Codec[] = [
@@ -12,6 +13,7 @@ export function createRegistry(extra: Codec[] = []): CodecRegistry {
     ...temporalCodecs,
     ...identityCodecs,
     ...structuredCodecs,
+    ...eventCodecs,
     ...extra,
   ];
   const byKey = new Map<string, Codec>();
