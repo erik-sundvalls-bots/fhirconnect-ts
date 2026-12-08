@@ -600,9 +600,22 @@ export function runToFhir(
       const needsOpenEhr = codeName !== "generateNarrative";
       if (needsOpenEhr && r.openehrPath && selected.length === 0) continue;
       const passes = selected.length > 0 ? selected : [undefined];
+      const stampMode = options.mappingCodeFhirStamp ?? defaults.mappingCodeFhirStamp;
       const resourceObj = (): Obj | undefined => {
         const h = handleFor(r) as { rec?: { obj?: Obj } };
         return h.rec?.obj;
+      };
+      /** D80: owning BackboneElement (e.g. Composition.section.where(...)) for narrative entry. */
+      const focusObj = (): Obj | undefined => {
+        if (stampMode === "bare") return resourceObj();
+        const parentPath = target.includes(".") ? target.slice(0, target.lastIndexOf(".")) : "";
+        if (!parentPath) return resourceObj();
+        try {
+          const h = b.ensure(handleFor(r), parentPath, [0]) as { obj?: Obj };
+          return h.obj ?? resourceObj();
+        } catch {
+          return resourceObj();
+        }
       };
       const selectRel = (path: string, from?: OpenEhrValue) =>
         [...source.select(path, from)].filter((n) => {
@@ -623,7 +636,11 @@ export function runToFhir(
           write: (fp, value, writeOcc = occ) => {
             const relPath = rel(fp, ownerOf(r)?.referenceResourceType ?? resourceType);
             try {
-              const pinned = familyPath(r, relPath, writeOcc);
+              // D80: inherit parent fhirCondition where() stamps (section.where(...).text).
+              const stamped = stampMode === "bare"
+                ? relPath
+                : restamp(relPath, stamps.get(r.id) ?? []);
+              const pinned = familyPath(r, stamped, writeOcc);
               const h = b.ensure(handleFor(r), pinned.path, [pinned.occ]);
               // Merge object values into an existing complex element so sibling mappingCodes
               // (timingToDaily + dosageDuration → Timing.repeat) compose instead of replacing.
@@ -648,10 +665,19 @@ export function runToFhir(
               });
             }
           },
-          currentResource: resourceObj,
+          currentResource: codeName === "generateNarrative" ? focusObj : resourceObj,
           bundleResources: () => b.resources() as Obj[],
+          bundleEntries: () =>
+            (b.bundle("collection").entry ?? []) as {
+              fullUrl?: string;
+              resource?: Obj;
+            }[],
           narrativeStyle: options.narrativeStyle ?? defaults.narrativeStyle,
           narrativeFailure: options.narrativeFailure ?? defaults.narrativeFailure,
+          narrativeEntryScope: options.narrativeEntryScope ?? defaults.narrativeEntryScope,
+          narrativeDeviceColumn: options.narrativeDeviceColumn ?? defaults.narrativeDeviceColumn,
+          emptyNarrative: options.emptyNarrative ?? defaults.emptyNarrative,
+          narrativeXml: options.narrativeXml ?? defaults.narrativeXml,
           timingEventWhen: options.timingEventWhen ?? defaults.timingEventWhen,
           diagnostics,
         });

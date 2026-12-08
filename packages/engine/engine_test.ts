@@ -132,3 +132,16 @@ Deno.test("D72–D79 profile defaults", () => {
   assertEquals(OPENFHIR_COMPAT.untypedChoiceReference, "auto");
   assertEquals(OPENFHIR_COMPAT.ingredientReferenceDepth, "shell");
 });
+
+Deno.test("D80–D84 narrative profile defaults", () => {
+  assertEquals(SPEC_DEFAULTS.mappingCodeFhirStamp, "inherit");
+  assertEquals(SPEC_DEFAULTS.narrativeEntryScope, "section");
+  assertEquals(SPEC_DEFAULTS.narrativeDeviceColumn, "reference");
+  assertEquals(SPEC_DEFAULTS.emptyNarrative, "omit");
+  assertEquals(SPEC_DEFAULTS.narrativeXml, "strip");
+  assertEquals(OPENFHIR_COMPAT.mappingCodeFhirStamp, "inherit");
+  assertEquals(OPENFHIR_COMPAT.narrativeEntryScope, "section");
+  assertEquals(OPENFHIR_COMPAT.narrativeDeviceColumn, "reference");
+  assertEquals(OPENFHIR_COMPAT.emptyNarrative, "omit");
+  assertEquals(OPENFHIR_COMPAT.narrativeXml, "strip");
+});

@@ -151,9 +151,41 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
   /**
    * D65 (toFhir `generateNarrative`): when generation throws. `error` (spec default): the exception
    * propagates (fail loud). `skip` (openFHIR: catch and continue): warning `fc-engine-narrative`,
-   * rule writes nothing.
+   * rule writes nothing. Empty resource lists are D83 (`emptyNarrative`), not this switch.
    */
   narrativeFailure?: "error" | "skip";
+  /**
+   * D80 (toFhir `mappingCode` writes): whether parent `fhirCondition` `where()` stamps apply.
+   * `inherit` (spec default): restamp the write path so a section-slot narrative lands on the
+   * owning `Composition.section`. `bare`: write at the bare relative path with the openEHR
+   * occurrence only (previous bug: every `section.text` hit occurrence 0).
+   */
+  mappingCodeFhirStamp?: "inherit" | "bare";
+  /**
+   * D81 (toFhir `generateNarrative(entry, …)`): how `entry` references are resolved.
+   * `section` (spec default): resolve `section.entry[].reference` against Bundle `fullUrl` / id,
+   * scoped to the owning section. `bundle`: fall back to a whole-bundle profile scan when the
+   * section has no resolvable entries (previous bug: Device table picked up unrelated Devices).
+   */
+  narrativeEntryScope?: "section" | "bundle";
+  /**
+   * D82 (toFhir `generateNarrative` hapi-table devices column): `DeviceUseStatement.device` is a
+   * Reference. `reference` (spec default): resolve it, then prefer `Device.deviceName`, then
+   * `Device.type`; only `DeviceUseStatement` rows. `codeable`: treat `device` as a CodeableConcept
+   * (previous bug) and may include bare `Device` rows via the profile filter.
+   */
+  narrativeDeviceColumn?: "reference" | "codeable";
+  /**
+   * D83 (toFhir `generateNarrative` with `narrativeFailure: 'error'`): empty resource list.
+   * `omit` (spec default): write nothing and push warning `fc-engine-narrative`. `placeholder`:
+   * write `<h5>…</h5><p/>` with no diagnostic (previous behaviour).
+   */
+  emptyNarrative?: "omit" | "placeholder";
+  /**
+   * D84 (toFhir narrative XHTML): characters illegal in XML 1.0 (e.g. U+0001). `strip` (spec
+   * default): drop them before entity-escaping. `keep`: only entity-escape `&<>"`.
+   */
+  narrativeXml?: "strip" | "keep";
   /**
    * D66 (toFhir dosage `ratio_to_dosage*`): when openEHR rate units are outside the KDS allow-list
    * (`l/h`, `ml/h`, `ml/s`, `ml/min`). `any` (spec default): still emit the Ratio.
@@ -352,6 +384,11 @@ export type EngineProfileKeys =
   | "terminologyIdFormat"
   | "narrativeStyle"
   | "narrativeFailure"
+  | "mappingCodeFhirStamp"
+  | "narrativeEntryScope"
+  | "narrativeDeviceColumn"
+  | "emptyNarrative"
+  | "narrativeXml"
   | "dosageRateUnits"
   | "snomedVersionUri"
   | "inventCodingDisplay"
@@ -465,6 +502,16 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   narrativeStyle: "minimal",
   // D65
   narrativeFailure: "error",
+  // D80
+  mappingCodeFhirStamp: "inherit",
+  // D81
+  narrativeEntryScope: "section",
+  // D82
+  narrativeDeviceColumn: "reference",
+  // D83
+  emptyNarrative: "omit",
+  // D84
+  narrativeXml: "strip",
   // D66
   dosageRateUnits: "any",
   // D71
@@ -565,6 +612,12 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   narrativeStyle: "hapi-table",
   // D65: GenerateNarrativeCustomMapping catches and continues
   narrativeFailure: "skip",
+  // D80–D84: same corrected defaults as spec (openFHIR oracle matches the fixed behaviour)
+  mappingCodeFhirStamp: "inherit",
+  narrativeEntryScope: "section",
+  narrativeDeviceColumn: "reference",
+  emptyNarrative: "omit",
+  narrativeXml: "strip",
   // D66: DosageCustomMappings.ALLOWED_RATE_UNITS
   dosageRateUnits: "kds",
   // D71: observed — FHIR Coding.version URI becomes the date only in TERMINOLOGY_ID
