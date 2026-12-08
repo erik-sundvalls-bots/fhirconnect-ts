@@ -19,11 +19,14 @@ export async function runGoldenReplay(
       `golden corpus problems (${problems.length}): ${problems.slice(0, 5).join("; ")}`,
     );
   }
+  // Tag intentional spec-vs-oracle divergences only for the spec engine profile.
+  const tagExpected = /:spec$/.test(adapter.name) || adapter.name === "fhirconnect-ts:spec";
   const { cases, crashed } = await runJobs(
     jobs,
     adapter,
     profile,
     (job) => job.expected ?? {},
+    tagExpected,
   );
   return aggregate("golden", adapter.name, profile, cases, crashed);
 }

@@ -71,12 +71,17 @@ function pct(n: number): string {
 }
 
 function summaryTable(m: MatrixReport): string {
+  const expected = m.expectedDivergences
+    ? `\n\nExpected spec divergences (excluded from failed): **${m.expectedDivergences}** ` +
+      `(see \`packages/bench/expected_spec_divergences.ts\`).`
+    : "";
   return [
     `| cases | failed | crashed | mean recall | mean precision | mean F1 | profile |`,
     `| ---: | ---: | ---: | ---: | ---: | ---: | --- |`,
     `| ${m.n} | ${m.failed} | ${m.crashed} | ${pct(m.meanRecall)} | ${pct(m.meanPrecision)} | ${
       pct(m.meanF1)
     } | ${m.profile} |`,
+    expected,
   ].join("\n");
 }
 

@@ -113,8 +113,15 @@ export class Tables {
       return undefined;
     }
     const asResource = want && row[0].includes("Resource") && RES.has(want);
+    // FHIR `markdown` is a string primitive for JSON; codecs register `string`, so ofType(string)
+    // on Annotation.text / similar must be accepted.
+    const stringy = (a: string, b: string) =>
+      (a === "string" && b === "markdown") || (a === "markdown" && b === "string");
     const type0 = want ?? row[0][0];
-    if (want && !asResource && !row[0].includes(want)) {
+    if (
+      want && !asResource && !row[0].includes(want) &&
+      !row[0].some((t) => stringy(t, want))
+    ) {
       throw new FhirError("fc-fhir-choice-type", `${type}.${rel} does not allow ${want}`);
     }
     return {

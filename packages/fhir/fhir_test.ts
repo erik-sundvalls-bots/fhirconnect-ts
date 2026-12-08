@@ -118,6 +118,17 @@ Deno.test("builder: fails loudly", () => {
   assertThrows(() => b.create("Nope"), FhirError);
 });
 
+Deno.test("builder: markdown Annotation.text accepts ofType(string)", async () => {
+  const m = await loadFhirModel({ resourceTypes: ["Procedure"] });
+  const b = m.builder({ idStrategy: "none" });
+  const p = b.create("Procedure");
+  b.set(p, "note.text.ofType(string)", "post-op note");
+  assertEquals(
+    ((b.resources()[0] as unknown) as { note: { text: string }[] }).note[0].text,
+    "post-op note",
+  );
+});
+
 Deno.test("builder: ids (D13) and links", () => {
   const mk = (o: Parameters<typeof model.builder>[0]) => {
     const b = model.builder(o);
