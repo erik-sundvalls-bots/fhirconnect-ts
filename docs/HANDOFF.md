@@ -221,7 +221,14 @@ Research cross-check: [#2](https://github.com/erik-sundvalls-bots/fhirconnect-ts
 - **D71** `snomedVersionUri`: `keep` (spec) vs `date` (openFHIR strips `http://snomed.info/sct/{edition}/version/{YYYYMMDD}` to `YYYYMMDD`).
 - **D32** is a real option: `inventCodingDisplay: 'omit' | 'value'` (was hard-coded on `profile === "openfhir-compat"`).
 - **Laborbericht at0015**: `reference` (and `link`) resolve `#id` against `contained` resources, so `CLUSTER.specimen` / Collection date-time is written. A `link` child that sees the resolved resource as `$fhirRoot` is treated as already resolved (not a missing Reference).
-- Golden bench before (`main` @ #41: spec 0.635 / compat 0.813 / matrix 0.348) → after: *re-measured after rebase; see pins in `harness_test.ts`*.
+- Golden bench before (`main` @ #41) → after rebase:
+
+| engine profile | mean F1 | `tofhir` F1 | `toopenehr` F1 | failed jobs |
+|---|---|---|---|---|
+| `spec` | 0.635 → **0.663** | 0.649 | 0.628 → **0.671** | 294 → **285** |
+| `openfhir-compat` | 0.813 → **0.847** | 0.802 | 0.819 → **0.871** | 0 → **0** |
+
+  `bench:matrix` vs oracle (spec): F1 0.348 → **0.371**, ok **276**/561.
 
 ## Critical path
 
