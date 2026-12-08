@@ -145,8 +145,8 @@ export class Builder implements FhirBuilder {
     this.assign(t, value, path);
   }
 
-  link(from: FhirNodeHandle, path: string, to: FhirNodeHandle): void {
-    const t = this.walk(from as Handle, path, []);
+  link(from: FhirNodeHandle, path: string, to: FhirNodeHandle, occurrence: number[] = []): void {
+    const t = this.walk(from as Handle, path, [...occurrence]);
     if (!t.obj || t.ctx?.type !== "Reference") {
       throw new FhirError("fc-fhir-link", `${path} is not a Reference element`);
     }

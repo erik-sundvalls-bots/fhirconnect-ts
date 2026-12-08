@@ -167,3 +167,10 @@ Deno.test("D90 codeFromHl7ValueSet defaults to none (strict)", () => {
   assertEquals(SPEC_DEFAULTS.codeFromHl7ValueSet, "none");
   assertEquals(OPENFHIR_COMPAT.codeFromHl7ValueSet, "none");
 });
+
+Deno.test("D91 textWithoutDisplay code is opt-in; D92 mappingCodeEmpty covers toOpenEhr", () => {
+  assertEquals(SPEC_DEFAULTS.textWithoutDisplay, "error");
+  assertEquals(OPENFHIR_COMPAT.textWithoutDisplay, "skip");
+  assertEquals(SPEC_DEFAULTS.mappingCodeEmpty, "error");
+  assertEquals(OPENFHIR_COMPAT.mappingCodeEmpty, "skip");
+});

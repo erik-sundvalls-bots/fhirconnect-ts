@@ -43,7 +43,7 @@ export interface FhirBuilder {
   ensure(h: FhirNodeHandle, path: string, occurrence?: number[]): FhirNodeHandle;
   set(h: FhirNodeHandle, path: string, value: Json): void;
   /** Add `reference` links between resources (spec `reference`). */
-  link(from: FhirNodeHandle, path: string, to: FhirNodeHandle): void;
+  link(from: FhirNodeHandle, path: string, to: FhirNodeHandle, occurrence?: number[]): void;
   bundle(type?: "collection" | "transaction" | "document"): FhirBundle;
   resources(): FhirResource[];
 }

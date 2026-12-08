@@ -69,11 +69,12 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
   /** D15: infer an omitted canonical-JSON `_type` where the RM attribute type is concrete. */
   inferImpliedType?: boolean;
   /**
-   * D38 (toOpenEhr): a FHIR Coding without `display` written to a DV_TEXT, whose `value` is
-   * mandatory. `error` (spec default): an error diagnostic. `skip` (openFHIR): the value is left
-   * out with a warning.
+   * D38 / D91 (toOpenEhr): a FHIR Coding without `display` written to a DV_TEXT, whose `value` is
+   * mandatory. `error` (spec default): an error diagnostic — `DV_TEXT.adoc` Coding table only pairs
+   * `display`→`value`. `skip` (openFHIR): the value is left out with a warning. `code` (D91): use
+   * `Coding.code` as `value` by analogy with `DV_CODED_TEXT.adoc` (`code` when `display` empty).
    */
-  textWithoutDisplay?: "error" | "skip";
+  textWithoutDisplay?: "error" | "skip" | "code";
   /**
    * D39 (toOpenEhr): where the terminology id of a FHIR `code` written to a DV_CODED_TEXT comes
    * from. `mapping` (spec default): only the mapping or a template value set that lists codes;
@@ -224,10 +225,12 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    */
   timingEventWhen?: "leaf" | "both";
   /**
-   * D68 (toFhir): a registered `mappingCode` whose `toFhir` returns false (children missing /
-   * value not convertible, e.g. `ratio_to_dosage` without a rate, `rangeToText` on a Quantity).
-   * `error` (spec default): error diagnostic `fc-engine-mapping-code` ("wrote nothing").
-   * `skip` (openFHIR): quiet continue (openFHIR returns null from DosageCustomMappings).
+   * D68 / D92: a registered `mappingCode` whose handler returns false (children missing /
+   * value not convertible) — toFhir (D68: e.g. `ratio_to_dosage` without a rate) and toOpenEhr
+   * (D92: e.g. `dosageDurationToAdministrationDuration` when Timing.repeat has no duration).
+   * Spec PROGRAMMED mappings (`concept-mappings.adoc`) are silent; `Fail.adoc` strictness targets
+   * mandatory cardinality, not optional Timing fields. `error` (spec default):
+   * `fc-engine-mapping-code` ("wrote nothing"). `skip` (openFHIR): quiet continue.
    */
   mappingCodeEmpty?: "error" | "skip";
   /**

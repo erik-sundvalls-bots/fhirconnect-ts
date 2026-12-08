@@ -300,3 +300,18 @@ Deno.test("D71: SNOMED Coding.version URI becomes the date in openfhir-compat", 
     JSON.stringify(tids),
   );
 });
+
+Deno.test("D25: Laborbericht toFhir fans out one Observation per analyte CLUSTER", async () => {
+  // FollowedBy.adoc: for 0..n parents, mappings run 0..n times; reference+slotArchetype must not
+  // collapse all analytes onto a single Observation.
+  const j = jobs.find((x) =>
+    x.direction === "tofhir" && x.corpus === "lib" && x.context.includes("laborbericht")
+  )!;
+  const r = await createFhirconnectAdapter({ profile: "spec", root }).run(j);
+  assert(r.output, r.error);
+  const types = at(r.output, "entry/resource/resourceType");
+  const observations = types.filter((t) => t === "Observation");
+  assertEquals(observations.length, 6);
+  const results = at(r.output, "entry/resource/result/reference");
+  assertEquals(results.length, 6);
+});
