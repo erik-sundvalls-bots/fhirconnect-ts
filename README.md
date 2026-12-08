@@ -1,59 +1,81 @@
 # fhirconnect-ts
 
-A TypeScript engine that executes [FHIRconnect](https://github.com/SevKohler/FHIRconnect-spec)
-v1.0.0 YAML mappings in both directions: openEHR Composition to FHIR R4 and back. It runs in Deno
-and in browsers, and is built on [ehrtslib](https://github.com/ErikSundvall/ehrtslib) and
-[fhirpath.js](https://github.com/HL7/fhirpath.js). Licence: Apache-2.0.
+TypeScript engine for bidirectional openEHR ↔ FHIR R4 conversion driven by
+[FHIRconnect](https://github.com/SevKohler/FHIRconnect-spec) v1.0.0 YAML mappings. Runs under Deno
+2.x and in the browser. Apache-2.0.
 
-**Status:** WP0–WP10 and the WP11 CLI are on `main`. A static browser demo lives under
-[`demo/`](demo/) (GitHub Pages workflow builds it). Full-corpus F1 is still rising (see
-[docs/HANDOFF.md](docs/HANDOFF.md)). The phased plan is in [docs/PLAN.md](docs/PLAN.md); the
-research and divergence table are in [docs/NOTES.md](docs/NOTES.md).
+**Status:** Library, CLI, and browser demo are on `main`. Against 561 public golden pairs, the
+`spec` profile scores mean F1 **0.789** (recall 0.803, precision 0.811); `openfhir-compat` scores
+**0.892**. Remaining gaps are documented divergences, not silent skips. Live demo:
+[erik-sundvalls-bots.github.io/fhirconnect-ts](https://erik-sundvalls-bots.github.io/fhirconnect-ts/).
 
-## Intended API
+## Install
 
-```ts
-import { compile } from "@fhirconnect/compile";
-import { toFhir, toOpenEhr } from "@fhirconnect/engine";
+Nothing is published to npm or JSR. Use the GitHub tree (clone or a Deno import map):
 
-const { program } = compile(mappingSet, "my.context", templateIndex);
-const { bundle, diagnostics } = toFhir(composition, program!, { profile: "spec" });
-const { canonicalJson } = toOpenEhr(bundle, program!, templateIndex);
+```sh
+git clone https://github.com/erik-sundvalls-bots/fhirconnect-ts
+cd fhirconnect-ts
 ```
 
-Behaviour that differs between implementations (or where the spec is silent) is a named option; the
-defaults follow the spec. `profile: "openfhir-compat"` switches those options to match openFHIR.
+Or point an import map at the repo (pin a commit SHA in production):
 
-## Layout
+```json
+{
+  "imports": {
+    "@fhirconnect/engine": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/engine/mod.ts",
+    "@fhirconnect/compile": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/compile/mod.ts",
+    "@fhirconnect/model": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/model/mod.ts",
+    "@fhirconnect/openehr": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/openehr/mod.ts",
+    "@fhirconnect/fhir": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/fhir/mod.ts",
+    "@fhirconnect/datatypes": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/datatypes/mod.ts",
+    "@fhirconnect/schema": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/schema/mod.ts"
+  }
+}
+```
 
-| Path                 | Purpose                                                        |
-| -------------------- | -------------------------------------------------------------- |
-| `packages/model`     | mapping AST, YAML loader, schema validation (WP1)              |
-| `packages/compile`   | resolver and compiler to an immutable program (WP2)            |
-| `packages/openehr`   | template index, reader and builder over ehrtslib (WP3, WP4)    |
-| `packages/fhir`      | FHIR reader (fhirpath.js), builder, Bundle assembly (WP5)      |
-| `packages/datatypes` | openEHR data type <-> FHIR type codecs (WP6)                   |
-| `packages/engine`    | `toFhir`, `toOpenEhr`, options, hooks (WP7, WP8, WP10)         |
-| `packages/bench`     | differential benchmark harness (WP9)                           |
-| `packages/cli`       | Deno CLI (WP11)                                                |
-| `demo/`              | Static browser demo + Pages build (WP11)                       |
-| `fixtures/golden`    | 561 openFHIR oracle input/output pairs, REST and spec examples |
-| `bench/`, `oracle/`  | Phase-0 tooling that produced the fixtures (Python, Java)      |
+## Quickstart
+
+```ts
+import { parseMappingFile } from "@fhirconnect/model";
+import { compile } from "@fhirconnect/compile";
+import { indexOptXml } from "@fhirconnect/openehr";
+import { initEngine, toFhir, toOpenEhr } from "@fhirconnect/engine";
+
+const opt = indexOptXml(await Deno.readTextFile("template.opt"));
+const files = [/* parseMappingFile(path, yaml) for every mapping in the set */];
+const { program, diagnostics } = compile({ files }, "my.context", opt);
+await initEngine({ resourceTypes: "*" }); // once per process
+
+const fhir = toFhir(composition, program!, { profile: "spec", template: opt });
+const openEhr = toOpenEhr(fhir.bundle, program!, opt, { profile: "spec" });
+```
+
+## Profiles, options, divergences
+
+- **`spec`** (default): follow the published mapping grammar; missing data is an error.
+- **`openfhir-compat`**: same engine with documented lenient defaults for oracle comparison.
+
+Every silent/ambiguous point in the grammar is a named option (D-ids). Profiles only flip those
+knobs; you can override any option per call. Full table (generated, CI-checked):
+[docs/divergences.md](docs/divergences.md).
+
+## CLI and demo
+
+```sh
+deno task cli -- check --models DIR --context FILE --opt FILE
+deno task cli -- run --direction toopenehr --models DIR --context FILE --opt FILE --input in.json
+deno task demo:serve   # local UI on :4173
+```
+
+Demo: https://erik-sundvalls-bots.github.io/fhirconnect-ts/
 
 ## Development
 
 ```sh
-deno task ci          # fmt, lint, check, test, golden, bench slice, size, demo smoke
-deno task demo:serve  # build demo/dist and serve on :4173
-deno task cli -- help
+deno task ci              # fmt, lint, check, test, golden, bench, size, demo, divergences
+deno task divergences     # regenerate docs/divergences.md
+deno task bench:perf      # warm/cold ms + engine bundle gzip (no gate)
 ```
 
-Requires Deno 2.x and network access (ehrtslib is imported from a CDN at a pinned release/tag, set
-in `deno.json`).
-
-## Test data and licences
-
-Fixtures come from public Apache-2.0 projects (see [NOTICE](NOTICE) and
-[fixtures/README.md](fixtures/README.md)). Golden outputs are what openFHIR produced ("oracle
-output"), not necessarily what the spec requires. No code or fixtures from BUSL-licensed projects
-are included, and none may be copied in.
+Requires Deno 2.x. Fixtures are public Apache-2.0 data only (see [NOTICE](NOTICE)).

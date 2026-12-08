@@ -34,7 +34,7 @@
   "nodeModulesDir": "auto",
   "tasks": {
     "fmt": "deno fmt",
-    "ci": "deno fmt --check && deno lint && deno task check && deno task test && deno task golden:check && deno task bench -- --golden-only && deno task size && deno task demo:smoke",
+    "ci": "deno fmt --check && deno lint && deno task check && deno task test && deno task golden:check && deno task bench -- --golden-only && deno task size && deno task demo:smoke && deno task divergences -- --check",
     "check": "deno check packages/*/mod.ts packages/cli/main.ts packages/*/*_test.ts packages/bench/**/*.ts tools/*.ts demo/src/*.ts demo/build.ts demo/build_test.ts",
     "test": "deno test -A packages demo/build_test.ts",
     "size": "deno run -A tools/size.ts",
@@ -42,6 +42,8 @@
     "bench": "deno run -A packages/bench/run.ts",
     "bench:stage": "deno run -A packages/bench/stage_mappings.ts",
     "bench:matrix": "deno run -A packages/bench/run_matrix.ts",
+    "bench:perf": "deno run -A packages/bench/perf.ts",
+    "divergences": "deno run -A tools/divergences.ts",
     "cli": "deno run -A packages/cli/main.ts",
     "demo:build": "deno run -A demo/build.ts",
     "demo:smoke": "deno test -A demo/build_test.ts",

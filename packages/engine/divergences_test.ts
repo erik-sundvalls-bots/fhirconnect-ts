@@ -1,4 +1,10 @@
 import { assertEquals } from "@std/assert";
+import {
+  DIVERGENCE_REGISTRY,
+  divergenceCatalog,
+  renderDivergencesMarkdown,
+} from "./divergences.ts";
+import { SPEC_DEFAULTS } from "./types.ts";
 
 /** Isolate the docs/NOTES.md §6 divergence table (stops before the next `##` heading). */
 function section6(notes: string): string {
@@ -61,4 +67,25 @@ Deno.test("docs/NOTES.md §6 D-ids are unique, and SPEC_DEFAULTS/OPENFHIR_COMPAT
       `${name} references D-ids not in the docs/NOTES.md §6 table: ${missing.join(", ")}`,
     );
   }
+});
+
+Deno.test("divergence registry covers every SPEC_DEFAULTS key except profile", () => {
+  const keys = Object.keys(SPEC_DEFAULTS).filter((k) => k !== "profile").sort();
+  const reg = [...DIVERGENCE_REGISTRY.map((r) => r.option)].sort();
+  assertEquals(reg, keys);
+  assertEquals(new Set(DIVERGENCE_REGISTRY.map((r) => r.id)).size, DIVERGENCE_REGISTRY.length);
+});
+
+Deno.test("divergence catalogue fills live profile defaults", () => {
+  const rows = divergenceCatalog();
+  assertEquals(rows.length, DIVERGENCE_REGISTRY.length);
+  assertEquals(rows.find((r) => r.option === "unresolvedName")?.specDefault, "error");
+  assertEquals(rows.find((r) => r.option === "unresolvedName")?.compatValue, "skip");
+});
+
+Deno.test("renderDivergencesMarkdown includes header and D39", () => {
+  const md = renderDivergencesMarkdown();
+  assertEquals(md.startsWith("# Divergence reference\n"), true);
+  assertEquals(md.includes("| D39 |"), true);
+  assertEquals(md.includes("`codeTerminology`"), true);
 });
