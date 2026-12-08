@@ -20,28 +20,40 @@
         Run public FHIRconnect examples in either direction. Spec and openFHIR-compat profiles.
         No data leaves this page.
       </p>
+        <nav class="top-links" aria-label="Documentation links">
+          <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts#readme">README</a>
+          <a href="./profiles.html">Documentation</a>
+          <a href="./divergences.html">Divergence table</a>
+        </nav>
       </div>
     </header>
 
     <main>
       <section class="controls" aria-label="Run controls">
-        <label>
-        Example
-        <select id="example"></select>
-      </label>
+        <div class="field field-example">
+          <label for="example">Example</label>
+          <select id="example"></select>
+        </div>
         <p id="example-desc" class="hint"></p>
-        <label>
-        Direction
-        <select id="direction"></select>
-      </label>
-        <label>
-        Engine profile
-        <select id="profile">
-          <option value="spec">spec</option>
-          <option value="openfhir-compat">openfhir-compat</option>
-        </select>
-      </label>
-        <button type="button" id="run">Run</button>
+        <div class="field field-direction">
+          <label for="direction">Direction</label>
+          <select id="direction"></select>
+        </div>
+        <div class="field field-profile">
+          <span class="field-label">
+            <label for="profile">Engine profile</label>
+            <a
+              class="info-btn"
+              href="./profiles.html"
+              aria-label="About engine profiles"
+              title="About engine profiles">i</a>
+          </span>
+          <select id="profile">
+            <option value="spec">spec</option>
+            <option value="openfhir-compat">openfhir-compat</option>
+          </select>
+        </div>
+        <button type="button" id="run" class="run-btn">Run</button>
         <p id="status" class="status" data-kind="ok">Starting…</p>
       </section>
 
@@ -80,7 +92,10 @@
     <footer>
       <p>
       Public Apache-2.0 fixtures only. Library code is separate from this demo folder.
-      Source: <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts">fhirconnect-ts</a>.
+      Source and <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts#readme">README</a>:
+      <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts">fhirconnect-ts</a>.
+      Docs: <a href="./profiles.html">profiles</a> ·
+      <a href="./divergences.html">divergence table</a>.
     </p>
     </footer>
 
