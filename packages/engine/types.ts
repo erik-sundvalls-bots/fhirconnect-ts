@@ -432,6 +432,32 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * leave it to the caller (`compositionDefaults.startTime`). `now` (openFHIR): the current time.
    */
   defaultStartTime?: "omit" | "now";
+  /**
+   * D145 (compile): COMPOSITION `slotArchetype` at `/` whose `openEhrConfig.archetype` differs
+   * from the template root. `strict` (spec default): skip; `root-fallback` (openFHIR): bind `/`.
+   */
+  compositionSlotArchetype?: "strict" | "root-fallback";
+  /**
+   * D146 (datatypes): `DV_IDENTIFIER.assigner` ↔ `Reference` format. `spec` (default): `display`
+   * plain string on toFhir; `openfhir` (`compat`): split `system::value` into `assigner.identifier` + `display`.
+   */
+  identifierAssignerFormat?: "spec" | "openfhir";
+  /**
+   * D147 (toOpenEhr): `Quantity.unit` → `DV_QUANTITY.units_display_name`. `copy` (spec default)
+   * or `omit` (`openfhir-compat`).
+   */
+  quantityUnitsDisplayName?: "copy" | "omit";
+  /**
+   * D148 (toFhir): fallback to `PARTY_IDENTIFIED.external_ref.id.value` (with `identifiers[0]`
+   * issuer/assigner) when `identifiers[0]` lacks `id` (FLAT `identifiers_assigner` + `id`).
+   */
+  partyIdentifiedExternalRef?: "spec" | "fallback";
+  /**
+   * D149 (toOpenEhr): openFHIR placeholder defaults on unmapped INSTRUCTION fields (`narrative`
+   * `<none>`, `activities[].timing` `R1`/`timing`, and `action_archetype_id` wildcard).
+   * `omit` (spec default) or `openfhir` (`compat`).
+   */
+  instructionDefaults?: "omit" | "openfhir";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /**
@@ -590,7 +616,12 @@ export type EngineProfileKeys =
   | "dateOnlyDateTime"
   | "parentValue"
   | "openehrRubric"
-  | "defaultStartTime";
+  | "defaultStartTime"
+  | "compositionSlotArchetype"
+  | "identifierAssignerFormat"
+  | "quantityUnitsDisplayName"
+  | "partyIdentifiedExternalRef"
+  | "instructionDefaults";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -779,6 +810,16 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   openehrRubric: "mapping",
   // D144: no invented clock values
   defaultStartTime: "omit",
+  // D145: require exact COMPOSITION archetype match at /
+  compositionSlotArchetype: "strict",
+  // D146: spec assigner format (display plain string on toFhir)
+  identifierAssignerFormat: "spec",
+  // D147: preserve Quantity.unit as units_display_name when distinct from code
+  quantityUnitsDisplayName: "copy",
+  // D148: require DV_IDENTIFIER.id rather than falling back to external_ref
+  partyIdentifiedExternalRef: "spec",
+  // D149: no placeholder defaults on unmapped INSTRUCTION fields
+  instructionDefaults: "omit",
 };
 
 /**
@@ -933,6 +974,16 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   openehrRubric: "terminology",
   // D144: observed — unmapped start_time is the wall clock (Person, Vitalstatus, EHDS lab)
   defaultStartTime: "now",
+  // D145: KDS_laborauftrag Composition slot archetype id mismatch (COMPOSITION.ServiceRequest.v1 vs request.v1)
+  compositionSlotArchetype: "root-fallback",
+  // D146: openFHIR Reference(Organization) assigner.identifier + display
+  identifierAssignerFormat: "openfhir",
+  // D147: observed — oracle omits units_display_name on DV_QUANTITY (NEWS2, lab)
+  quantityUnitsDisplayName: "omit",
+  // D148: simple-blood-pressure other_participations external_ref.id + assigner fallback
+  partyIdentifiedExternalRef: "fallback",
+  // D149: KDS_laborauftrag INSTRUCTION placeholder defaults (<none>, R1, /.*/)
+  instructionDefaults: "openfhir",
 };
 
 /** Profile constants for `options.profile`. */

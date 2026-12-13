@@ -170,6 +170,7 @@ function fhirTypeOf(v: unknown): string | undefined {
   }
   for (
     const t of [
+      "HumanName",
       "CodeableConcept",
       "Coding",
       "Quantity",
@@ -218,8 +219,14 @@ function looksLike(t: string, v: unknown): boolean {
       return typeof v === "number" && Number.isInteger(v);
     case "decimal":
       return typeof v === "number";
+    case "HumanName":
+      return typeof v === "object" &&
+        ("family" in o || "given" in o || "prefix" in o || "suffix" in o);
     case "CodeableConcept":
-      return typeof v === "object" && ("coding" in o || ("text" in o && !("value" in o)));
+      return typeof v === "object" &&
+        ("coding" in o ||
+          ("text" in o && !("value" in o) && !("family" in o) && !("given" in o) &&
+            !("prefix" in o) && !("suffix" in o)));
     case "Coding":
       return typeof v === "object" && ("code" in o || "system" in o || "display" in o) &&
         !("coding" in o) && !("value" in o);

@@ -200,3 +200,16 @@ Deno.test("D93–D96 bottom-context options", () => {
   assertEquals(OPENFHIR_COMPAT.partyIdentifiedIdentifier, "pair");
   assertEquals(OPENFHIR_COMPAT.eventEffective, "period-when-width");
 });
+
+Deno.test("D145–D149 issue #63 compat options", () => {
+  assertEquals(SPEC_DEFAULTS.compositionSlotArchetype, "strict");
+  assertEquals(SPEC_DEFAULTS.identifierAssignerFormat, "spec");
+  assertEquals(SPEC_DEFAULTS.quantityUnitsDisplayName, "copy");
+  assertEquals(SPEC_DEFAULTS.partyIdentifiedExternalRef, "spec");
+  assertEquals(SPEC_DEFAULTS.instructionDefaults, "omit");
+  assertEquals(OPENFHIR_COMPAT.compositionSlotArchetype, "root-fallback");
+  assertEquals(OPENFHIR_COMPAT.identifierAssignerFormat, "openfhir");
+  assertEquals(OPENFHIR_COMPAT.quantityUnitsDisplayName, "omit");
+  assertEquals(OPENFHIR_COMPAT.partyIdentifiedExternalRef, "fallback");
+  assertEquals(OPENFHIR_COMPAT.instructionDefaults, "openfhir");
+});

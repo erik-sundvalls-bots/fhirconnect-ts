@@ -383,3 +383,68 @@ Deno.test("D141: a followedBy parent on an ELEMENT writes its value to FHIR (map
   assert(await ids("spec"));
   assert(!(await ids("spec", true)));
 });
+
+Deno.test("#63: simple-blood-pressure keeps both focus items, performer display, and D148 identifier", async () => {
+  const j = jobs.find((x) =>
+    x.direction === "tofhir" && x.context.includes("simple-blood-pressure")
+  )!;
+  const r = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  assert(r.output, r.error);
+  const obs = ((r.output as { entry: Array<{ resource: Record<string, unknown> }> }).entry ?? [])
+    .find((e) => e.resource?.resourceType === "Observation")?.resource;
+  assertEquals(obs?.performer, [{ display: "John Doe" }]);
+  assertEquals(obs?.focus, [
+    { identifier: { system: "assigner0", value: "value0" }, display: "name0" },
+    { identifier: { system: "assigner1", value: "value1" }, display: "name1" },
+  ]);
+});
+
+Deno.test("#63: NEWS2 emits category on every Observation, D72 unit/code, and D94 percent Quantity", async () => {
+  const j = jobs.find((x) => x.direction === "tofhir" && x.context.includes("NEWS2"))!;
+  const r = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  assert(r.output, r.error);
+  const entries = ((r.output as { entry: Array<{ resource: Record<string, unknown> }> }).entry ??
+    []).map((e) => e.resource);
+  assertEquals(entries.length, 7);
+  for (const res of entries) {
+    assert(
+      Array.isArray(res.category) && res.category.length > 0,
+      "every Observation has category",
+    );
+  }
+  const spo2 = entries.find((e) => JSON.stringify(e.code).includes("103228002")) as {
+    valueQuantity?: { unit?: string; code?: string; extension?: unknown[] };
+  } | undefined;
+  assertEquals(spo2?.valueQuantity?.unit, "percent");
+  assertEquals(spo2?.valueQuantity?.code, "%");
+  assert(
+    JSON.stringify(spo2?.valueQuantity?.extension).includes("proportion-kind"),
+  );
+  const news2 = entries.find((e) => JSON.stringify(e.code).includes("1104051000000101")) as {
+    component?: Array<{ valueQuantity?: { unit?: string; code?: string } }>;
+  } | undefined;
+  assert(news2?.component?.some((c) => c.valueQuantity?.unit && c.valueQuantity?.code));
+});
+
+Deno.test("#63: KDS_laborauftrag D145/D146/D149, HumanName, and unidirectional Practitioner skip", async () => {
+  const jFhir = jobs.find((x) =>
+    x.direction === "tofhir" && x.corpus === "core" && x.context.includes("KDS_laborauftrag")
+  )!;
+  const rFhir = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(jFhir);
+  assert(rFhir.output, rFhir.error);
+  const types = at(rFhir.output, "entry/resource/resourceType");
+  assertEquals(types.includes("Practitioner"), false);
+
+  const jOpen = jobs.find((x) =>
+    x.direction === "toopenehr" && x.corpus === "core" && x.context.includes("KDS_laborauftrag") &&
+    x.inputPath.includes("patient-10-labrequest-1")
+  );
+  if (jOpen) {
+    const rOpen = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(jOpen);
+    assert(rOpen.output, rOpen.error);
+    const s = JSON.stringify(rOpen.output);
+    assert(s.includes("Rahel Hirsch"), "HumanName should map to CLUSTER.organisation");
+    assert(s.includes("<none>"), "D149 narrative default");
+    assert(s.includes('"action_archetype_id":"/.*/"'), "D149 action_archetype_id default");
+  }
+});

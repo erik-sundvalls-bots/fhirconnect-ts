@@ -311,6 +311,10 @@ export function runToFhir(
       (options.proportionQuantity ?? defaults.proportionQuantity) === "percent",
     partyIdentifiedIdentifier:
       (options.partyIdentifiedIdentifier ?? defaults.partyIdentifiedIdentifier) === "pair",
+    identifierAssignerOpenFhir:
+      (options.identifierAssignerFormat ?? defaults.identifierAssignerFormat) === "openfhir",
+    partyIdentifiedExternalRefFallback:
+      (options.partyIdentifiedExternalRef ?? defaults.partyIdentifiedExternalRef) === "fallback",
     dataPath,
   });
 
@@ -433,7 +437,19 @@ export function runToFhir(
   const canonicalValue = asCanonical;
   const rel = (fhirPath: string, rt: string = resourceType) =>
     fhirPath === rt ? "" : fhirPath.startsWith(`${rt}.`) ? fhirPath.slice(rt.length + 1) : fhirPath;
-  const manualCount = new Map<string, number>();
+  const manualCount = new WeakMap<object, Map<string, number>>();
+  const nextManualCount = (rh: ReturnType<typeof b.create>, target: string): number => {
+    const key = ((rh as { rec?: object }).rec ?? rh) as object;
+    let m = manualCount.get(key);
+    if (!m) {
+      m = new Map();
+      manualCount.set(key, m);
+    }
+    const n = m.get(target) ?? 0;
+    m.set(target, n + 1);
+    return n;
+  };
+  const fanOutOccs = new WeakMap<object, Map<string, number>>();
   const periods = new Map<string, Map<string, { r: Rule; target: string; all: OpenEhrValue[] }>>();
   const parents = new Set((program.rules as Rule[]).map((r) => r.parent).filter(Boolean));
   const parentValueMode = options.parentValue ?? defaults.parentValue;
@@ -952,8 +968,7 @@ export function runToFhir(
       });
       if (entries.length === 0) continue;
       // several manual rules on one repeating target append (distinct elements), D20-style merge only within a rule
-      const n = manualCount.get(target) ?? 0;
-      manualCount.set(target, n + 1);
+      let n: number | undefined;
       // FollowedBy.adoc: a manual block below a repeating parent runs once per parent occurrence
       // (one `code.coding` per component), the same occurrence its leaf siblings write.
       // Only constant stamps: entries selected by an openEHR value pick their own occurrence.
@@ -966,9 +981,19 @@ export function runToFhir(
         ? gateNodes.map((_, i) => i)
         : [0];
       for (const occ of occs) {
+        n ??= nextManualCount(handleFor(r), target);
         for (const e of entries) {
           try {
-            const h = b.ensure(handleFor(r), [target, e.path].filter(Boolean).join("."), [occ, n]);
+            const ep = e.path ?? "";
+            const mp =
+              ep === "$fhirRoot" || ep.startsWith("$fhirRoot.") || ep.startsWith("$fhirRoot[")
+                ? (target
+                  ? `${target}${ep.slice("$fhirRoot".length)}`
+                  : ep.slice("$fhirRoot".length).replace(/^\./, ""))
+                : ep === "$resource" || ep.startsWith("$resource.") || ep.startsWith("$resource[")
+                ? ep.slice("$resource".length).replace(/^\./, "")
+                : [target, ep].filter(Boolean).join(".");
+            const h = b.ensure(handleFor(r), mp, [occ, n]);
             b.set(h, "", e.value as never);
             markWrote(r);
           } catch (err) {
@@ -1066,11 +1091,22 @@ export function runToFhir(
         ...candidates.filter((t) => t !== "Period"),
       ];
     }
+    // D94: percent DV_PROPORTION -> Quantity before Ratio when proportionQuantity is "percent".
+    if (
+      !fixed && rm === "DV_PROPORTION" && isRec(dv) &&
+      (dv.type === 2 || dv.type === "percent") &&
+      (options.proportionQuantity ?? defaults.proportionQuantity) === "percent"
+    ) {
+      candidates = [
+        ...candidates.filter((t) => t === "Quantity"),
+        ...candidates.filter((t) => t !== "Quantity"),
+      ];
+    }
     // D25: under a reference fan-out, each parent occurrence owns a resource; leaf fields are
     // singular on that resource (do not index code[i] across analytes onto one Observation).
     const refOwner = ownerOf(r);
     let fanOut = false;
-    if (refOwner && perParent) {
+    if (refOwner && perParent && !pass?.nested) {
       let drive: Rule | undefined = refOwner.parent ? byId.get(refOwner.parent) : undefined;
       while (
         drive &&
@@ -1085,10 +1121,22 @@ export function runToFhir(
       const typed = pre ? `${pre[1]}.ofType(${t})` : `${target}.ofType(${t})`;
       // convert first: a referenced resource is only created once a value is actually written
       const out = defaultRegistry.get(rm, t)!.toFhir(dv, cctx(r.openehrPath));
+      let fanOutState: { map: Map<string, number>; occ: number } | undefined;
       if (out.ok) {
         try {
           // D67 both: if timingToDaily already filled `when`, append rather than overwrite.
-          let writeOcc = fanOut ? 0 : occ;
+          let writeOcc = occ;
+          if (fanOut) {
+            const rh = handleFor(r, node);
+            const hKey = ((rh as { rec?: object }).rec ?? rh) as object;
+            let ruleCounts = fanOutOccs.get(hKey);
+            if (!ruleCounts) {
+              ruleCounts = new Map();
+              fanOutOccs.set(hKey, ruleCounts);
+            }
+            writeOcc = ruleCounts.get(r.id) ?? 0;
+            fanOutState = { map: ruleCounts, occ: writeOcc };
+          }
           if (
             (options.timingEventWhen ?? defaults.timingEventWhen) === "both" &&
             t === "code" &&
@@ -1143,6 +1191,7 @@ export function runToFhir(
           for (const c of (v.coding as Obj[] | undefined) ?? []) c.display ??= dv.value;
         }
         b.set(handle!, "", v as never);
+        if (fanOutState) fanOutState.map.set(r.id, fanOutState.occ + 1);
         markWrote(r);
         done = true;
         break;

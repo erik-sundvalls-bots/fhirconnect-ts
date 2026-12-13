@@ -67,6 +67,14 @@ export interface CompileOptions {
    * `fan-out` (legacy): previous behaviour — compile under `scope.archetypeRoot`.
    */
   slotNameMismatch?: "skip" | "fan-out";
+  /**
+   * D145: a `slotArchetype` mapping a COMPOSITION subtype at `/` (`$composition`) whose
+   * `openEhrConfig.archetype` differs from the template's composition root archetype (e.g.
+   * KDS_laborauftrag's `COMPOSITION.ServiceRequest.v1` vs `COMPOSITION.request.v1`).
+   * `strict` (spec default): skip the model with `fc-compile-archetype-not-in-template`.
+   * `root-fallback` (openFHIR): warn and bind at `/`.
+   */
+  compositionSlotArchetype?: "strict" | "root-fallback";
 }
 
 /**

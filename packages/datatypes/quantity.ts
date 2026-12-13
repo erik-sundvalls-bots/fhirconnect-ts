@@ -90,7 +90,10 @@ export const quantityQuantity: Codec<Rec, Rec> = {
         );
       } else out.units_system = f.system;
     }
-    if (str(f.code) !== undefined && str(f.unit) !== undefined && f.unit !== f.code) {
+    if (
+      !ctx.omitQuantityUnitsDisplayName &&
+      str(f.code) !== undefined && str(f.unit) !== undefined && f.unit !== f.code
+    ) {
       out.units_display_name = f.unit;
     }
     if (str(f.comparator)) out.magnitude_status = f.comparator;
@@ -375,9 +378,13 @@ export const proportionQuantity: Codec<Rec, Rec> = {
     return ok(
       {
         value: d === 100 ? n : (n / d) * 100,
-        unit: "%",
+        unit: "percent",
         system: UCUM,
         code: "%",
+        extension: [{
+          url: "http://openfhir.org/StructureDefinition/proportion-kind",
+          valueString: String(kind),
+        }],
       },
       [lossy(ctx, "R03", "Quantity percent form (D94)", "info", "D94")],
     );
@@ -412,12 +419,18 @@ export const proportionQuantity: Codec<Rec, Rec> = {
         "D94",
       );
     }
+    const extKind = Array.isArray(f.extension)
+      ? f.extension.find((e) =>
+        isRec(e) && e.url === "http://openfhir.org/StructureDefinition/proportion-kind"
+      )
+      : undefined;
+    const kind = (isRec(extKind) ? kindOf(extKind.valueString) : undefined) ?? 2;
     const diags = [];
     if (str(f.system) !== undefined && f.system !== UCUM) {
       diags.push(lossy(ctx, "R03", "Quantity.system", "info", "D94"));
     }
     return ok(
-      { _type: "DV_PROPORTION", numerator: v, denominator: 100, type: 2 },
+      { _type: "DV_PROPORTION", numerator: v, denominator: 100, type: kind },
       diags,
     );
   },

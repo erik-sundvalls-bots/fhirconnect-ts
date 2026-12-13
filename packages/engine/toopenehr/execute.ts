@@ -196,6 +196,9 @@ export function toOpenEhrSlice(
     historyTimingFields: opt.historyTimingFields,
     proportionFromQuantity: opt.proportionQuantity === "percent",
     partyIdentifiedIdentifier: opt.partyIdentifiedIdentifier === "pair",
+    identifierAssignerOpenFhir: opt.identifierAssignerFormat === "openfhir",
+    omitQuantityUnitsDisplayName: opt.quantityUnitsDisplayName === "omit",
+    partyIdentifiedExternalRefFallback: opt.partyIdentifiedExternalRef === "fallback",
     dateOnlyMidnight: opt.dateOnlyDateTime === "midnight",
   };
   const common = {
@@ -268,6 +271,7 @@ export function toOpenEhrSlice(
   upgradeTextWithCode(builder.root);
   if (opt.definingCodePreferredTerm === "omit") dropDefiningPreferredTerm(builder.root);
   if (opt.openehrRubric === "terminology") openehrRubrics(builder.root);
+  if (opt.instructionDefaults === "openfhir") fillInstructionDefaults(builder.root);
   let canonicalJson: CanonicalJson | undefined;
   let composition: unknown;
   try {
@@ -278,6 +282,25 @@ export function toOpenEhrSlice(
     return { canonicalJson, diagnostics };
   }
   return { canonicalJson, composition, diagnostics };
+}
+
+/** D149 `openfhir`: openFHIR INSTRUCTION placeholder defaults (`<none>`, `R1`, wildcard id). */
+function fillInstructionDefaults(o: unknown): void {
+  if (!o || typeof o !== "object") return;
+  if (Array.isArray(o)) return o.forEach(fillInstructionDefaults);
+  const r = o as Record<string, unknown>;
+  if (r._type === "INSTRUCTION") {
+    r.narrative ??= { _type: "DV_TEXT", value: "<none>" };
+    if (Array.isArray(r.activities)) {
+      for (const a of r.activities) {
+        if (!a || typeof a !== "object") continue;
+        const act = a as Record<string, unknown>;
+        act.action_archetype_id ??= "/.*/";
+        act.timing ??= { _type: "DV_PARSABLE", value: "R1", formalism: "timing" };
+      }
+    }
+  }
+  for (const v of Object.values(r)) fillInstructionDefaults(v);
 }
 
 /** Promote DV_TEXT that gained a defining_code to DV_CODED_TEXT before deserialize. */

@@ -133,6 +133,9 @@ export async function prepareExample(
     unresolvedName: d.unresolvedName,
     missingTemplateNode: d.missingTemplateNode,
     contextResolution: d.contextResolution,
+    nameMismatchResolve: d.nameMismatchResolve,
+    slotNameMismatch: d.slotNameMismatch,
+    compositionSlotArchetype: d.compositionSlotArchetype,
     contextFile: ctx.source.path,
   });
   if (!result.program) {

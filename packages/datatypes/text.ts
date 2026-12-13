@@ -506,6 +506,30 @@ export const codedTextIdentifier: Codec<Rec, Rec> = {
   },
 };
 
+export const textHumanName: Codec<Rec, Rec> = {
+  openehrType: "DV_TEXT",
+  fhirType: "HumanName",
+  toFhir(o, ctx) {
+    if (!isRec(o)) return notObject(ctx, "DV_TEXT");
+    const v = str(o.value);
+    if (v === undefined) return failWith("fc-datatype-invalid", "DV_TEXT without value", ctx);
+    return ok({ text: v }, dropped(o, TEXT_ONLY_ATTRS, ctx, "R02"));
+  },
+  toOpenEhr(f, ctx) {
+    if (!isRec(f)) return notObject(ctx, "HumanName");
+    const list = (v: unknown) =>
+      Array.isArray(v) ? v.map(str).filter((s): s is string => s !== undefined) : [];
+    const parts = [...list(f.prefix), ...list(f.given), str(f.family), ...list(f.suffix)].filter(
+      (s): s is string => s !== undefined && s !== "",
+    );
+    const v = str(f.text) ?? (parts.length ? parts.join(" ") : undefined);
+    if (v === undefined) {
+      return failWith("fc-datatype-invalid", "HumanName without text or name parts", ctx);
+    }
+    return ok({ _type: "DV_TEXT", value: v });
+  },
+};
+
 export const textCodecs: Codec[] = [
   codePhraseCoding,
   codePhraseString,
@@ -519,4 +543,5 @@ export const textCodecs: Codec[] = [
   codedTextCoding,
   codedTextCode,
   codedTextIdentifier,
+  textHumanName,
 ] as Codec[];
