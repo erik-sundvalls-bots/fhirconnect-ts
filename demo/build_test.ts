@@ -37,6 +37,11 @@ Deno.test("demo build emits profiles and divergences pages linked from the demo"
     index.includes("https://github.com/erik-sundvalls-bots/fhirconnect-ts#readme"),
     "demo links to README",
   );
+  assert(index.includes('href="./docs.html"'), "demo links to docs.html");
+  const docsIdx = await Deno.readTextFile(join(dist, "docs.html"));
+  for (const h of ["./profiles.html", "./divergences.html", "docs/BENCH.md", "docs/DATATYPES.md"]) {
+    assert(docsIdx.includes(h), "docs.html links " + h);
+  }
   const profiles = await Deno.readTextFile(join(dist, "profiles.html"));
   assert(profiles.includes('href="./divergences.html"'), "profiles page links to divergences");
   const divs = await Deno.readTextFile(join(dist, "divergences.html"));

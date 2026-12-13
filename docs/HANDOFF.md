@@ -2,6 +2,8 @@
 
 Written 2026-12-05, Europe/Stockholm, for you to decide where next week's effort goes, and for any agent (including Google Antigravity) working from this repo alone. The living plan and divergence table stay in [PLAN.md](PLAN.md) and [NOTES.md](NOTES.md). This file is a snapshot of what actually landed.
 
+**Latest numbers (2026-12-13, after D141 default `map`):** golden spec F1 **0.817**, compat **0.937**; spec matrix vs oracle **0.517**, compat **0.937**; round trip spec **0.569**, compat **0.639**. Older figures below are historical.
+
 **Re-checked 11:50 Europe/Stockholm** (engine numbers below updated after #28; table rows for WP2/WP7/WP8/WP9 are as of 11:13 unless stated). `main` includes PRs [#1](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/1)–[#29](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/29) (this handoff is #13). If anything merged after that, trust GitHub over this file.
 
 Repo: [erik-sundvalls-bots/fhirconnect-ts](https://github.com/erik-sundvalls-bots/fhirconnect-ts) (Apache-2.0). Nothing has been published to npm or JSR.

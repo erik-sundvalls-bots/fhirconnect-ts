@@ -413,9 +413,10 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    */
   dateOnlyDateTime?: "keep" | "midnight";
   /**
-   * D141 (toFhir): a mapping with `followedBy` whose openEHR path selects an ELEMENT. `skip` (spec
-   * default): the parent only scopes its children. `map` (openFHIR): the element's value is also
-   * written to the parent's FHIR path (e.g. a coded case id → `Encounter.identifier`).
+   * D141 (toFhir): a mapping with `followedBy` whose openEHR path selects an ELEMENT. `map` (spec
+   * default; openFHIR agrees): the parent maps its own value unless it is `type: NONE`, a slot or a
+   * reference, e.g. a coded case id → `Encounter.identifier`. `skip` (opt-in): the parent only
+   * scopes its children.
    */
   parentValue?: "skip" | "map";
   /**
@@ -770,8 +771,8 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   definingCodePreferredTerm: "display",
   // D140: keep the lexical FHIR date
   dateOnlyDateTime: "keep",
-  // D141: followedBy parents only scope their children
-  parentValue: "skip",
+  // D141: a followedBy parent on an ELEMENT also maps its own value
+  parentValue: "map",
   // D143: keep the mapped value
   openehrRubric: "mapping",
   // D144: no invented clock values
@@ -924,7 +925,7 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   definingCodePreferredTerm: "omit",
   // D140: observed — oracle writes FHIR dates into DV_DATE_TIME as `YYYY-MM-DDT00:00:00`
   dateOnlyDateTime: "midnight",
-  // D141: observed — Fall-ID, Laborauftrag/Medikationsverabreichung identifiers
+  // D141: same as spec — Fall-ID, Laborauftrag/Medikationsverabreichung identifiers
   parentValue: "map",
   // D143: observed — ISM states come out as `completed` / `active` whatever the mapping says
   openehrRubric: "terminology",

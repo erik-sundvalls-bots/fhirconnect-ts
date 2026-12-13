@@ -574,7 +574,7 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
   {
     id: "D141",
     option: "parentValue",
-    values: ["skip", "map"],
+    values: ["map", "skip"],
     rationale: "Value of an ELEMENT selected by a followedBy parent",
   },
   {

@@ -1,5 +1,5 @@
 /**
- * Documentation pages for GitHub Pages (profiles.html, divergences.html).
+ * Documentation pages for GitHub Pages (docs.html, profiles.html, divergences.html).
  *
  * - profiles.html renders docs/profiles.md (links to .md files are rewritten: divergences.md →
  *   divergences.html, other docs → the GitHub source).
@@ -120,6 +120,7 @@ function page(title: string, body: string): string {
         <a class="product" href="./">fhirconnect-ts demo</a>
         <a href="${REPO}#readme">README</a>
         <a href="${REPO}/tree/main/docs">Docs on GitHub</a>
+        <a href="./docs.html">Docs</a>
         <a href="./profiles.html">Profiles</a>
         <a href="./divergences.html">Divergence table</a>
       </nav>
@@ -130,6 +131,56 @@ ${body}
   </body>
 </html>
 `;
+}
+
+const DOC_LINKS: { title: string; href: string; text: string }[] = [
+  {
+    title: "Engine profiles",
+    href: "./profiles.html",
+    text: "What the spec and openfhir-compat profiles are, and when to use each.",
+  },
+  {
+    title: "Divergence table",
+    href: "./divergences.html",
+    text:
+      "Every configurable option where the mapping grammar is silent, with spec and compat values.",
+  },
+  {
+    title: "README",
+    href: REPO + "#readme",
+    text: "Install, quickstart and current status.",
+  },
+  {
+    title: "Benchmark",
+    href: REPO + "/blob/main/docs/BENCH.md",
+    text: "How conversions are scored against public example pairs.",
+  },
+  {
+    title: "Data types",
+    href: REPO + "/blob/main/docs/DATATYPES.md",
+    text: "How FHIR and openEHR data types are converted.",
+  },
+  {
+    title: "Profiles (source)",
+    href: REPO + "/blob/main/docs/profiles.md",
+    text: "Markdown source of the profiles page.",
+  },
+  {
+    title: "Divergences (source)",
+    href: REPO + "/blob/main/docs/divergences.md",
+    text: "Markdown source of the divergence table, generated from the options registry.",
+  },
+];
+
+export function renderDocsIndexPage(): string {
+  const items = DOC_LINKS.map((d) =>
+    '      <li><a href="' + escapeHtml(d.href) + '">' + escapeHtml(d.title) + "</a> — " +
+    escapeHtml(d.text) + "</li>"
+  );
+  const body =
+    "      <h1>Documentation</h1>\n      <p>Where to read more about fhirconnect-ts.</p>\n" +
+    "      <ul>\n" + items.join("\n") + "\n      </ul>";
+  return page("Documentation", body);
 }
 
 export function renderProfilesPage(markdown: string): string {
