@@ -214,7 +214,7 @@ export function toOpenEhrSlice(
     conceptWithoutCoding: opt.conceptWithoutCoding,
     siblingCoding: opt.siblingCoding,
     unknownMappingCode: opt.unknownMappingCode,
-    mappingCodeEmpty: opt.mappingCodeEmpty ?? "error",
+    mappingCodeEmpty: opt.mappingCodeEmpty ?? "warn-optional",
     referenceFanOut: opt.referenceFanOut,
     textNodeCoding: opt.textNodeCoding,
     asOnCollection: opt.asOnCollection,

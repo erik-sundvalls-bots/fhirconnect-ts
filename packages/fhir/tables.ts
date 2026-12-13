@@ -1,5 +1,6 @@
 /** Lazy loading + lookup of the generated R4 element tables. */
 import { FhirError } from "./errors.ts";
+import { parsePath, type Seg } from "./path.ts";
 import { LOADERS, PRIMITIVE_TYPES, RESOURCE_TYPES } from "./r4/index.ts";
 import type { ElementRow, ElementTable } from "./r4/schema.ts";
 
@@ -15,6 +16,8 @@ export interface Resolved {
   key: string;
   type: string;
   repeating: boolean;
+  /** True when the FHIR R4 StructureDefinition has `min >= 1`. */
+  required: boolean;
   /** Table path of the element (for backbone descent) as written in the table. */
   relPath: string;
   contentRef?: string;
@@ -60,9 +63,11 @@ export class Tables {
     if (type === "Element") {
       // below a primitive's `_x` container only id/extension exist
       if (name === "extension") {
-        return { key: name, type: "Extension", repeating: true, relPath: name };
+        return { key: name, type: "Extension", repeating: true, required: false, relPath: name };
       }
-      if (name === "id") return { key: name, type: "string", repeating: false, relPath: name };
+      if (name === "id") {
+        return { key: name, type: "string", repeating: false, required: false, relPath: name };
+      }
       return undefined;
     }
     const table = this.table(type);
@@ -91,7 +96,13 @@ export class Tables {
           throw new FhirError("fc-fhir-choice-type", `${type}.${rel} does not allow ${choiceType}`);
         }
         key = base + choiceType[0].toUpperCase() + choiceType.slice(1);
-        return { key, type: choiceType, repeating: cr[1] === 1, relPath: rel };
+        return {
+          key,
+          type: choiceType,
+          repeating: (cr[1] & 1) !== 0,
+          required: (cr[1] & 2) !== 0,
+          relPath: rel,
+        };
       }
       // explicit suffix form: valueQuantity
       for (const k of Object.keys(table)) {
@@ -103,13 +114,23 @@ export class Tables {
         if (b.includes(".") || !name.startsWith(b) || name.length === b.length) continue;
         const rest = name.slice(b.length);
         const t = table[k][0].find((x) => x.toLowerCase() === rest.toLowerCase());
-        if (t) return { key: name, type: t, repeating: table[k][1] === 1, relPath: k };
+        if (t) {
+          return {
+            key: name,
+            type: t,
+            repeating: (table[k][1] & 1) !== 0,
+            required: (table[k][1] & 2) !== 0,
+            relPath: k,
+          };
+        }
       }
       // implicit elements below the root
       if (name === "extension" || name === "modifierExtension") {
-        return { key: name, type: "Extension", repeating: true, relPath: full };
+        return { key: name, type: "Extension", repeating: true, required: false, relPath: full };
       }
-      if (name === "id") return { key: name, type: "string", repeating: false, relPath: full };
+      if (name === "id") {
+        return { key: name, type: "string", repeating: false, required: false, relPath: full };
+      }
       return undefined;
     }
     const asResource = want && row[0].includes("Resource") && RES.has(want);
@@ -127,9 +148,71 @@ export class Tables {
     return {
       key,
       type: type0 ?? "BackboneElement",
-      repeating: row[1] === 1,
+      repeating: (row[1] & 1) !== 0,
+      required: (row[1] & 2) !== 0,
       relPath: rel,
       contentRef: row[2],
     };
+  }
+
+  /**
+   * True when every step from `resourceType` to the target `path` has `min >= 1` in FHIR R4.
+   * Returns false when any step is optional (`min === 0`), on the resource root itself, or if a
+   * path/table cannot be resolved.
+   */
+  isRequiredPath(resourceType: string, path: string): boolean {
+    if (!this.cache.has(resourceType)) return false;
+    let segs: Seg[];
+    try {
+      segs = parsePath(path);
+    } catch {
+      return false;
+    }
+    let type = resourceType;
+    let prefix = "";
+    let stepped = false;
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      if (s.k === "parent" || s.k === "first" || s.k === "type" || s.k === "where") return false;
+      const name = s.k === "ext" ? "extension" : s.name;
+      if (i === 0 && prefix === "" && name === type) continue;
+      let want: string | undefined;
+      for (let next = segs[i + 1]; next; next = segs[i + 1]) {
+        if (next.k === "type" && want === undefined) want = next.type;
+        else if (next.k === "where" || next.k === "first") { /* skip */ }
+        else break;
+        i++;
+      }
+      if (!this.cache.has(type) && type !== "Element" && !PRIM.has(type)) return false;
+      if (PRIM.has(type)) return false;
+      let r: Resolved | undefined;
+      try {
+        r = this.resolve(type, prefix, name.startsWith("_") ? name.slice(1) : name, want);
+      } catch {
+        return false;
+      }
+      if (!r || !r.required) return false;
+      stepped = true;
+      if (isPrimitive(r.type)) {
+        const nextSeg = segs[i + 1];
+        if (
+          nextSeg && (nextSeg.k === "ext" || (nextSeg.k === "name" && nextSeg.name === "extension"))
+        ) {
+          type = "Element";
+          prefix = "";
+        } else {
+          type = r.type;
+          prefix = "";
+        }
+      } else if (r.contentRef) {
+        prefix = r.contentRef;
+      } else if (r.type === "BackboneElement" || r.type === "Element") {
+        prefix = r.relPath;
+      } else {
+        type = r.type;
+        prefix = "";
+      }
+    }
+    return stepped;
   }
 }

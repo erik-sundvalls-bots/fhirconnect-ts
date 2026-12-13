@@ -12,6 +12,8 @@ export interface LoadFhirModelOptions {
 export interface FhirModelEx extends FhirModel {
   source(version?: FhirVersion): FhirSourceEx;
   builder(opts?: FhirBuilderOptions): FhirBuilder;
+  /** True when every segment along `path` on `resourceType` has `min >= 1` in FHIR R4. */
+  isRequired?(resourceType: string, path: string): boolean;
 }
 
 /**
@@ -25,5 +27,6 @@ export async function loadFhirModel(opts: LoadFhirModelOptions = {}): Promise<Fh
   return {
     source: (v) => createSource(v ?? opts.fhirVersion),
     builder: (o) => new Builder(tables, { fhirVersion: opts.fhirVersion, ...o }),
+    isRequired: (rt, path) => tables.isRequiredPath(rt, path),
   };
 }

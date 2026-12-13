@@ -406,8 +406,8 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
   {
     id: "D68",
     option: "mappingCodeEmpty",
-    values: ["error", "skip"],
-    rationale: "mappingCode handler returned empty",
+    values: ["warn-optional", "error", "skip"],
+    rationale: "mappingCode handler returned empty (warn+skip optional targets, error 1..1)",
   },
   {
     id: "D69",

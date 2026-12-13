@@ -71,7 +71,7 @@ engines commonly differ. The **spec** column is the library default; **compat** 
 | D71 | `snomedVersionUri` | `keep`, `date` | `keep` | `date` | SNOMED edition URI → TERMINOLOGY_ID date |
 | D32 | `inventCodingDisplay` | `omit`, `value` | `omit` | `value` | Invent Coding.display from DV_CODED_TEXT.value |
 | D67 | `timingEventWhen` | `leaf`, `both` | `leaf` | `both` | EventTiming on Timing.repeat.when |
-| D68 | `mappingCodeEmpty` | `error`, `skip` | `error` | `skip` | mappingCode handler returned empty |
+| D68 | `mappingCodeEmpty` | `warn-optional`, `error`, `skip` | `warn-optional` | `skip` | mappingCode handler returned empty (warn+skip optional targets, error 1..1) |
 | D69 | `repeatingSiblingIndex` | `merge`, `family-append` | `merge` | `family-append` | Sibling rules on the same repeating FHIR element |
 | D72 | `ordinalQuantity` | `refuse`, `pair` | `refuse` | `pair` | DV_ORDINAL ↔ Quantity pairing |
 | D73 | `identifierIssuer` | `lossy`, `as-system` | `lossy` | `as-system` | DV_IDENTIFIER.issuer ↔ Identifier.system |

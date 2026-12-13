@@ -229,10 +229,12 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * value not convertible) — toFhir (D68: e.g. `ratio_to_dosage` without a rate) and toOpenEhr
    * (D92: e.g. `dosageDurationToAdministrationDuration` when Timing.repeat has no duration).
    * Spec PROGRAMMED mappings (`concept-mappings.adoc`) are silent; `Fail.adoc` strictness targets
-   * mandatory cardinality, not optional Timing fields. `error` (spec default):
-   * `fc-engine-mapping-code` ("wrote nothing"). `skip` (openFHIR): quiet continue.
+   * mandatory cardinality, not optional fields. `warn-optional` (spec default): warn
+   * (`fc-engine-mapping-code-empty`) and skip when the target field is optional (`min === 0`),
+   * error (`fc-engine-mapping-code`) when mandatory (`min >= 1`). `error`: strict fail on any
+   * empty mappingCode. `skip` (openFHIR): continue on any target.
    */
-  mappingCodeEmpty?: "error" | "skip";
+  mappingCodeEmpty?: "warn-optional" | "error" | "skip";
   /**
    * D69 (toFhir): sibling rules that target the same repeating FHIR element (e.g. `dosage.route`
    * beside a `dosage` slot). `merge` (spec default): share the openEHR occurrence index.
@@ -708,8 +710,8 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   inventCodingDisplay: "omit",
   // D67
   timingEventWhen: "leaf",
-  // D68
-  mappingCodeEmpty: "error",
+  // D68 / D92: warn and skip optional target fields; mandatory (1..1) targets still error
+  mappingCodeEmpty: "warn-optional",
   // D69
   repeatingSiblingIndex: "merge",
   // D72

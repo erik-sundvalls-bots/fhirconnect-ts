@@ -40,8 +40,8 @@ Deno.test("golden replay of fhirconnect-ts pins current engine coverage (spec)",
   assertEquals(report.meanF1, 0.817);
   assertEquals(report.meanRecall, 0.829);
   assertEquals(report.meanPrecision, 0.834);
-  // Loud D38–D44 / D60–D61 errors stay on the case; expected_spec_divergences excludes them from failed.
-  // D37 compile aborts cleared by fixture-patches D111–D114.
+  // Loud D38–D44 / D61 errors stay on the case; expected_spec_divergences excludes them from failed.
+  // D37 cleared by fixture-patches D111–D114; D68/D92 warn-optional cleared 32 fc-engine-mapping-code errors (those cases still hit secondary D39/D44).
   assertEquals(report.failed, 0);
   assertEquals(report.expectedDivergences, 199);
   const mean = (xs: number[]) =>

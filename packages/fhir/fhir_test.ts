@@ -281,3 +281,18 @@ Deno.test("uuid v5 matches the Python uuid5 reference value", async () => {
   );
   assertEquals(uuidV5("www.example.com", dns), "2ed6657d-e927-568b-95e1-2665a8aea6a2");
 });
+
+Deno.test("isRequired checks R4 min cardinality along a FHIR path", async () => {
+  const m = await loadFhirModel({
+    resourceTypes: ["Observation", "MedicationStatement", "Composition"],
+  });
+  assertEquals(m.isRequired?.("Observation", "status"), true);
+  assertEquals(m.isRequired?.("Observation", "code"), true);
+  assertEquals(m.isRequired?.("Observation", "valueQuantity"), false);
+  // component is 0..*, so component.code is optional overall even though required within a component
+  assertEquals(m.isRequired?.("Observation", "component.code"), false);
+  assertEquals(m.isRequired?.("MedicationStatement", "subject"), true);
+  assertEquals(m.isRequired?.("MedicationStatement", "dosage.timing.repeat"), false);
+  assertEquals(m.isRequired?.("Composition", "section.text"), false);
+  assertEquals(m.isRequired?.("Observation", "Observation"), false);
+});

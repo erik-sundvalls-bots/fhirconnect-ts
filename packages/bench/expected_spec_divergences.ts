@@ -72,15 +72,6 @@ export const EXPECTED_SPEC_DIVERGENCES: readonly ExpectedSpecDivergence[] = [
     match: (_job, error) => codeIs(error, "fc-datatype-invalid") && /without coding/i.test(error),
   },
   {
-    id: "ESD-D60-D68-mapping-code",
-    dids: ["D60", "D68"],
-    reason:
-      "Empty dosage mappingCode (dosageDuration without Timing.duration) fails under spec (D60/D68/D92). openFHIR skips.",
-    match: (job, error) =>
-      codeIs(error, "fc-engine-mapping-code") &&
-      job.contextLabel.toLowerCase().includes("medikationseintrag"),
-  },
-  {
     id: "ESD-D61-unresolved-link",
     dids: ["D61", "D124"],
     reason:

@@ -69,7 +69,7 @@ export interface TreeInput {
   siblingCoding: "ignore" | "sibling";
   unknownMappingCode: "error" | "warn";
   /** D68 / D92: registered mappingCode that declines (toOpenEhr). */
-  mappingCodeEmpty: "error" | "skip";
+  mappingCodeEmpty: "warn-optional" | "error" | "skip";
   /** D97 */
   referenceFanOut?: "occurrence" | "merge";
   /** D98 */
@@ -279,6 +279,31 @@ function attrChain(rmType: string, path: string): { name: string; type: string; 
     t = inner;
   }
   return out;
+}
+
+/** True when the openEHR mappingCode target is mandatory (min >= 1) in the template / RM. */
+function isMandatoryOpenEhrTarget(
+  template: OpenEhrTemplateIndex,
+  tgt: { node: string; rmType: string; rest: string },
+): boolean {
+  if (tgt.rest) {
+    const sub = template.nodes.get(`${tgt.node}/${tgt.rest}`) ??
+      template.resolve(`${tgt.node}/${tgt.rest}`)[0];
+    if (sub) return sub.occurrences.min >= 1;
+    try {
+      let curType = tgt.rmType;
+      for (const seg of tgt.rest.split("/").filter(Boolean)) {
+        const a = rmAttr(curType, seg);
+        if (!a.mandatory && (a.multiplicity?.min ?? 0) < 1) return false;
+        const raw = String(a.typeName).trim();
+        curType = raw.replace(/^List<(.*)>$/, "$1").replace(/<.*>$/, "");
+      }
+    } catch {
+      return false;
+    }
+  }
+  const node = template.nodes.get(tgt.node) ?? template.resolve(tgt.node)[0];
+  return (node?.occurrences.min ?? 0) >= 1;
 }
 
 /** Concrete RM class for a slot typed by an abstract class. */
@@ -1077,17 +1102,25 @@ export function runTree(t: TreeInput): void {
       if (!ok) {
         // D92: empty registered mappingCode (same option as D68 toFhir).
         const empty = t.mappingCodeEmpty;
+        const codeName = extractMappingCode(String(r.mappingCode)).code;
         if (empty === "skip") {
           info(
             r,
-            `mappingCode ${extractMappingCode(String(r.mappingCode)).code} wrote nothing`,
+            `mappingCode ${codeName} wrote nothing`,
             "fc-engine-mapping-code",
+            "warning",
+          );
+        } else if (empty === "warn-optional" && !isMandatoryOpenEhrTarget(template, tgt)) {
+          info(
+            r,
+            `mappingCode ${codeName} wrote nothing (optional target skipped)`,
+            "fc-engine-mapping-code-empty",
             "warning",
           );
         } else {
           info(
             r,
-            `mappingCode ${extractMappingCode(String(r.mappingCode)).code} wrote nothing`,
+            `mappingCode ${codeName} wrote nothing`,
             "fc-engine-mapping-code",
             "error",
           );

@@ -830,10 +830,14 @@ export function runToFhir(
         // D68: handler declined (missing children / unconvertible value) vs D60 unknown code.
         const empty = options.mappingCodeEmpty ?? defaults.mappingCodeEmpty;
         if (empty === "skip") continue;
+        const tgtType = ownerOf(r)?.referenceResourceType ?? resourceType;
+        const mandatory = empty === "error" || (fhir.isRequired?.(tgtType, target) ?? true);
         diagnostics.push({
-          severity: "error",
-          code: "fc-engine-mapping-code",
-          message: `${r.name ?? r.id}: mappingCode ${codeName} wrote nothing`,
+          severity: mandatory ? "error" : "warning",
+          code: mandatory ? "fc-engine-mapping-code" : "fc-engine-mapping-code-empty",
+          message: `${r.name ?? r.id}: mappingCode ${codeName} wrote nothing${
+            mandatory ? "" : " (optional target skipped)"
+          }`,
           mapping: r.name,
         });
       }
