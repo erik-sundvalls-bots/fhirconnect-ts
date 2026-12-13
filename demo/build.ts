@@ -9,7 +9,7 @@
  */
 import { copy, emptyDir, ensureDir } from "@std/fs";
 import { fromFileUrl, join } from "@std/path";
-import { renderDivergencesPage, renderProfilesPage } from "./doc_pages.ts";
+import { renderDivergencesPage, renderDocsIndexPage, renderProfilesPage } from "./doc_pages.ts";
 
 const root = fromFileUrl(new URL("..", import.meta.url));
 const demo = join(root, "demo");
@@ -77,6 +77,7 @@ async function copyStatic() {
     renderProfilesPage(await Deno.readTextFile(join(root, "docs", "profiles.md"))),
   );
   await Deno.writeTextFile(join(dist, "divergences.html"), renderDivergencesPage());
+  await Deno.writeTextFile(join(dist, "docs.html"), renderDocsIndexPage());
   const distExamples = join(dist, "examples");
   await emptyDir(distExamples).catch(() => ensureDir(distExamples));
   await copy(examples, distExamples, { overwrite: true });

@@ -366,15 +366,20 @@ Deno.test("D34 / D140 / D143 / D144: openFHIR-shaped codes, dates and context ti
   }
 });
 
-Deno.test("D141: a followedBy parent on an ELEMENT also writes its value to FHIR (compat)", async () => {
+Deno.test("D141: a followedBy parent on an ELEMENT writes its value to FHIR (map default; skip omits)", async () => {
   const fj = jobs.find((x) =>
     x.direction === "tofhir" && x.corpus === "core" && x.context.includes("KDS_fall_einfach")
   )!;
-  const ids = async (profile: "spec" | "openfhir-compat") => {
-    const r = await createFhirconnectAdapter({ profile, root }).run(fj);
+  const ids = async (profile: "spec" | "openfhir-compat", skip = false) => {
+    const r = await createFhirconnectAdapter({
+      profile,
+      root,
+      ...(skip ? { overrides: { parentValue: "skip" as const } } : {}),
+    }).run(fj);
     assert(r.output, r.error);
     return JSON.stringify(r.output).includes("VN-encounter-id-12345");
   };
   assert(await ids("openfhir-compat"));
-  assert(!(await ids("spec")));
+  assert(await ids("spec"));
+  assert(!(await ids("spec", true)));
 });

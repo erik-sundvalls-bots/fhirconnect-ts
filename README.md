@@ -5,8 +5,9 @@ TypeScript engine for bidirectional openEHR ↔ FHIR R4 conversion driven by
 2.x and in the browser. Apache-2.0.
 
 **Status:** Library, CLI, and browser demo are on `main`. Against 561 public golden pairs, the
-`spec` profile scores mean F1 **0.789** (recall 0.803, precision 0.811); `openfhir-compat` scores
-**0.892**. Remaining gaps are documented divergences, not silent skips. Live demo:
+`spec` profile scores mean F1 **0.817** (recall 0.829, precision 0.834); `openfhir-compat` scores
+**0.937** (recall 0.956, precision 0.931). Remaining gaps are documented divergences, not silent
+skips. Live demo:
 [erik-sundvalls-bots.github.io/fhirconnect-ts](https://erik-sundvalls-bots.github.io/fhirconnect-ts/).
 
 ## Install
