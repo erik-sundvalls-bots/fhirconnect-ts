@@ -7,6 +7,7 @@ import type { CompiledProgram, CompileOptions } from "@fhirconnect/compile";
 import type {
   CanonicalJson,
   CompositionDefaults,
+  FlatOptions,
   OpenEhrTemplateIndex,
 } from "@fhirconnect/openehr";
 import type { FhirBundle, FhirResource, IdStrategy } from "@fhirconnect/fhir";
@@ -21,13 +22,44 @@ export type DateTimeNormalisationByDirection = {
   toOpenEhr?: DateTimeNormalisation;
 };
 
+export interface TerminologyCode {
+  system?: string;
+  code: string;
+  display?: string;
+}
+
+export interface TerminologyResolveRequest {
+  code: string;
+  system?: string;
+  valueSet?: string;
+  dataPath?: string;
+  direction: "toFhir" | "toOpenEhr";
+}
+
+export interface TerminologyResolved {
+  system?: string;
+  code?: string;
+  display?: string;
+}
+
+export interface TerminologyHook {
+  /** Resolve a terminology system / display (e.g. for D39 bare FHIR codes or local codes). */
+  resolve?(
+    req: TerminologyResolveRequest,
+  ): TerminologyResolved | undefined | Promise<TerminologyResolved | undefined>;
+  /** Validate a coded value against an expected ValueSet / referenceSet URI. */
+  validate?(code: TerminologyCode, valueSet: string): boolean | Promise<boolean>;
+  /** Translate a coded value into `targetSystem`. */
+  translate?(
+    code: TerminologyCode,
+    targetSystem: string,
+  ): TerminologyCode | undefined | Promise<TerminologyCode | undefined>;
+}
+
 /** Typed extension hooks (spec `mappingCode`, terminology lookups). */
 export interface Hooks {
   mappingCode?: Record<string, (input: unknown, ctx: HookCtx) => unknown>;
-  terminology?: {
-    translate?(code: { system?: string; code: string }, targetSystem: string): unknown;
-    validate?(code: { system?: string; code: string }, valueSet: string): boolean;
-  };
+  terminology?: TerminologyHook;
 }
 
 export interface HookCtx {
@@ -229,10 +261,12 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * value not convertible) — toFhir (D68: e.g. `ratio_to_dosage` without a rate) and toOpenEhr
    * (D92: e.g. `dosageDurationToAdministrationDuration` when Timing.repeat has no duration).
    * Spec PROGRAMMED mappings (`concept-mappings.adoc`) are silent; `Fail.adoc` strictness targets
-   * mandatory cardinality, not optional Timing fields. `error` (spec default):
-   * `fc-engine-mapping-code` ("wrote nothing"). `skip` (openFHIR): quiet continue.
+   * mandatory cardinality, not optional fields. `warn-optional` (spec default): warn
+   * (`fc-engine-mapping-code-empty`) and skip when the target field is optional (`min === 0`),
+   * error (`fc-engine-mapping-code`) when mandatory (`min >= 1`). `error`: strict fail on any
+   * empty mappingCode. `skip` (openFHIR): continue on any target.
    */
-  mappingCodeEmpty?: "error" | "skip";
+  mappingCodeEmpty?: "warn-optional" | "error" | "skip";
   /**
    * D69 (toFhir): sibling rules that target the same repeating FHIR element (e.g. `dosage.route`
    * beside a `dosage` slot). `merge` (spec default): share the openEHR occurrence index.
@@ -430,8 +464,39 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * leave it to the caller (`compositionDefaults.startTime`). `now` (openFHIR): the current time.
    */
   defaultStartTime?: "omit" | "now";
+  /**
+   * D145 (compile): COMPOSITION `slotArchetype` at `/` whose `openEhrConfig.archetype` differs
+   * from the template root. `strict` (spec default): skip; `root-fallback` (openFHIR): bind `/`.
+   */
+  compositionSlotArchetype?: "strict" | "root-fallback";
+  /**
+   * D146 (datatypes): `DV_IDENTIFIER.assigner` ↔ `Reference` format. `spec` (default): `display`
+   * plain string on toFhir; `openfhir` (`compat`): split `system::value` into `assigner.identifier` + `display`.
+   */
+  identifierAssignerFormat?: "spec" | "openfhir";
+  /**
+   * D147 (toOpenEhr): `Quantity.unit` → `DV_QUANTITY.units_display_name`. `copy` (spec default)
+   * or `omit` (`openfhir-compat`).
+   */
+  quantityUnitsDisplayName?: "copy" | "omit";
+  /**
+   * D148 (toFhir): fallback to `PARTY_IDENTIFIED.external_ref.id.value` (with `identifiers[0]`
+   * issuer/assigner) when `identifiers[0]` lacks `id` (FLAT `identifiers_assigner` + `id`).
+   */
+  partyIdentifiedExternalRef?: "spec" | "fallback";
+  /**
+   * D149 (toOpenEhr): openFHIR placeholder defaults on unmapped INSTRUCTION fields (`narrative`
+   * `<none>`, `activities[].timing` `R1`/`timing`, and `action_archetype_id` wildcard).
+   * `omit` (spec default) or `openfhir` (`compat`).
+   */
+  instructionDefaults?: "omit" | "openfhir";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
+  /**
+   * Additional FLAT options (`treeRootId`, `flavor`, `cdrProfile`, `locatableName`, `dialect`).
+   * Overrides `flatDialect` when both are supplied. Spec-neutral defaults (`output` flavor).
+   */
+  flatOptions?: FlatOptions;
   /**
    * Also emit FLAT JSON from `toOpenEhr` (alongside canonical). Naming follows `flatDialect`.
    * Not a divergence: both profiles default to canonical-only.
@@ -462,6 +527,8 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * `ignore` warns. Independently configurable, but `warn` strictness usually pairs with `ignore`.
    */
   unknownContextParams?: "reject" | "ignore";
+  /** Override terminology ids by FHIR path (`fhirPath -> terminologyId`). */
+  terminologies?: Record<string, string>;
   hooks?: Hooks;
   /** Template index of the composition (from `openEhrModel.index`); needed for path-aware reading. */
   template?: OpenEhrTemplateIndex;
@@ -493,6 +560,19 @@ export type ToOpenEhr = (
   template: OpenEhrTemplateIndex,
   options?: EngineOptions,
 ) => ToOpenEhrResult;
+
+export type ToFhirAsync = (
+  composition: unknown | CanonicalJson,
+  program: CompiledProgram,
+  options?: EngineOptions,
+) => Promise<ToFhirResult>;
+
+export type ToOpenEhrAsync = (
+  input: FhirBundle | FhirResource,
+  program: CompiledProgram,
+  template: OpenEhrTemplateIndex,
+  options?: EngineOptions,
+) => Promise<ToOpenEhrResult>;
 
 /** Keys of every D01–D31, D35, D37 and D38 option (plus the inherited parse/compile knobs they use). */
 export type EngineProfileKeys =
@@ -588,7 +668,12 @@ export type EngineProfileKeys =
   | "dateOnlyDateTime"
   | "parentValue"
   | "openehrRubric"
-  | "defaultStartTime";
+  | "defaultStartTime"
+  | "compositionSlotArchetype"
+  | "identifierAssignerFormat"
+  | "quantityUnitsDisplayName"
+  | "partyIdentifiedExternalRef"
+  | "instructionDefaults";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -708,8 +793,8 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   inventCodingDisplay: "omit",
   // D67
   timingEventWhen: "leaf",
-  // D68
-  mappingCodeEmpty: "error",
+  // D68 / D92: warn and skip optional target fields; mandatory (1..1) targets still error
+  mappingCodeEmpty: "warn-optional",
   // D69
   repeatingSiblingIndex: "merge",
   // D72
@@ -777,6 +862,16 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   openehrRubric: "mapping",
   // D144: no invented clock values
   defaultStartTime: "omit",
+  // D145: require exact COMPOSITION archetype match at /
+  compositionSlotArchetype: "strict",
+  // D146: spec assigner format (display plain string on toFhir)
+  identifierAssignerFormat: "spec",
+  // D147: preserve Quantity.unit as units_display_name when distinct from code
+  quantityUnitsDisplayName: "copy",
+  // D148: require DV_IDENTIFIER.id rather than falling back to external_ref
+  partyIdentifiedExternalRef: "spec",
+  // D149: no placeholder defaults on unmapped INSTRUCTION fields
+  instructionDefaults: "omit",
 };
 
 /**
@@ -931,6 +1026,16 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   openehrRubric: "terminology",
   // D144: observed — unmapped start_time is the wall clock (Person, Vitalstatus, EHDS lab)
   defaultStartTime: "now",
+  // D145: KDS_laborauftrag Composition slot archetype id mismatch (COMPOSITION.ServiceRequest.v1 vs request.v1)
+  compositionSlotArchetype: "root-fallback",
+  // D146: openFHIR Reference(Organization) assigner.identifier + display
+  identifierAssignerFormat: "openfhir",
+  // D147: observed — oracle omits units_display_name on DV_QUANTITY (NEWS2, lab)
+  quantityUnitsDisplayName: "omit",
+  // D148: simple-blood-pressure other_participations external_ref.id + assigner fallback
+  partyIdentifiedExternalRef: "fallback",
+  // D149: KDS_laborauftrag INSTRUCTION placeholder defaults (<none>, R1, /.*/)
+  instructionDefaults: "openfhir",
 };
 
 /** Profile constants for `options.profile`. */

@@ -107,7 +107,7 @@ Deno.test("toFhir / toOpenEhr fail loudly without a compiled program", () => {
 
 Deno.test("D67–D69 profile defaults", () => {
   assertEquals(SPEC_DEFAULTS.timingEventWhen, "leaf");
-  assertEquals(SPEC_DEFAULTS.mappingCodeEmpty, "error");
+  assertEquals(SPEC_DEFAULTS.mappingCodeEmpty, "warn-optional");
   assertEquals(SPEC_DEFAULTS.repeatingSiblingIndex, "merge");
   assertEquals(OPENFHIR_COMPAT.timingEventWhen, "both");
   assertEquals(OPENFHIR_COMPAT.mappingCodeEmpty, "skip");
@@ -186,7 +186,7 @@ Deno.test("D90 codeFromHl7ValueSet defaults to none (strict)", () => {
 Deno.test("D91 textWithoutDisplay code is opt-in; D92 mappingCodeEmpty covers toOpenEhr", () => {
   assertEquals(SPEC_DEFAULTS.textWithoutDisplay, "error");
   assertEquals(OPENFHIR_COMPAT.textWithoutDisplay, "skip");
-  assertEquals(SPEC_DEFAULTS.mappingCodeEmpty, "error");
+  assertEquals(SPEC_DEFAULTS.mappingCodeEmpty, "warn-optional");
   assertEquals(OPENFHIR_COMPAT.mappingCodeEmpty, "skip");
 });
 
@@ -199,4 +199,17 @@ Deno.test("D93–D96 bottom-context options", () => {
   assertEquals(OPENFHIR_COMPAT.proportionQuantity, "percent");
   assertEquals(OPENFHIR_COMPAT.partyIdentifiedIdentifier, "pair");
   assertEquals(OPENFHIR_COMPAT.eventEffective, "period-when-width");
+});
+
+Deno.test("D145–D149 issue #63 compat options", () => {
+  assertEquals(SPEC_DEFAULTS.compositionSlotArchetype, "strict");
+  assertEquals(SPEC_DEFAULTS.identifierAssignerFormat, "spec");
+  assertEquals(SPEC_DEFAULTS.quantityUnitsDisplayName, "copy");
+  assertEquals(SPEC_DEFAULTS.partyIdentifiedExternalRef, "spec");
+  assertEquals(SPEC_DEFAULTS.instructionDefaults, "omit");
+  assertEquals(OPENFHIR_COMPAT.compositionSlotArchetype, "root-fallback");
+  assertEquals(OPENFHIR_COMPAT.identifierAssignerFormat, "openfhir");
+  assertEquals(OPENFHIR_COMPAT.quantityUnitsDisplayName, "omit");
+  assertEquals(OPENFHIR_COMPAT.partyIdentifiedExternalRef, "fallback");
+  assertEquals(OPENFHIR_COMPAT.instructionDefaults, "openfhir");
 });

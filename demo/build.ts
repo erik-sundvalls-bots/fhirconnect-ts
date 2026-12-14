@@ -9,6 +9,7 @@
  */
 import { copy, emptyDir, ensureDir } from "@std/fs";
 import { fromFileUrl, join } from "@std/path";
+import { parser, serialization } from "ehrtslib";
 import { renderDivergencesPage, renderDocsIndexPage, renderProfilesPage } from "./doc_pages.ts";
 
 const root = fromFileUrl(new URL("..", import.meta.url));
@@ -81,6 +82,25 @@ async function copyStatic() {
   const distExamples = join(dist, "examples");
   await emptyDir(distExamples).catch(() => ensureDir(distExamples));
   await copy(examples, distExamples, { overwrite: true });
+  for await (const entry of Deno.readDir(distExamples)) {
+    if (!entry.isDirectory) continue;
+    try {
+      const optXml = await Deno.readTextFile(join(distExamples, entry.name, "template.opt"));
+      const { operationalTemplate } = parser.parseOptXml(optXml) as {
+        operationalTemplate: unknown;
+      };
+      const wt = serialization.buildWebTemplate(operationalTemplate as never, {
+        dialect: "ehrtslib",
+      });
+      await Deno.writeTextFile(
+        join(distExamples, entry.name, "web-template.json"),
+        JSON.stringify(wt, null, 2) + "\n",
+      );
+    } catch (e) {
+      if (e instanceof Deno.errors.NotFound) continue;
+      throw e;
+    }
+  }
 }
 
 if (import.meta.main) {

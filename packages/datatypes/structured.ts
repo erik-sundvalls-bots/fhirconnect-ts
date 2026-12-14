@@ -230,10 +230,21 @@ export const ordinalQuantity: Codec<Rec, Rec> = {
     if (value === undefined || !Number.isInteger(value)) {
       return failWith("fc-datatype-invalid", "DV_ORDINAL without integer value", ctx);
     }
+    const sym = isRec(o.symbol) ? o.symbol : undefined;
+    const unit = sym ? str(sym.value) : undefined;
+    const code = sym && isRec(sym.defining_code) ? str(sym.defining_code.code_string) : undefined;
     const diags: Diagnostic[] = [
-      lossy(ctx, "R04", "`symbol` (Quantity carries only the numeric score)", "info", "D72"),
+      lossy(
+        ctx,
+        "R04",
+        unit || code
+          ? "`symbol` terminology/context (carried only unit/code)"
+          : "`symbol` (Quantity carries only the numeric score)",
+        "info",
+        "D72",
+      ),
     ];
-    return ok({ value }, diags);
+    return ok(clean({ value, unit, code }), diags);
   },
   toOpenEhr(f, ctx) {
     if (!isRec(f)) return notObject(ctx, "Quantity");
@@ -250,26 +261,28 @@ export const ordinalQuantity: Codec<Rec, Rec> = {
     for (const k of ["unit", "system", "code", "comparator"] as const) {
       if (f[k] !== undefined) diags.push(lossy(ctx, "R04", `Quantity.${k}`, "info", "D72"));
     }
-    // symbol is restored from the archetype / mapping; without one we still emit value-only and
-    // leave defining_code empty so the engine's template fill can complete it when present.
+    const symVal = str(f.unit) ?? str(f.code) ?? String(value);
+    const symCode = str(f.code) ?? str(f.unit) ?? String(value);
     const out: Rec = {
       _type: "DV_ORDINAL",
       value,
       symbol: {
         _type: "DV_CODED_TEXT",
-        value: String(value),
-        defining_code: codePhrase("local", String(value)),
+        value: symVal,
+        defining_code: codePhrase("local", symCode),
       },
     };
-    diags.push(
-      diag(
-        "info",
-        "fc-datatype-defaulted",
-        "DV_ORDINAL.symbol invented from Quantity.value (D72)",
-        ctx,
-        "D72",
-      ),
-    );
+    if (str(f.unit) === undefined && str(f.code) === undefined) {
+      diags.push(
+        diag(
+          "info",
+          "fc-datatype-defaulted",
+          "DV_ORDINAL.symbol invented from Quantity.value (D72)",
+          ctx,
+          "D72",
+        ),
+      );
+    }
     return ok(out, diags);
   },
 };

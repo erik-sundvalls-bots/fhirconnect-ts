@@ -406,8 +406,8 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
   {
     id: "D68",
     option: "mappingCodeEmpty",
-    values: ["error", "skip"],
-    rationale: "mappingCode handler returned empty",
+    values: ["warn-optional", "error", "skip"],
+    rationale: "mappingCode handler returned empty (warn+skip optional targets, error 1..1)",
   },
   {
     id: "D69",
@@ -588,6 +588,36 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
     option: "defaultStartTime",
     values: ["omit", "now"],
     rationale: "EVENT_CONTEXT.start_time when no mapping writes it",
+  },
+  {
+    id: "D145",
+    option: "compositionSlotArchetype",
+    values: ["strict", "root-fallback"],
+    rationale: "COMPOSITION slotArchetype at / when archetype id misses template root",
+  },
+  {
+    id: "D146",
+    option: "identifierAssignerFormat",
+    values: ["spec", "openfhir"],
+    rationale: "DV_IDENTIFIER.assigner <-> Reference(Organization) Identifier+display",
+  },
+  {
+    id: "D147",
+    option: "quantityUnitsDisplayName",
+    values: ["copy", "omit"],
+    rationale: "Quantity.unit -> DV_QUANTITY.units_display_name",
+  },
+  {
+    id: "D148",
+    option: "partyIdentifiedExternalRef",
+    values: ["spec", "fallback"],
+    rationale: "PARTY_IDENTIFIED.external_ref.id fallback when identifiers[0].id is absent",
+  },
+  {
+    id: "D149",
+    option: "instructionDefaults",
+    values: ["omit", "openfhir"],
+    rationale: "Placeholder defaults on unmapped INSTRUCTION narrative/timing/action_archetype_id",
   },
 ] as const;
 

@@ -100,6 +100,18 @@ export interface CodecCtx {
    * D95: PARTY_IDENTIFIED ↔ Identifier. Spec only pairs Reference (`PARTY_IDENTIFIED.adoc`).
    */
   partyIdentifiedIdentifier?: boolean;
+  /**
+   * D146: DV_IDENTIFIER.assigner ↔ Reference(Organization) Identifier+display (openFHIR).
+   * Off (spec): assigner.display plain string / `reference ?? identifier ?? display` priority.
+   */
+  identifierAssignerOpenFhir?: boolean;
+  /** D147: omit Quantity.unit → DV_QUANTITY.units_display_name (openFHIR). Off (spec): copy. */
+  omitQuantityUnitsDisplayName?: boolean;
+  /**
+   * D148: fallback to PARTY_IDENTIFIED.external_ref.id.value (and identifiers[0].issuer/assigner)
+   * when identifiers[0] has no `id` (FLAT `identifiers_assigner:0` + `id`).
+   */
+  partyIdentifiedExternalRefFallback?: boolean;
   /** D28: element type of `DV_INTERVAL` when pairing with Period. */
   intervalOf?: "DV_DATE_TIME" | "DV_DATE";
   /** `DV_PARSABLE`: FHIR `contentType` when `formalism` is not a media type. */

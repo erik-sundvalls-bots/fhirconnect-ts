@@ -37,7 +37,22 @@ export const identifierIdentifier: Codec<Rec, Rec> = {
     const type = str(o.type);
     if (type !== undefined) out.type = typeToCoding(type);
     const assigner = str(o.assigner);
-    if (assigner !== undefined) out.assigner = { display: assigner };
+    if (assigner !== undefined) {
+      if (ctx.identifierAssignerOpenFhir) {
+        const i = assigner.indexOf("::");
+        out.assigner = i >= 0
+          ? {
+            identifier: { system: assigner.slice(0, i), value: assigner.slice(i + 2) },
+            display: assigner.slice(i + 2),
+          }
+          : {
+            identifier: { system: "http://openehr.org/identifier/assigner", value: assigner },
+            display: assigner,
+          };
+      } else {
+        out.assigner = { display: assigner };
+      }
+    }
     return ok(out, diags);
   },
   toOpenEhr(f, ctx) {
@@ -63,13 +78,20 @@ export const identifierIdentifier: Codec<Rec, Rec> = {
       }
     }
     if (isRec(f.assigner)) {
-      // spec String.adoc "References": reference string, else identifier as `system::value`, else display
       const a = f.assigner;
       const ai = isRec(a.identifier) ? str(a.identifier.value) : undefined;
       const asys = isRec(a.identifier) ? str(a.identifier.system) : undefined;
-      const v = str(a.reference) ??
-        (ai !== undefined ? (asys ? `${asys}::${ai}` : ai) : str(a.display));
-      if (v !== undefined) out.assigner = v;
+      if (ctx.identifierAssignerOpenFhir) {
+        const v = ai !== undefined
+          ? (asys && asys !== "http://openehr.org/identifier/assigner" ? `${asys}::${ai}` : ai)
+          : (str(a.display) ?? str(a.reference));
+        if (v !== undefined) out.assigner = v;
+      } else {
+        // spec String.adoc "References": reference string, else identifier as `system::value`, else display
+        const v = str(a.reference) ??
+          (ai !== undefined ? (asys ? `${asys}::${ai}` : ai) : str(a.display));
+        if (v !== undefined) out.assigner = v;
+      }
     }
     return ok(out, diags);
   },
@@ -203,9 +225,32 @@ export const partyIdentifiedReference: Codec<Rec, Rec> = {
       );
     }
     const r = ids.length ? identifierIdentifier.toFhir(ids[0], ctx) : undefined;
-    if (r) diags.push(...r.diagnostics);
-    if (r && !r.ok) return { ok: false, diagnostics: diags };
-    const out = clean({ identifier: r && r.ok ? r.value : undefined, display: str(o.name) });
+    let idOut = r && r.ok ? r.value : undefined;
+    if (r && !r.ok) {
+      const extVal = ctx.partyIdentifiedExternalRefFallback && isRec(o.external_ref) &&
+          isRec(o.external_ref.id)
+        ? str(o.external_ref.id.value)
+        : undefined;
+      if (extVal !== undefined) {
+        idOut = clean({
+          system: str(ids[0].issuer) ?? str(ids[0].assigner),
+          value: extVal,
+        });
+        diags.push(
+          lossy(ctx, "R11", "external_ref.id used as Reference.identifier (D148)", "info", "D148"),
+        );
+      } else if (str(o.name) !== undefined) {
+        for (const d of r.diagnostics) {
+          diags.push(d.severity === "error" ? { ...d, severity: "warning" } : d);
+        }
+      } else {
+        diags.push(...r.diagnostics);
+        return { ok: false, diagnostics: diags };
+      }
+    } else if (r) {
+      diags.push(...r.diagnostics);
+    }
+    const out = clean({ identifier: idOut, display: str(o.name) });
     if (Object.keys(out).length === 0) {
       return failWith("fc-datatype-invalid", "PARTY_IDENTIFIED without name or identifiers", ctx);
     }

@@ -5,10 +5,21 @@ TypeScript engine for bidirectional openEHR ↔ FHIR R4 conversion driven by
 2.x and in the browser. Apache-2.0.
 
 **Status:** Library, CLI, and browser demo are on `main`. Against 561 public golden pairs, the
-`spec` profile scores mean F1 **0.817** (recall 0.829, precision 0.834); `openfhir-compat` scores
-**0.937** (recall 0.956, precision 0.931). Remaining gaps are documented divergences, not silent
+`spec` profile scores mean F1 **0.822** (recall 0.834, precision 0.838); `openfhir-compat` scores
+**0.951** (recall 0.979, precision 0.934). Remaining gaps are documented divergences, not silent
 skips. Live demo:
 [erik-sundvalls-bots.github.io/fhirconnect-ts](https://erik-sundvalls-bots.github.io/fhirconnect-ts/).
+
+Highlights:
+
+- Index templates from OPT XML (`indexOptXml`) or openEHR WebTemplates (`indexWebTemplate`,
+  `openEhrModel.index({ webTemplate })`).
+- Configure FLAT generation and parsing with `FlatOptions` (`treeRootId`, `flavor`, `cdrProfile`,
+  `locatableName`).
+- Sync and async terminology hooks (`TerminologyHook`, `createPrefetchTerminology`, `toFhirAsync`,
+  `toOpenEhrAsync`).
+- Upstream dependency findings and draft reports:
+  [docs/UPSTREAM_ISSUES.md](docs/UPSTREAM_ISSUES.md).
 
 ## Install
 
@@ -70,6 +81,7 @@ HTML versions on GitHub Pages:
 deno task cli -- check --models DIR --context FILE --opt FILE
 deno task cli -- run --direction toopenehr --models DIR --context FILE --opt FILE --input in.json
 deno task demo:serve   # local UI on :4173
+deno task demo:e2e     # Playwright browser verification of the built demo
 ```
 
 Demo: https://erik-sundvalls-bots.github.io/fhirconnect-ts/

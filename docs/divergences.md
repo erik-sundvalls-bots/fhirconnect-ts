@@ -71,7 +71,7 @@ engines commonly differ. The **spec** column is the library default; **compat** 
 | D71 | `snomedVersionUri` | `keep`, `date` | `keep` | `date` | SNOMED edition URI → TERMINOLOGY_ID date |
 | D32 | `inventCodingDisplay` | `omit`, `value` | `omit` | `value` | Invent Coding.display from DV_CODED_TEXT.value |
 | D67 | `timingEventWhen` | `leaf`, `both` | `leaf` | `both` | EventTiming on Timing.repeat.when |
-| D68 | `mappingCodeEmpty` | `error`, `skip` | `error` | `skip` | mappingCode handler returned empty |
+| D68 | `mappingCodeEmpty` | `warn-optional`, `error`, `skip` | `warn-optional` | `skip` | mappingCode handler returned empty (warn+skip optional targets, error 1..1) |
 | D69 | `repeatingSiblingIndex` | `merge`, `family-append` | `merge` | `family-append` | Sibling rules on the same repeating FHIR element |
 | D72 | `ordinalQuantity` | `refuse`, `pair` | `refuse` | `pair` | DV_ORDINAL ↔ Quantity pairing |
 | D73 | `identifierIssuer` | `lossy`, `as-system` | `lossy` | `as-system` | DV_IDENTIFIER.issuer ↔ Identifier.system |
@@ -102,3 +102,8 @@ engines commonly differ. The **spec** column is the library default; **compat** 
 | D141 | `parentValue` | `map`, `skip` | `map` | `map` | Value of an ELEMENT selected by a followedBy parent |
 | D143 | `openehrRubric` | `mapping`, `terminology` | `mapping` | `terminology` | Value of a DV_CODED_TEXT in the openehr terminology |
 | D144 | `defaultStartTime` | `omit`, `now` | `omit` | `now` | EVENT_CONTEXT.start_time when no mapping writes it |
+| D145 | `compositionSlotArchetype` | `strict`, `root-fallback` | `strict` | `root-fallback` | COMPOSITION slotArchetype at / when archetype id misses template root |
+| D146 | `identifierAssignerFormat` | `spec`, `openfhir` | `spec` | `openfhir` | DV_IDENTIFIER.assigner <-> Reference(Organization) Identifier+display |
+| D147 | `quantityUnitsDisplayName` | `copy`, `omit` | `copy` | `omit` | Quantity.unit -> DV_QUANTITY.units_display_name |
+| D148 | `partyIdentifiedExternalRef` | `spec`, `fallback` | `spec` | `fallback` | PARTY_IDENTIFIED.external_ref.id fallback when identifiers[0].id is absent |
+| D149 | `instructionDefaults` | `omit`, `openfhir` | `omit` | `openfhir` | Placeholder defaults on unmapped INSTRUCTION narrative/timing/action_archetype_id |

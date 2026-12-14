@@ -43,7 +43,7 @@ export const feederAudit: MappingCodeHandler = {
       ctx.builder,
       base.replace(/\/_feeder_audit$/, ""),
       ctx.target.rmType,
-      "_feeder_audit",
+      "feeder_audit",
       audit,
       ctx.idx,
     );

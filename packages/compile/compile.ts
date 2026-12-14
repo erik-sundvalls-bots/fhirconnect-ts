@@ -36,6 +36,15 @@ interface Scope {
   direction: CompiledRule["direction"];
 }
 
+function narrowDirection(
+  outer: CompiledRule["direction"],
+  inner?: CompiledRule["direction"],
+): CompiledRule["direction"] | undefined {
+  if (!inner || inner === "both") return outer;
+  if (outer === "both" || outer === inner) return inner;
+  return undefined;
+}
+
 interface LooseSpec {
   mappings?: MappingRule[];
   extension?: string;
@@ -368,6 +377,7 @@ class Compiler {
     within: string | undefined,
     fhirBase: string | undefined,
     parentId: string | undefined,
+    inheritedDirection?: CompiledRule["direction"],
   ) {
     if (ctx.ast.kind !== "context") return;
     const c = ctx.ast.context;
@@ -396,10 +406,23 @@ class Compiler {
       ? [...exts].sort((a, b) => a.name.localeCompare(b.name))
       : exts;
     const start = this.lookup(c.start, ["model"], ctx, "/context/start");
-    if (start) this.compileModel(start, ordered, ctx, chain, within, fhirBase, parentId);
+    if (start) {
+      this.compileModel(start, ordered, ctx, chain, within, fhirBase, parentId, inheritedDirection);
+    }
     for (const [i, n] of (c.operational ?? []).entries()) {
       const op = this.lookup(String(n), ["operational"], ctx, `/context/operational/${i}`);
-      if (op) this.compileModel(op, ordered, ctx, chain, undefined, undefined, undefined);
+      if (op) {
+        this.compileModel(
+          op,
+          ordered,
+          ctx,
+          chain,
+          undefined,
+          undefined,
+          undefined,
+          inheritedDirection,
+        );
+      }
     }
   }
 
@@ -426,6 +449,7 @@ class Compiler {
     within: string | undefined,
     fhirBase: string | undefined,
     parentId: string | undefined,
+    inheritedDirection?: CompiledRule["direction"],
   ) {
     if (model.ast.kind === "context") return;
     const merged = this.merge(model, extensions);
@@ -433,19 +457,28 @@ class Compiler {
     const structure = spec.fhirConfig?.structureDefinition;
     const resource = fhirBase ?? (structure ? structure.split("/").pop()! : "");
     const arch = spec.openEhrConfig?.archetype;
-    const direction = spec.unidirectional as CompiledRule["direction"] | undefined;
-    const roots: (string | undefined)[] = arch
+    const direction = narrowDirection(
+      inheritedDirection ?? "both",
+      spec.unidirectional as CompiledRule["direction"] | undefined,
+    );
+    if (!direction) return;
+    let roots: (string | undefined)[] = arch
       ? this.roots(arch, within).map((n) => n.path)
       : [undefined];
     if (arch && roots.length === 0) {
+      const fallback = (this.opts.compositionSlotArchetype ?? "strict") === "root-fallback" &&
+        within === "/" &&
+        arch.startsWith("openEHR-EHR-COMPOSITION.");
       this.diag(
         "warning",
         "fc-compile-archetype-not-in-template",
         `archetype ${arch} (model ${model.name}) is not used in template ${this.idx.templateId}`,
         model,
         "/spec/openEhrConfig/archetype",
+        fallback ? { divergence: "D145" } : undefined,
       );
-      return;
+      if (!fallback) return;
+      roots = ["/"];
     }
     roots.forEach((root, i) => {
       const tag = roots.length > 1 ? `@${i}` : "";
@@ -477,7 +510,7 @@ class Compiler {
           resource,
           model,
           instance: `${parentId ? parentId + ">" : ""}${model.name}${tag}`,
-          direction: direction ?? "both",
+          direction,
           ...(fhirBase ? { fhir: fhirBase } : {}),
           ...(parentId ? { parentId } : {}),
         },
@@ -900,11 +933,15 @@ class Compiler {
           );
         })
         : undefined;
+      const dir = narrowDirection(
+        scope.direction,
+        rule.unidirectional as CompiledRule["direction"] | undefined,
+      );
+      if (!dir) continue;
       const out: CompiledRule = {
         id,
         origin: { file: file.source.path, yamlPath: path },
-        direction: (rule.unidirectional as CompiledRule["direction"] | undefined) ??
-          scope.direction,
+        direction: dir,
         openehrPath: openAbs ?? scope.openehr ?? "",
         fhirPath: fhirAbs ?? scope.fhir ?? "",
         name: rule.name,
@@ -936,6 +973,7 @@ class Compiler {
         ...scope,
         openehr: openAbs ?? scope.openehr,
         fhir: fhirAbs ?? scope.fhir,
+        direction: dir,
       };
       const kids: MappingRule[] = rule.followedBy?.mappings ?? [];
       if (kids.length) this.walk(kids, { ...child, parentId: id }, ctx, chain, tag, id);
@@ -972,6 +1010,7 @@ class Compiler {
               within,
               fhirAbs ?? scope.fhir ?? scope.resource,
               id,
+              dir,
             );
           }
         }
@@ -1011,6 +1050,7 @@ class Compiler {
                 within,
                 fhirAbs ?? scope.fhir ?? scope.resource,
                 id,
+                dir,
               );
             }
           }

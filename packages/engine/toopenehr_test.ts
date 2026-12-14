@@ -383,3 +383,186 @@ Deno.test("D141: a followedBy parent on an ELEMENT writes its value to FHIR (map
   assert(await ids("spec"));
   assert(!(await ids("spec", true)));
 });
+
+Deno.test("#63: simple-blood-pressure keeps both focus items, performer display, and D148 identifier", async () => {
+  const j = jobs.find((x) =>
+    x.direction === "tofhir" && x.context.includes("simple-blood-pressure")
+  )!;
+  const r = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  assert(r.output, r.error);
+  const obs = ((r.output as { entry: Array<{ resource: Record<string, unknown> }> }).entry ?? [])
+    .find((e) => e.resource?.resourceType === "Observation")?.resource;
+  assertEquals(obs?.performer, [{ display: "John Doe" }]);
+  assertEquals(obs?.focus, [
+    { identifier: { system: "assigner0", value: "value0" }, display: "name0" },
+    { identifier: { system: "assigner1", value: "value1" }, display: "name1" },
+  ]);
+});
+
+Deno.test("#63: NEWS2 emits category on every Observation, D72 unit/code, and D94 percent Quantity", async () => {
+  const j = jobs.find((x) => x.direction === "tofhir" && x.context.includes("NEWS2"))!;
+  const r = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
+  assert(r.output, r.error);
+  const entries = ((r.output as { entry: Array<{ resource: Record<string, unknown> }> }).entry ??
+    []).map((e) => e.resource);
+  assertEquals(entries.length, 7);
+  for (const res of entries) {
+    assert(
+      Array.isArray(res.category) && res.category.length > 0,
+      "every Observation has category",
+    );
+  }
+  const spo2 = entries.find((e) => JSON.stringify(e.code).includes("103228002")) as {
+    valueQuantity?: { unit?: string; code?: string; extension?: unknown[] };
+  } | undefined;
+  assertEquals(spo2?.valueQuantity?.unit, "percent");
+  assertEquals(spo2?.valueQuantity?.code, "%");
+  assert(
+    JSON.stringify(spo2?.valueQuantity?.extension).includes("proportion-kind"),
+  );
+  const news2 = entries.find((e) => JSON.stringify(e.code).includes("1104051000000101")) as {
+    component?: Array<{ valueQuantity?: { unit?: string; code?: string } }>;
+  } | undefined;
+  assert(news2?.component?.some((c) => c.valueQuantity?.unit && c.valueQuantity?.code));
+});
+
+Deno.test("#63: KDS_laborauftrag D145/D146/D149, HumanName, and unidirectional Practitioner skip", async () => {
+  const jFhir = jobs.find((x) =>
+    x.direction === "tofhir" && x.corpus === "core" && x.context.includes("KDS_laborauftrag")
+  )!;
+  const rFhir = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(jFhir);
+  assert(rFhir.output, rFhir.error);
+  const types = at(rFhir.output, "entry/resource/resourceType");
+  assertEquals(types.includes("Practitioner"), false);
+
+  const jOpen = jobs.find((x) =>
+    x.direction === "toopenehr" && x.corpus === "core" && x.context.includes("KDS_laborauftrag") &&
+    x.inputPath.includes("patient-10-labrequest-1")
+  );
+  if (jOpen) {
+    const rOpen = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(jOpen);
+    assert(rOpen.output, rOpen.error);
+    const s = JSON.stringify(rOpen.output);
+    assert(s.includes("Rahel Hirsch"), "HumanName should map to CLUSTER.organisation");
+    assert(s.includes("<none>"), "D149 narrative default");
+    assert(s.includes('"action_archetype_id":"/.*/"'), "D149 action_archetype_id default");
+  }
+});
+
+Deno.test("#65: FHIRPath .resolve() resolves MedicationStatement reasonReference without warnings", async () => {
+  const j = jobs.find((x) =>
+    x.direction === "toopenehr" && x.corpus === "core" &&
+    x.context.includes("KDS_medikationseintrag") && x.id.includes("patient-1-medstatement-2")
+  )!;
+  const r = await createFhirconnectAdapter({ profile: "spec", root }).run(j);
+  assert(r.output, r.error);
+  const s = JSON.stringify(r.output);
+  assert(s.includes("B05.3"), "reasonReference.resolve().as(Condition).code should map B05.3");
+  assert(
+    !r.diagnostics.some((d) => /asynchronous function "resolve"/i.test(d.message)),
+    JSON.stringify(r.diagnostics),
+  );
+  // HISTORY.origin defaults from events[0].time when unmapped
+  const comp = r.output as {
+    content?: Array<
+      { data?: { origin?: { value?: string }; events?: Array<{ time?: { value?: string } }> } }
+    >;
+  };
+  const obs = comp.content?.[0];
+  assertEquals(obs?.data?.origin?.value, obs?.data?.events?.[0]?.time?.value);
+});
+
+Deno.test("#65: data-absent-reason <-> ELEMENT.null_flavour round-trips including repeating _line", async () => {
+  const jOpen = jobs.find((x) =>
+    x.direction === "toopenehr" && x.context.includes("pseudo_person") &&
+    JSON.stringify(x.input).includes("data-absent-reason")
+  )!;
+  const rOpen = await createFhirconnectAdapter({ profile: "spec", root }).run(jOpen);
+  assert(rOpen.output, rOpen.error);
+  assert(
+    !rOpen.diagnostics.some((d) => /no codec DV_TEXT <- extension/i.test(d.message)),
+    JSON.stringify(rOpen.diagnostics),
+  );
+  assert(
+    JSON.stringify(rOpen.output).includes('"code_string":"272"'),
+    "masked data-absent-reason should write openEHR null_flavour 272",
+  );
+
+  // Repeating primitive extension (`line[1]` absent/masked alongside `line[0]`)
+  const clonedInput = structuredClone(jOpen.input) as {
+    entry?: Array<
+      { resource?: { resourceType?: string; address?: Array<Record<string, unknown>> } }
+    >;
+  };
+  const pat = clonedInput.entry?.find((e) => e.resource?.resourceType === "Patient")?.resource;
+  if (pat?.address?.[0]) {
+    pat.address[0].line = ["Hauptstr 1"];
+    pat.address[0]._line = [null, {
+      extension: [{
+        url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+        valueCode: "masked",
+      }],
+    }];
+  }
+  const rRep = await createFhirconnectAdapter({ profile: "spec", root }).run({
+    ...jOpen,
+    input: clonedInput,
+  });
+  assert(rRep.output, rRep.error);
+  const rBack = await createFhirconnectAdapter({ profile: "spec", root }).run({
+    ...jOpen,
+    direction: "tofhir",
+    input: rRep.output,
+  });
+  assert(rBack.output, rBack.error);
+  const backStr = JSON.stringify(rBack.output);
+  assert(backStr.includes("Hauptstr 1"), "line[0] preserved");
+  assert(
+    backStr.includes("data-absent-reason") && backStr.includes('"valueCode":"masked"'),
+    backStr,
+  );
+});
+
+Deno.test("#64: feeder_audit write, BackboneElement looksLike guard, and writeConst shorthands eliminate compat RT crashes", async () => {
+  const compat = createFhirconnectAdapter({ profile: "openfhir-compat", root });
+
+  // 1. simple-blood-pressure: feeder_audit + $openehrRoot + defining_code / terminology_id shorthands
+  const sbp = jobs.find((x) =>
+    x.direction === "tofhir" && x.context.includes("simple-blood-pressure")
+  )!;
+  const sbpFhir = await compat.run(sbp);
+  assert(sbpFhir.output, sbpFhir.error);
+  const sbpBack = await compat.run({ ...sbp, direction: "toopenehr", input: sbpFhir.output });
+  assert(sbpBack.output, sbpBack.error);
+  assertEquals(sbpBack.diagnostics.filter((d) => d.severity !== "info"), []);
+  const sbpStr = JSON.stringify(sbpBack.output);
+  assert(sbpStr.includes('"feeder_audit"'), "feeder_audit should be written under feeder_audit");
+
+  // 2. interoplab: Observation.component BackboneElements must not match Coding
+  const iop = jobs.find((x) => x.direction === "tofhir" && x.context.includes("interoplab"))!;
+  const iopFhir = await compat.run(iop);
+  assert(iopFhir.output, iopFhir.error);
+  const iopBack = await compat.run({ ...iop, direction: "toopenehr", input: iopFhir.output });
+  assert(iopBack.output, iopBack.error);
+
+  // 3. KDS_fall_einfach: FhirBuilder.assign merges where() discriminator keys (identifier.type + value/system)
+  const fall = jobs.find((x) =>
+    x.direction === "tofhir" && x.corpus === "core" && x.context.includes("KDS_fall_einfach")
+  )!;
+  const fallFhir = await compat.run(fall);
+  assert(fallFhir.output, fallFhir.error);
+  const res = (fallFhir.output as { entry?: Array<{ resource?: Record<string, unknown> }> }).entry
+    ?.[0]
+    ?.resource;
+  assertEquals(res?.identifier, [{
+    type: { coding: [{ code: "VN", system: "http://terminology.hl7.org/CodeSystem/v2-0203" }] },
+    value: "VN-encounter-id-12345",
+    system: "http://hospital.smarthealthit.org",
+  }]);
+  const fallBack = await compat.run({ ...fall, direction: "toopenehr", input: fallFhir.output });
+  assert(fallBack.output, fallBack.error);
+  assert(
+    JSON.stringify(fallBack.output).includes("VN-encounter-id-12345"),
+    "Fall-ID must survive openEHR -> FHIR -> openEHR round-trip",
+  );
+});

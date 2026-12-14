@@ -116,6 +116,7 @@ export function createFhirconnectAdapter(
       contextResolution: d.contextResolution,
       nameMismatchResolve: d.nameMismatchResolve,
       slotNameMismatch: d.slotNameMismatch,
+      compositionSlotArchetype: d.compositionSlotArchetype,
       // the job names its context file: two files may share a name (KDS_Person.context)
       contextFile: contextPath,
     });

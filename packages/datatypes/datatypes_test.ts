@@ -744,9 +744,17 @@ Deno.test("POINT_EVENT / INTERVAL_EVENT / HISTORY whole-object codecs", () => {
 Deno.test("DV_ORDINAL <-> Quantity (D72)", () => {
   const c = codec("DV_ORDINAL", "Quantity");
   assertEquals(
-    good(c.toFhir({ _type: "DV_ORDINAL", value: 3, symbol: { value: "three" } }, ctx())).value,
+    good(
+      c.toFhir({
+        _type: "DV_ORDINAL",
+        value: 3,
+        symbol: { value: "three", defining_code: { code_string: "at0003" } },
+      }, ctx()),
+    ).value,
     {
       value: 3,
+      unit: "three",
+      code: "at0003",
     },
   );
   assertEquals(good(c.toOpenEhr({ value: 2 }, ctx())).value.value, 2);
@@ -1055,4 +1063,110 @@ Deno.test("D140: a FHIR date into DV_DATE_TIME keeps its lexical form or gains T
   const full = c.toOpenEhr("2024-02-14T10:00:00+01:00", ctx({ dateOnlyMidnight: true }));
   assert(full.ok);
   assertEquals((full.value as { value: string }).value, "2024-02-14T10:00:00+01:00");
+});
+
+Deno.test("DV_TEXT <-> HumanName", () => {
+  const c = codec("DV_TEXT", "HumanName");
+  assertEquals(good(c.toFhir({ _type: "DV_TEXT", value: "Rahel Hirsch" }, ctx())).value, {
+    text: "Rahel Hirsch",
+  });
+  assertEquals(
+    good(c.toOpenEhr({ given: ["Rahel"], family: "Hirsch" }, ctx())).value,
+    { _type: "DV_TEXT", value: "Rahel Hirsch" },
+  );
+  assertEquals(
+    good(c.toOpenEhr({ text: "Dr. Rahel Hirsch", given: ["Rahel"], family: "Hirsch" }, ctx()))
+      .value,
+    { _type: "DV_TEXT", value: "Dr. Rahel Hirsch" },
+  );
+  assert(bad(c.toOpenEhr({}, ctx())).includes("fc-datatype-invalid"));
+});
+
+Deno.test("D94: DV_PROPORTION percent <-> Quantity with proportion-kind extension", () => {
+  const c = codec("DV_PROPORTION", "Quantity");
+  const f = good(
+    c.toFhir(
+      { _type: "DV_PROPORTION", numerator: 37.6, denominator: 100, type: 2 },
+      ctx({
+        proportionFromQuantity: true,
+      }),
+    ),
+  );
+  assertEquals(f.value, {
+    value: 37.6,
+    unit: "percent",
+    system: "http://unitsofmeasure.org",
+    code: "%",
+    extension: [{
+      url: "http://openfhir.org/StructureDefinition/proportion-kind",
+      valueString: "2",
+    }],
+  });
+  assertEquals(
+    good(c.toOpenEhr(f.value, ctx({ proportionFromQuantity: true }))).value,
+    { _type: "DV_PROPORTION", numerator: 37.6, denominator: 100, type: 2 },
+  );
+});
+
+Deno.test("D146 / D147 / D148: openfhir assigner format, omit units_display_name, and external_ref fallback", () => {
+  const idc = codec("DV_IDENTIFIER", "Identifier");
+  const openfhirCtx = ctx({ identifierAssignerOpenFhir: true });
+  const f1 = good(
+    idc.toFhir({ _type: "DV_IDENTIFIER", id: "1", assigner: "http://org::Org1" }, openfhirCtx),
+  );
+  assertEquals((f1.value as { assigner: unknown }).assigner, {
+    identifier: { system: "http://org", value: "Org1" },
+    display: "Org1",
+  });
+  assertEquals(
+    (good(idc.toOpenEhr(f1.value, openfhirCtx)).value as { assigner: unknown }).assigner,
+    "http://org::Org1",
+  );
+  const f2 = good(
+    idc.toFhir({ _type: "DV_IDENTIFIER", id: "2", assigner: "Example Lab" }, openfhirCtx),
+  );
+  assertEquals((f2.value as { assigner: unknown }).assigner, {
+    identifier: { system: "http://openehr.org/identifier/assigner", value: "Example Lab" },
+    display: "Example Lab",
+  });
+  assertEquals(
+    (good(idc.toOpenEhr(f2.value, openfhirCtx)).value as { assigner: unknown }).assigner,
+    "Example Lab",
+  );
+
+  // D147: omit units_display_name
+  const q = codec("DV_QUANTITY", "Quantity");
+  assertEquals(
+    (good(q.toOpenEhr({ value: 98, unit: "percent", code: "%" }, ctx())).value as Record<
+      string,
+      unknown
+    >).units_display_name,
+    "percent",
+  );
+  assertEquals(
+    (good(
+      q.toOpenEhr(
+        { value: 98, unit: "percent", code: "%" },
+        ctx({ omitQuantityUnitsDisplayName: true }),
+      ),
+    ).value as Record<string, unknown>).units_display_name,
+    undefined,
+  );
+
+  // D148: PARTY_IDENTIFIED with name + assigner-only identifier + external_ref.id
+  const refc = codec("PARTY_IDENTIFIED", "Reference");
+  const party = {
+    _type: "PARTY_IDENTIFIED",
+    name: "name0",
+    external_ref: { id: { value: "value0" }, namespace: "namespace0" },
+    identifiers: [{ assigner: "assigner0" }],
+  };
+  assertEquals(
+    good(refc.toFhir(party, ctx({ partyIdentifiedExternalRefFallback: true }))).value,
+    { identifier: { system: "assigner0", value: "value0" }, display: "name0" },
+  );
+  // In spec mode without fallback, still preserve `name` as display and warn rather than dropping
+  const specParty = good(refc.toFhir(party, ctx()));
+  assertEquals(specParty.value, { display: "name0" });
+  assert(!specParty.codes.includes("fc-datatype-error"));
 });

@@ -10,7 +10,7 @@
  * `atNNNN and name/value='X'` where the template constrains the node name to exactly one value.
  * Objects without a node id (data values, CODE_PHRASE, ...) have no predicate.
  */
-import { parser } from "ehrtslib";
+import { parser, serialization } from "ehrtslib";
 import type { ArchetypePath, OpenEhrTemplateIndex, TemplateNode } from "./types.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -201,9 +201,15 @@ function matchParsed(
 
 /** The parsed OPT behind each index; the FLAT adapter derives its Web Template from it. */
 const optOf = new WeakMap<OpenEhrTemplateIndex, Any>();
+/** Web Template JSON passed directly to `indexWebTemplate`. */
+const wtOf = new WeakMap<OpenEhrTemplateIndex, Any>();
+/** Explicit default language from a Web Template when `original_language` is absent. */
+const langOf = new WeakMap<OpenEhrTemplateIndex, string>();
 
 /** The OPT's original language code (`de`, `en`, …), or `undefined` for a hand-made index. */
 export function templateLanguageOf(index: OpenEhrTemplateIndex): string | undefined {
+  const explicit = langOf.get(index);
+  if (explicit && /^[a-z]{2,3}(-[A-Za-z]{2,})?$/.test(explicit)) return explicit;
   const l = optOf.get(index)?.original_language;
   const s = l === undefined || l === null ? "" : String(prim(l));
   return /^[a-z]{2,3}(-[A-Za-z]{2,})?$/.test(s) ? s : undefined;
@@ -212,6 +218,11 @@ export function templateLanguageOf(index: OpenEhrTemplateIndex): string | undefi
 /** The parsed ehrtslib OPT an index was built from, or `undefined` for a hand-made index. */
 export function parsedOptOf(index: OpenEhrTemplateIndex): Any {
   return optOf.get(index);
+}
+
+/** The Web Template a `{ webTemplate }` index was built from, if any. */
+export function directWebTemplateOf(index: OpenEhrTemplateIndex): Any {
+  return wtOf.get(index);
 }
 
 class Index implements OpenEhrTemplateIndex {
@@ -374,11 +385,12 @@ function rootTermId(obj: Any): string {
   return /^at0000(\.\d+)*$/.test(id) && obj.opt_component_term_definitions?.[id] ? id : "at0000";
 }
 
-/** Build the template index from OPT 1.4 XML. Throws on anything it cannot index. */
-export function indexOptXml(xml: string): OpenEhrTemplateIndex {
-  const { operationalTemplate } = parser.parseOptXml(xml) as Any;
+function buildTemplateNodes(
+  operationalTemplate: Any,
+  fallbackId?: string,
+): { templateId: string; nodes: Map<ArchetypePath, TemplateNode> } {
   const def = operationalTemplate.definition;
-  const templateId = String(prim(operationalTemplate.archetype_id));
+  const templateId = String(prim(operationalTemplate.archetype_id) ?? fallbackId ?? "");
   if (!templateId || templateId === "undefined") throw new Error("OPT has no template id");
   const nodes = new Map<ArchetypePath, TemplateNode>();
   const rootId = String(prim(def._archetype_ref));
@@ -404,7 +416,81 @@ export function indexOptXml(xml: string): OpenEhrTemplateIndex {
       });
     }
   }
+  return { templateId, nodes };
+}
+
+/** Build the template index from OPT 1.4 XML. Throws on anything it cannot index. */
+export function indexOptXml(xml: string): OpenEhrTemplateIndex {
+  const { operationalTemplate } = parser.parseOptXml(xml) as Any;
+  const { templateId, nodes } = buildTemplateNodes(operationalTemplate);
   const index = new Index(templateId, nodes);
   optOf.set(index, operationalTemplate);
+  return index;
+}
+
+/**
+ * Build the template index directly from an openEHR Web Template JSON object (or JSON string, or
+ * `{ webTemplate }` wrapper) without requiring OPT 1.4 XML.
+ */
+export function indexWebTemplate(input: string | Record<string, unknown>): OpenEhrTemplateIndex {
+  const wt = serialization.parseWebTemplate(input as Any) as Any;
+  const operationalTemplate = serialization.webTemplateToOpt(wt) as Any;
+  const { templateId, nodes } = buildTemplateNodes(operationalTemplate, wt.templateId);
+
+  const overlay = (wn: Any): void => {
+    const aqlPath = typeof wn?.aqlPath === "string" ? wn.aqlPath : undefined;
+    const wtName = typeof wn?.localizedName === "string" && wn.localizedName
+      ? wn.localizedName
+      : typeof wn?.name === "string" && wn.name
+      ? wn.name
+      : undefined;
+    if (aqlPath) {
+      if (wtName) {
+        const cur = nodes.get(aqlPath);
+        if (cur && !cur.name) nodes.set(aqlPath, { ...cur, name: wtName });
+      }
+      if (aqlPath !== "/" && Array.isArray(wn.inputs)) {
+        const coded = wn.inputs.find((inp: Any) =>
+          inp?.type === "CODED_TEXT" || inp?.suffix === "code"
+        );
+        if (coded) {
+          const vs: TemplateNode["valueSet"] =
+            Array.isArray(coded.list) && coded.list.length > 0 && coded.terminology
+              ? {
+                terminology: String(coded.terminology),
+                codes: coded.list.map((c: Any) => String(c.value)),
+              }
+              : undefined;
+          const refSet = !vs && typeof coded.terminology === "string" &&
+              (coded.terminology.includes("/") || coded.terminology.includes(":"))
+            ? coded.terminology
+            : undefined;
+          if (vs || refSet) {
+            const valNode = nodes.get(`${aqlPath}/value`);
+            const targets = valNode
+              ? [`${aqlPath}/value`, `${aqlPath}/value/defining_code`]
+              : [aqlPath, `${aqlPath}/defining_code`];
+            for (const tp of targets) {
+              const tn = nodes.get(tp);
+              if (tn && !tn.valueSet && !tn.referenceSet) {
+                nodes.set(tp, {
+                  ...tn,
+                  ...(vs ? { valueSet: vs } : {}),
+                  ...(refSet ? { referenceSet: refSet } : {}),
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+    for (const child of wn?.children ?? []) overlay(child);
+  };
+  overlay(wt.tree);
+
+  const index = new Index(templateId, nodes);
+  optOf.set(index, operationalTemplate);
+  wtOf.set(index, wt);
+  if (typeof wt.defaultLanguage === "string") langOf.set(index, wt.defaultLanguage);
   return index;
 }

@@ -299,7 +299,7 @@ Deno.test("slotArchetype descends into the slot; direction filter value is carri
     r.program!.rules[0].id,
   ]);
   assertEquals(r.program!.rules[0].direction, "openehr->fhir");
-  assertEquals(leaf.direction, "both");
+  assertEquals(leaf.direction, "openehr->fhir");
 });
 
 Deno.test("context cycles are errors (openFHIR slotcontext_cyclic)", async () => {
@@ -494,5 +494,79 @@ Deno.test("D88 unique-suffix binds IPS-style prefixed section names", () => {
   );
   assert(
     loud.diagnostics.some((d) => d.code === "fc-compile-openehr-name-mismatch"),
+  );
+});
+
+Deno.test("unidirectional narrows through followedBy and reference.mappings, and drops contradictions", () => {
+  const index = fakeIndex({
+    "/": "openEHR-EHR-COMPOSITION.c.v1",
+    [ROOT]: A,
+    [`${ROOT}/data[at0001]`]: "at0001",
+    [`${ROOT}/data[at0001]/items[at0002]`]: "at0002",
+    [`${ROOT}/data[at0001]/items[at0003]`]: "at0003",
+  });
+  const files = load({
+    "m.yml": model(
+      "M",
+      `  - name: parent
+    unidirectional: fhir->openehr
+    with: { fhir: "$resource.performer", openehr: "$archetype/data[at0001]" }
+    followedBy:
+      mappings:
+        - name: childBoth
+          with: { fhir: "display", openehr: "items[at0002]" }
+        - name: childRef
+          with: { fhir: "$fhirRoot", openehr: "$reference" }
+          reference:
+            resourceType: "Practitioner"
+            mappings:
+              - name: practName
+                with: { fhir: "$fhirRoot.name", openehr: "items[at0003]" }
+        - name: childConflict
+          unidirectional: openehr->fhir
+          with: { fhir: "reference", openehr: "items[at0003]" }
+`,
+    ),
+    "c.yml": ctx("C", `  archetypes: [M]\n  start: M\n`),
+  });
+  const r = compile({ files }, "C", index);
+  const byName = new Map(r.program!.rules.map((x) => [x.name, x]));
+  assertEquals(byName.get("parent")?.direction, "fhir->openehr");
+  assertEquals(byName.get("childBoth")?.direction, "fhir->openehr");
+  assertEquals(byName.get("childRef")?.direction, "fhir->openehr");
+  assertEquals(byName.get("practName")?.direction, "fhir->openehr");
+  assertEquals(byName.has("childConflict"), false);
+});
+
+Deno.test("D145: compositionSlotArchetype strict skips mismatched COMPOSITION slot; root-fallback binds /", () => {
+  const index = fakeIndex({
+    "/": "openEHR-EHR-COMPOSITION.request.v1",
+    [ROOT]: A,
+    "/context": "EVENT_CONTEXT",
+  });
+  const files = load({
+    "m.yml": model(
+      "M",
+      `  - name: compSlot
+    with: { fhir: "$resource", openehr: "$composition" }
+    slotArchetype: CompSlot
+`,
+    ),
+    "comp.yml": model(
+      "CompSlot",
+      `  - name: ctxLink
+    with: { fhir: "$resource.requester", openehr: "$composition/context" }
+`,
+      "openEHR-EHR-COMPOSITION.ServiceRequest.v1",
+    ),
+    "c.yml": ctx("C", `  archetypes: [M, CompSlot]\n  start: M\n`),
+  });
+  const strict = compile({ files }, "C", index);
+  assertEquals(strict.program!.rules.some((x) => x.name === "ctxLink"), false);
+  const fb = compile({ files }, "C", index, { compositionSlotArchetype: "root-fallback" });
+  assertEquals(fb.program!.rules.some((x) => x.name === "ctxLink"), true);
+  assertEquals(
+    fb.diagnostics.find((d) => d.code === "fc-compile-archetype-not-in-template")?.divergence,
+    "D145",
   );
 });

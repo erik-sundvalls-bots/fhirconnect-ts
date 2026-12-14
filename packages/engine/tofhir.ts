@@ -35,6 +35,7 @@ import {
   type ToFhirResult,
 } from "./types.ts";
 import { linksOnCanonical, type LinkSpec, readLinkToReference } from "./link.ts";
+import { syncResult } from "./terminology.ts";
 import { extractMappingCode, type MappingCodeRule, resolveMappingCode } from "./mappingcodes.ts";
 import { groupByUnique, uniqueKey } from "./unique_split.ts";
 import {
@@ -311,6 +312,10 @@ export function runToFhir(
       (options.proportionQuantity ?? defaults.proportionQuantity) === "percent",
     partyIdentifiedIdentifier:
       (options.partyIdentifiedIdentifier ?? defaults.partyIdentifiedIdentifier) === "pair",
+    identifierAssignerOpenFhir:
+      (options.identifierAssignerFormat ?? defaults.identifierAssignerFormat) === "openfhir",
+    partyIdentifiedExternalRefFallback:
+      (options.partyIdentifiedExternalRef ?? defaults.partyIdentifiedExternalRef) === "fallback",
     dataPath,
   });
 
@@ -433,7 +438,19 @@ export function runToFhir(
   const canonicalValue = asCanonical;
   const rel = (fhirPath: string, rt: string = resourceType) =>
     fhirPath === rt ? "" : fhirPath.startsWith(`${rt}.`) ? fhirPath.slice(rt.length + 1) : fhirPath;
-  const manualCount = new Map<string, number>();
+  const manualCount = new WeakMap<object, Map<string, number>>();
+  const nextManualCount = (rh: ReturnType<typeof b.create>, target: string): number => {
+    const key = ((rh as { rec?: object }).rec ?? rh) as object;
+    let m = manualCount.get(key);
+    if (!m) {
+      m = new Map();
+      manualCount.set(key, m);
+    }
+    const n = m.get(target) ?? 0;
+    m.set(target, n + 1);
+    return n;
+  };
+  const fanOutOccs = new WeakMap<object, Map<string, number>>();
   const periods = new Map<string, Map<string, { r: Rule; target: string; all: OpenEhrValue[] }>>();
   const parents = new Set((program.rules as Rule[]).map((r) => r.parent).filter(Boolean));
   const parentValueMode = options.parentValue ?? defaults.parentValue;
@@ -830,10 +847,14 @@ export function runToFhir(
         // D68: handler declined (missing children / unconvertible value) vs D60 unknown code.
         const empty = options.mappingCodeEmpty ?? defaults.mappingCodeEmpty;
         if (empty === "skip") continue;
+        const tgtType = ownerOf(r)?.referenceResourceType ?? resourceType;
+        const mandatory = empty === "error" || (fhir.isRequired?.(tgtType, target) ?? true);
         diagnostics.push({
-          severity: "error",
-          code: "fc-engine-mapping-code",
-          message: `${r.name ?? r.id}: mappingCode ${codeName} wrote nothing`,
+          severity: mandatory ? "error" : "warning",
+          code: mandatory ? "fc-engine-mapping-code" : "fc-engine-mapping-code-empty",
+          message: `${r.name ?? r.id}: mappingCode ${codeName} wrote nothing${
+            mandatory ? "" : " (optional target skipped)"
+          }`,
           mapping: r.name,
         });
       }
@@ -948,8 +969,7 @@ export function runToFhir(
       });
       if (entries.length === 0) continue;
       // several manual rules on one repeating target append (distinct elements), D20-style merge only within a rule
-      const n = manualCount.get(target) ?? 0;
-      manualCount.set(target, n + 1);
+      let n: number | undefined;
       // FollowedBy.adoc: a manual block below a repeating parent runs once per parent occurrence
       // (one `code.coding` per component), the same occurrence its leaf siblings write.
       // Only constant stamps: entries selected by an openEHR value pick their own occurrence.
@@ -962,9 +982,19 @@ export function runToFhir(
         ? gateNodes.map((_, i) => i)
         : [0];
       for (const occ of occs) {
+        n ??= nextManualCount(handleFor(r), target);
         for (const e of entries) {
           try {
-            const h = b.ensure(handleFor(r), [target, e.path].filter(Boolean).join("."), [occ, n]);
+            const ep = e.path ?? "";
+            const mp =
+              ep === "$fhirRoot" || ep.startsWith("$fhirRoot.") || ep.startsWith("$fhirRoot[")
+                ? (target
+                  ? `${target}${ep.slice("$fhirRoot".length)}`
+                  : ep.slice("$fhirRoot".length).replace(/^\./, ""))
+                : ep === "$resource" || ep.startsWith("$resource.") || ep.startsWith("$resource[")
+                ? ep.slice("$resource".length).replace(/^\./, "")
+                : [target, ep].filter(Boolean).join(".");
+            const h = b.ensure(handleFor(r), mp, [occ, n]);
             b.set(h, "", e.value as never);
             markWrote(r);
           } catch (err) {
@@ -1037,6 +1067,36 @@ export function runToFhir(
     const dv = canonicalValue(node);
     const rm = dv?._type as string | undefined;
     if (!dv || !rm) {
+      if (node.rmType === "ELEMENT" && node.value && typeof node.value === "object") {
+        const elCanon = JSON.parse(ser.serialize(node.value as never)) as Obj;
+        if (isRec(elCanon.null_flavour)) {
+          const nfRes = defaultRegistry.get("NULL_FLAVOUR", "code")?.toFhir(
+            elCanon,
+            cctx(r.openehrPath),
+          );
+          if (nfRes) diagnostics.push(...nfRes.diagnostics);
+          if (nfRes?.ok) {
+            try {
+              const darPath = `${
+                target.replace(/\.(?:as|ofType)\([^)]*\)$/, "")
+              }.extension('http://hl7.org/fhir/StructureDefinition/data-absent-reason').valueCode`;
+              const h = b.ensure(handleFor(r, node), darPath, [occ]);
+              b.set(h, "", nfRes.value as never);
+              markWrote(r);
+              return;
+            } catch (e) {
+              if (!(e instanceof FhirError)) throw e;
+              diagnostics.push({
+                severity: "warning",
+                code: "fc-engine-fhir-element",
+                message: e.message,
+                mapping: r.name,
+              });
+              return;
+            }
+          }
+        }
+      }
       diagnostics.push({
         severity: "warning",
         code: "fc-engine-no-value",
@@ -1062,11 +1122,22 @@ export function runToFhir(
         ...candidates.filter((t) => t !== "Period"),
       ];
     }
+    // D94: percent DV_PROPORTION -> Quantity before Ratio when proportionQuantity is "percent".
+    if (
+      !fixed && rm === "DV_PROPORTION" && isRec(dv) &&
+      (dv.type === 2 || dv.type === "percent") &&
+      (options.proportionQuantity ?? defaults.proportionQuantity) === "percent"
+    ) {
+      candidates = [
+        ...candidates.filter((t) => t === "Quantity"),
+        ...candidates.filter((t) => t !== "Quantity"),
+      ];
+    }
     // D25: under a reference fan-out, each parent occurrence owns a resource; leaf fields are
     // singular on that resource (do not index code[i] across analytes onto one Observation).
     const refOwner = ownerOf(r);
     let fanOut = false;
-    if (refOwner && perParent) {
+    if (refOwner && perParent && !pass?.nested) {
       let drive: Rule | undefined = refOwner.parent ? byId.get(refOwner.parent) : undefined;
       while (
         drive &&
@@ -1081,10 +1152,22 @@ export function runToFhir(
       const typed = pre ? `${pre[1]}.ofType(${t})` : `${target}.ofType(${t})`;
       // convert first: a referenced resource is only created once a value is actually written
       const out = defaultRegistry.get(rm, t)!.toFhir(dv, cctx(r.openehrPath));
+      let fanOutState: { map: Map<string, number>; occ: number } | undefined;
       if (out.ok) {
         try {
           // D67 both: if timingToDaily already filled `when`, append rather than overwrite.
-          let writeOcc = fanOut ? 0 : occ;
+          let writeOcc = occ;
+          if (fanOut) {
+            const rh = handleFor(r, node);
+            const hKey = ((rh as { rec?: object }).rec ?? rh) as object;
+            let ruleCounts = fanOutOccs.get(hKey);
+            if (!ruleCounts) {
+              ruleCounts = new Map();
+              fanOutOccs.set(hKey, ruleCounts);
+            }
+            writeOcc = ruleCounts.get(r.id) ?? 0;
+            fanOutState = { map: ruleCounts, occ: writeOcc };
+          }
           if (
             (options.timingEventWhen ?? defaults.timingEventWhen) === "both" &&
             t === "code" &&
@@ -1129,16 +1212,137 @@ export function runToFhir(
       }
       diagnostics.push(...out.diagnostics);
       if (out.ok) {
-        let v = out.value as Obj;
+        let v: unknown = out.value;
         // D32: invent Coding.display from DV_CODED_TEXT.value when preferred_term is absent
         if (
           (options.inventCodingDisplay ?? defaults.inventCodingDisplay) === "value" &&
           rm === "DV_CODED_TEXT" && t === "CodeableConcept"
         ) {
           v = structuredClone(v);
-          for (const c of (v.coding as Obj[] | undefined) ?? []) c.display ??= dv.value;
+          for (const c of ((v as Obj).coding as Obj[] | undefined) ?? []) {
+            c.display ??= dv.value;
+          }
+        }
+        const termHook = options.hooks?.terminology;
+        if (
+          termHook && (rm === "DV_CODED_TEXT" || rm === "CODE_PHRASE") &&
+          (t === "CodeableConcept" || t === "Coding" || t === "code")
+        ) {
+          const oeBase = r.openehrPath?.replace(/\/value$/, "");
+          const tplNode = r.openehrPath
+            ? (template.nodes.get(r.openehrPath) ?? template.resolve(r.openehrPath)[0])
+            : undefined;
+          const tplVal = oeBase
+            ? (template.nodes.get(`${oeBase}/value`) ?? template.resolve(`${oeBase}/value`)[0])
+            : undefined;
+          const vs = tplVal?.referenceSet ?? tplNode?.referenceSet ??
+            tplVal?.valueSet?.terminology ?? tplNode?.valueSet?.terminology;
+          const targetSys = options.terminologies?.[target] ??
+            options.terminologies?.[r.fhirPath] ??
+            options.terminologies?.[target.replace(/^[A-Z]\w*\./, "")] ??
+            options.terminologies?.[r.fhirPath.replace(/^[A-Z]\w*\./, "")];
+          let codeStr: string | undefined;
+          let sysStr: string | undefined;
+          let dispStr: string | undefined;
+          let primary: Obj | undefined;
+          if (t === "code") {
+            codeStr = typeof v === "string" ? v : undefined;
+            const cp = rm === "DV_CODED_TEXT" ? (dv.defining_code as Obj | undefined) : (dv as Obj);
+            const tid = isRec(cp?.terminology_id) ? String(cp.terminology_id.value ?? "") : "";
+            sysStr = tid || undefined;
+            dispStr = rm === "DV_CODED_TEXT"
+              ? (typeof dv.value === "string" ? dv.value : undefined)
+              : (typeof cp?.preferred_term === "string" ? cp.preferred_term : undefined);
+          } else if (t === "Coding") {
+            v = structuredClone(v);
+            const vo = v as Obj;
+            codeStr = typeof vo.code === "string" ? vo.code : undefined;
+            sysStr = typeof vo.system === "string" ? vo.system : undefined;
+            dispStr = typeof vo.display === "string" ? vo.display : undefined;
+          } else {
+            v = structuredClone(v);
+            const vo = v as Obj;
+            const codings = Array.isArray(vo.coding) ? (vo.coding as Obj[]) : [];
+            primary = codings[0];
+            codeStr = typeof primary?.code === "string" ? primary.code : undefined;
+            sysStr = typeof primary?.system === "string" ? primary.system : undefined;
+            dispStr = typeof primary?.display === "string" ? primary.display : undefined;
+          }
+          const applyFhirPatch = (
+            patch: { system?: string; code?: string; display?: string },
+            fallbackSys?: string,
+          ) => {
+            const nextSys = patch.system ?? fallbackSys;
+            if (nextSys) sysStr = nextSys;
+            if (patch.code) codeStr = patch.code;
+            if (patch.display) dispStr = patch.display;
+            if (t === "code") {
+              if (patch.code) v = patch.code;
+            } else if (t === "Coding") {
+              const vo = v as Obj;
+              if (nextSys) vo.system = nextSys;
+              if (patch.code) vo.code = patch.code;
+              if (patch.display) vo.display = patch.display;
+            } else if (primary) {
+              const vo = v as Obj;
+              if (nextSys) primary.system = nextSys;
+              if (patch.code) primary.code = patch.code;
+              if (patch.display) {
+                primary.display = patch.display;
+                vo.text ??= patch.display;
+              }
+            }
+          };
+          if (codeStr) {
+            if (termHook.resolve && (!sysStr || !dispStr)) {
+              const r0 = syncResult(termHook.resolve({
+                code: codeStr,
+                system: sysStr,
+                valueSet: vs ?? targetSys,
+                dataPath: r.fhirPath,
+                direction: "toFhir",
+              }));
+              if (r0) applyFhirPatch(r0);
+            }
+            if (termHook.translate && targetSys && sysStr !== targetSys) {
+              const t0 = syncResult(termHook.translate(
+                { system: sysStr, code: codeStr, display: dispStr },
+                targetSys,
+              ));
+              if (t0) {
+                applyFhirPatch(t0, targetSys);
+                if (termHook.resolve && (!dispStr || !sysStr)) {
+                  const r1 = syncResult(termHook.resolve({
+                    code: codeStr,
+                    system: sysStr,
+                    valueSet: vs ?? targetSys,
+                    dataPath: r.fhirPath,
+                    direction: "toFhir",
+                  }));
+                  if (r1) applyFhirPatch(r1);
+                }
+              }
+            }
+            if (termHook.validate && vs) {
+              const valid = syncResult(termHook.validate(
+                { system: sysStr, code: codeStr, display: dispStr },
+                vs,
+              ));
+              if (valid === false) {
+                diagnostics.push({
+                  severity: "warning",
+                  code: "fc-terminology-invalid",
+                  message: `${r.name ?? r.id}: code '${codeStr}' failed validation against '${vs}'`,
+                  mapping: r.name,
+                  file: r.origin.file,
+                  yamlPath: r.origin.yamlPath,
+                });
+              }
+            }
+          }
         }
         b.set(handle!, "", v as never);
+        if (fanOutState) fanOutState.map.set(r.id, fanOutState.occ + 1);
         markWrote(r);
         done = true;
         break;

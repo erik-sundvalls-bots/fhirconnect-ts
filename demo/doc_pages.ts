@@ -170,6 +170,11 @@ const DOC_LINKS: { title: string; href: string; text: string }[] = [
     href: REPO + "/blob/main/docs/divergences.md",
     text: "Markdown source of the divergence table, generated from the options registry.",
   },
+  {
+    title: "Upstream issues",
+    href: REPO + "/blob/main/docs/UPSTREAM_ISSUES.md",
+    text: "Reproducible bugs, schema gaps, and draft reports for upstream dependencies.",
+  },
 ];
 
 export function renderDocsIndexPage(): string {

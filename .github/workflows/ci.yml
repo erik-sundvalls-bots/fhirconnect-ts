@@ -18,3 +18,19 @@ jobs:
       - run: deno task golden:check
       - run: deno task bench -- --golden-only
       - run: deno task size
+      - run: deno task demo:smoke
+      - run: deno task divergences -- --check
+  demo-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Ensure Chromium for Playwright e2e
+        run: |
+          if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
+            deno run -A npm:playwright-core@1 install chromium
+          fi
+      - run: deno task demo:build
+      - run: deno task demo:e2e

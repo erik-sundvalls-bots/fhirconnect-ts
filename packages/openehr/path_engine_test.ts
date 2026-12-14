@@ -324,7 +324,7 @@ Deno.test("builder: defaults, occurrences and errors", () => {
 
 Deno.test("openEhrModel: index/source/builder wiring", () => {
   const g = golden[0];
-  assertThrows(() => openEhrModel.index({ webTemplate: {} }), Error, "not implemented");
+  assertThrows(() => openEhrModel.index({ webTemplate: {} }), Error, "templateId");
   const src = openEhrModel.source(g.text, g.idx);
   assertEquals([...src.select("/language/code_string")].length, 1);
   assert(openEhrModel.builder(g.idx, { composer: { name: "x" } }).finish());

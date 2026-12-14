@@ -4,11 +4,15 @@
 import {
   type DemoDirection,
   type DemoExampleMeta,
+  type DemoFlatOption,
+  type DemoMappingFile,
   type DemoProfile,
   type DemoRunResult,
+  type DemoTemplateMode,
   ensureEngine,
   loadInput,
   loadManifest,
+  type PreparedDemoExample,
   prepareExample,
   runExample,
 } from "./engine.ts";
@@ -21,7 +25,11 @@ const $ = <T extends HTMLElement>(id: string) => {
 };
 
 let examples: DemoExampleMeta[] = [];
-const preparedCache = new Map<string, Awaited<ReturnType<typeof prepareExample>>>();
+const preparedCache = new Map<string, PreparedDemoExample>();
+let activeMappingFiles: DemoMappingFile[] = [];
+let runSeq = 0;
+let lastCopyMsg = "";
+let copyResetTimer: ReturnType<typeof setTimeout> | undefined;
 
 function selectedExample(): DemoExampleMeta {
   const id = $<HTMLSelectElement>("example").value;
@@ -38,10 +46,23 @@ function selectedProfile(): DemoProfile {
   return $<HTMLSelectElement>("profile").value as DemoProfile;
 }
 
-function setStatus(msg: string, kind: "ok" | "err" | "busy" = "ok") {
+function selectedTemplateMode(): DemoTemplateMode {
+  return $<HTMLSelectElement>("template-mode").value as DemoTemplateMode;
+}
+
+function selectedFlatMode(): DemoFlatOption {
+  return $<HTMLSelectElement>("flat-mode").value as DemoFlatOption;
+}
+
+function useTerminologyHook(): boolean {
+  return $<HTMLInputElement>("term-hook").checked;
+}
+
+function setStatus(msg: string, kind: "ok" | "err" | "busy" = "ok", seq?: number) {
   const el = $("status");
   el.textContent = msg;
   el.dataset.kind = kind;
+  if (seq !== undefined) el.dataset.seq = String(seq);
 }
 
 function fillDirections(ex: DemoExampleMeta) {
@@ -112,45 +133,77 @@ function showNarratives(container: HTMLElement, output: unknown) {
   }
 }
 
-async function onExampleChange() {
-  const ex = selectedExample();
-  $("example-desc").textContent = ex.description;
-  fillDirections(ex);
-  await previewInput();
+async function getPrepared(
+  ex: DemoExampleMeta,
+  templateMode: DemoTemplateMode,
+): Promise<PreparedDemoExample> {
+  const key = `${ex.id}:${templateMode}`;
+  let prepared = preparedCache.get(key);
+  if (!prepared) {
+    prepared = await prepareExample(ex, { templateMode });
+    preparedCache.set(key, prepared);
+  }
+  return prepared;
 }
 
-async function previewInput() {
+async function loadFixtureIntoInput(seq: number): Promise<boolean> {
   const ex = selectedExample();
   const direction = selectedDirection();
+  const inputBox = $<HTMLTextAreaElement>("input-json");
   try {
     const input = await loadInput(ex, direction);
-    showJson($("input-json"), input);
+    if (seq !== runSeq) return false;
+    inputBox.value = JSON.stringify(input, null, 2);
     $("input-meta").textContent = `${
       ex.inputKind?.[direction] ?? "json"
     } · ${ex.id}/input-${direction}.json`;
+    return true;
   } catch (e) {
-    showJson($("input-json"), null);
+    if (seq !== runSeq) return false;
+    inputBox.value = "";
     $("input-meta").textContent = e instanceof Error ? e.message : String(e);
+    return false;
   }
 }
 
-async function onRun() {
-  const btn = $<HTMLButtonElement>("run");
-  btn.disabled = true;
+async function runWithSeq(seq: number) {
   setStatus("Running…", "busy");
   try {
     const ex = selectedExample();
     const direction = selectedDirection();
     const profile = selectedProfile();
-    let prepared = preparedCache.get(ex.id);
+    const templateMode = selectedTemplateMode();
+    const flatMode = selectedFlatMode();
+    const termHook = useTerminologyHook();
+
+    let prepared = preparedCache.get(`${ex.id}:${templateMode}`);
     if (!prepared) {
       setStatus("Compiling mappings…", "busy");
-      prepared = await prepareExample(ex);
-      preparedCache.set(ex.id, prepared);
+      prepared = await getPrepared(ex, templateMode);
+      if (seq !== runSeq) return;
     }
-    const input = await loadInput(ex, direction);
-    showJson($("input-json"), input);
-    const result = await runExample(ex, direction, profile, prepared, input);
+    activeMappingFiles = prepared.mappingFiles;
+
+    const rawText = $<HTMLTextAreaElement>("input-json").value;
+    let input: unknown;
+    try {
+      input = JSON.parse(rawText.replace(/^\s*\/\/.*$/gm, ""));
+    } catch (e) {
+      const msg = `Invalid input JSON: ${e instanceof Error ? e.message : String(e)}`;
+      setStatus(msg, "err", seq);
+      showJson($("output-json"), { error: msg });
+      $("flat-wrap").hidden = true;
+      $("output-flat").textContent = "";
+      $("diagnostics").textContent = msg;
+      $("narratives").textContent = "";
+      return;
+    }
+
+    const result = await runExample(ex, direction, profile, prepared, input, {
+      flatMode,
+      useTerminologyHook: termHook,
+    });
+    if (seq !== runSeq) return;
     showJson($("output-json"), result.output);
     const flatPane = $("output-flat");
     const flatWrap = $("flat-wrap");
@@ -168,22 +221,146 @@ async function onRun() {
     setStatus(
       `Done in ${
         result.ms.toFixed(1)
-      } ms · ${errors} error(s), ${warnings} warning(s) · profile ${profile}`,
+      } ms · ${errors} error(s), ${warnings} warning(s) · profile ${profile} · template ${templateMode}`,
       errors ? "err" : "ok",
+      seq,
     );
   } catch (e) {
+    if (seq !== runSeq) return;
     const msg = e instanceof Error ? e.message : String(e);
-    setStatus(msg, "err");
+    setStatus(msg, "err", seq);
     showJson($("output-json"), { error: msg });
+    $("flat-wrap").hidden = true;
+    $("output-flat").textContent = "";
     $("diagnostics").textContent = msg;
     $("narratives").textContent = "";
+  }
+}
+
+async function onExampleChange() {
+  const seq = ++runSeq;
+  const ex = selectedExample();
+  $("example-desc").textContent = ex.description;
+  fillDirections(ex);
+  const loaded = await loadFixtureIntoInput(seq);
+  if (seq !== runSeq) return;
+  if (loaded) await runWithSeq(seq);
+}
+
+async function onDirectionChange() {
+  const seq = ++runSeq;
+  const loaded = await loadFixtureIntoInput(seq);
+  if (seq !== runSeq) return;
+  if (loaded) await runWithSeq(seq);
+}
+
+function onRun() {
+  const seq = ++runSeq;
+  return runWithSeq(seq);
+}
+
+function showMappingFile(name: string) {
+  const file = activeMappingFiles.find((f) => f.name === name) ?? activeMappingFiles[0];
+  $("mapping-content").textContent = file ? file.content : "";
+}
+
+async function openMappingViewer() {
+  const ex = selectedExample();
+  const templateMode = selectedTemplateMode();
+  if (!activeMappingFiles.length) {
+    const prepared = await getPrepared(ex, templateMode);
+    activeMappingFiles = prepared.mappingFiles;
+  } else {
+    const prepared = preparedCache.get(`${ex.id}:${templateMode}`);
+    if (prepared) activeMappingFiles = prepared.mappingFiles;
+  }
+  const sel = $<HTMLSelectElement>("mapping-file");
+  sel.innerHTML = "";
+  for (const f of activeMappingFiles) {
+    const opt = document.createElement("option");
+    opt.value = f.name;
+    opt.textContent = f.name;
+    sel.appendChild(opt);
+  }
+  $("mapping-dialog-title").textContent = `Mapping files · ${ex.title}`;
+  showMappingFile(sel.value);
+  $("copy-status").textContent = "";
+  const dialog = $<HTMLDialogElement>("mapping-dialog");
+  if (!dialog.open) dialog.showModal();
+}
+
+function legacyCopy(text: string): boolean {
+  const prevFocus = document.activeElement as HTMLElement | null;
+  const field = Object.assign(document.createElement("textarea"), { value: text });
+  field.setAttribute("readonly", "");
+  field.style.cssText = "position:fixed;inset-block-start:0;opacity:0";
+  document.body.append(field);
+  field.select();
+  try {
+    return document.execCommand("copy");
   } finally {
-    btn.disabled = false;
+    field.remove();
+    prevFocus?.focus({ preventScroll: true });
+  }
+}
+
+async function copyCurrentMapping() {
+  const text = $("mapping-content").textContent ?? "";
+  const copyBtn = $<HTMLButtonElement>("copy-mapping");
+  const statusEl = $("copy-status");
+  let copied = false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } else {
+      copied = legacyCopy(text);
+    }
+  } catch {
+    copied = legacyCopy(text);
+  }
+  let msg = copied ? "Copied mapping YAML to clipboard" : "Copy failed";
+  if (msg === lastCopyMsg) msg += "\u00A0";
+  lastCopyMsg = msg;
+  statusEl.textContent = msg;
+  if (!copied) return;
+  copyBtn.textContent = "Copied";
+  if (copyResetTimer !== undefined) clearTimeout(copyResetTimer);
+  copyResetTimer = setTimeout(() => {
+    copyBtn.textContent = "Copy";
+    copyResetTimer = undefined;
+  }, 1500);
+}
+
+function setupMappingDialog() {
+  const dialog = $<HTMLDialogElement>("mapping-dialog");
+  dialog.addEventListener("close", () => {
+    dialog.returnValue = "";
+  });
+  $("view-mapping").addEventListener("click", () => void openMappingViewer());
+  $("close-mapping").addEventListener("click", () => dialog.close());
+  $<HTMLSelectElement>("mapping-file").addEventListener("change", (e) => {
+    showMappingFile((e.target as HTMLSelectElement).value);
+  });
+  $("copy-mapping").addEventListener("click", () => void copyCurrentMapping());
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    const outside = (e: PointerEvent) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    dialog.addEventListener("pointerdown", (e) => {
+      pressedOutside = outside(e);
+    });
+    dialog.addEventListener("pointerup", (e) => {
+      if (pressedOutside && outside(e)) dialog.close();
+    });
   }
 }
 
 async function main() {
   setStatus("Loading engine…", "busy");
+  setupMappingDialog();
   await ensureEngine();
   const manifest = await loadManifest();
   examples = manifest.examples;
@@ -196,10 +373,13 @@ async function main() {
     sel.appendChild(opt);
   }
   sel.addEventListener("change", () => void onExampleChange());
-  $<HTMLSelectElement>("direction").addEventListener("change", () => void previewInput());
+  $<HTMLSelectElement>("direction").addEventListener("change", () => void onDirectionChange());
+  $<HTMLSelectElement>("profile").addEventListener("change", () => void onRun());
+  $<HTMLSelectElement>("template-mode").addEventListener("change", () => void onRun());
+  $<HTMLSelectElement>("flat-mode").addEventListener("change", () => void onRun());
+  $<HTMLInputElement>("term-hook").addEventListener("change", () => void onRun());
   $("run").addEventListener("click", () => void onRun());
   await onExampleChange();
-  setStatus("Ready. Pick an example and Run.", "ok");
 }
 
 void main();

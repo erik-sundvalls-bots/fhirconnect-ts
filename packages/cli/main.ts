@@ -61,6 +61,9 @@ async function compileContext(
     unresolvedName: d.unresolvedName,
     missingTemplateNode: d.missingTemplateNode,
     contextResolution: d.contextResolution,
+    nameMismatchResolve: d.nameMismatchResolve,
+    slotNameMismatch: d.slotNameMismatch,
+    compositionSlotArchetype: d.compositionSlotArchetype,
     contextFile: contextAbs,
   });
   return { result, template, context: ctx };

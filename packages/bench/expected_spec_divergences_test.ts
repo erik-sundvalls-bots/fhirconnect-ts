@@ -59,8 +59,8 @@ Deno.test("expected spec divergences: D39 / D40 / D38 / mappingCode / link (D37 
     matchExpectedSpecDivergence(
       job({ contextLabel: "core/KDS_medikationseintrag.context" }),
       "fc-engine-mapping-code: duration: mappingCode dosageDurationToAdministrationDuration wrote nothing",
-    )?.id,
-    "ESD-D60-D68-mapping-code",
+    ),
+    undefined,
   );
   assertEquals(
     matchExpectedSpecDivergence(

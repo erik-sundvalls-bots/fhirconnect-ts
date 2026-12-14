@@ -15,6 +15,7 @@ const outDir = new URL("../packages/fhir/r4/tables/", import.meta.url);
 
 interface El {
   path: string;
+  min?: number;
   max?: string;
   type?: { code: string }[];
   contentReference?: string;
@@ -84,7 +85,8 @@ for (const sd of bundles) {
     if (IMPLICIT.test(rel) && !(isRes && rel === "id")) continue;
     const types = [...new Set((el.type ?? []).map((t) => fixCode(t.code)))];
     const rep = el.max === "*" ? 1 : 0;
-    const row: unknown[] = [types, rep];
+    const req = (el.min ?? 0) >= 1 ? 2 : 0;
+    const row: unknown[] = [types, rep | req];
     if (el.contentReference) {
       row.push(el.contentReference.replace(/^#/, "").slice(sd.id.length + 1));
     }

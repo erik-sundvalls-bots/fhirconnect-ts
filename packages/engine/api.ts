@@ -10,7 +10,15 @@ import {
   isFlat,
   type OpenEhrTemplateIndex,
 } from "@fhirconnect/openehr";
-import { defaultsFor, type ToFhir, type ToOpenEhr } from "./types.ts";
+import {
+  defaultsFor,
+  type EngineOptions,
+  type ToFhir,
+  type ToFhirAsync,
+  type ToOpenEhr,
+  type ToOpenEhrAsync,
+} from "./types.ts";
+import { createPrefetchTerminology } from "./terminology.ts";
 import { toOpenEhrSlice } from "./toopenehr/mod.ts";
 import { runToFhir } from "./tofhir.ts";
 
@@ -32,11 +40,13 @@ export const toFhir: ToFhir = (composition, program, options) => {
   if (!fhirModel) {
     throw new Error("fc-engine-not-initialised: await initEngine({ resourceTypes }) first");
   }
+  const dialect = options?.flatOptions?.dialect ?? options?.flatDialect ??
+    defaultsFor(options?.profile).flatDialect;
   const input = isFlat(composition)
     ? flatToCanonical(
       composition as string | Record<string, unknown>,
       options?.template as OpenEhrTemplateIndex,
-      { dialect: options?.flatDialect ?? defaultsFor(options?.profile).flatDialect },
+      { ...options?.flatOptions, dialect },
     )
     : composition as CanonicalJson;
   return runToFhir(fhirModel, input, program, options);
@@ -61,9 +71,76 @@ export const toOpenEhr: ToOpenEhr = (input, program, template, options) => {
     diagnostics: r.diagnostics,
   };
   if (options?.emitFlat) {
+    const dialect = options.flatOptions?.dialect ?? options.flatDialect ?? defaults.flatDialect;
     out.flat = compositionToFlat(r.composition, template, {
-      dialect: options.flatDialect ?? defaults.flatDialect,
+      ...options.flatOptions,
+      dialect,
     });
   }
   return out;
+};
+
+/** Async `toFhir` allowing pluggable `hooks.terminology` methods to return Promises. */
+export const toFhirAsync: ToFhirAsync = async (composition, program, options) => {
+  if (!options?.hooks?.terminology) return toFhir(composition, program, options);
+  const prefetch = createPrefetchTerminology(options.hooks.terminology);
+  const hookOpts: EngineOptions = {
+    ...options,
+    hooks: { ...options.hooks, terminology: prefetch.hook },
+  };
+  for (let pass = 0; pass < 4; pass++) {
+    let result: ReturnType<ToFhir> | undefined;
+    let err: unknown;
+    try {
+      result = toFhir(
+        composition,
+        program,
+        pass === 0 ? { ...hookOpts, strictness: "warn" } : hookOpts,
+      );
+    } catch (e) {
+      err = e;
+    }
+    const more = await prefetch.flush();
+    if (!more) {
+      if (err !== undefined) throw err;
+      if (pass === 0 && options.strictness !== "warn") {
+        return toFhir(composition, program, hookOpts);
+      }
+      return result!;
+    }
+  }
+  return toFhir(composition, program, hookOpts);
+};
+
+/** Async `toOpenEhr` allowing pluggable `hooks.terminology` methods to return Promises. */
+export const toOpenEhrAsync: ToOpenEhrAsync = async (input, program, template, options) => {
+  if (!options?.hooks?.terminology) return toOpenEhr(input, program, template, options);
+  const prefetch = createPrefetchTerminology(options.hooks.terminology);
+  const hookOpts: EngineOptions = {
+    ...options,
+    hooks: { ...options.hooks, terminology: prefetch.hook },
+  };
+  for (let pass = 0; pass < 4; pass++) {
+    let result: ReturnType<ToOpenEhr> | undefined;
+    let err: unknown;
+    try {
+      result = toOpenEhr(
+        input,
+        program,
+        template,
+        pass === 0 ? { ...hookOpts, strictness: "warn" } : hookOpts,
+      );
+    } catch (e) {
+      err = e;
+    }
+    const more = await prefetch.flush();
+    if (!more) {
+      if (err !== undefined) throw err;
+      if (pass === 0 && options.strictness !== "warn") {
+        return toOpenEhr(input, program, template, hookOpts);
+      }
+      return result!;
+    }
+  }
+  return toOpenEhr(input, program, template, hookOpts);
 };

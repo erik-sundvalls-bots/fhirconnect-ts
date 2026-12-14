@@ -8,7 +8,7 @@ export {
   formatOptionValue,
   renderDivergencesMarkdown,
 } from "./divergences.ts";
-export { initEngine, toFhir, toOpenEhr } from "./api.ts";
+export { initEngine, toFhir, toFhirAsync, toOpenEhr, toOpenEhrAsync } from "./api.ts";
 export {
   buildProvenance,
   checkUnknownContextParams,
