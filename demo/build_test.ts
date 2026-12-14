@@ -50,4 +50,9 @@ Deno.test("demo build emits profiles and divergences pages linked from the demo"
   const mdIds = [...md.matchAll(/^\| (D\d+) \|/gm)].map((m) => m[1]);
   assert(mdIds.length > 0, "docs/divergences.md has rows");
   assertEquals(htmlIds, mdIds, "divergences.html rows match docs/divergences.md");
+
+  const wtPath = join(dist, "examples", "kds-vitalstatus", "web-template.json");
+  assert(await exists(wtPath), "demo/dist/examples/kds-vitalstatus/web-template.json missing");
+  const wt = JSON.parse(await Deno.readTextFile(wtPath)) as { templateId?: string };
+  assertEquals(wt.templateId, "KDS_Vitalstatus");
 });

@@ -63,6 +63,7 @@ body {
 main {
   padding: 1.25rem clamp(1rem, 3vw, 2.5rem) 3rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
 
@@ -85,12 +86,7 @@ main {
 
 .controls {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
-  grid-template-areas:
-    "example   example   example"
-    "desc      desc      desc"
-    "direction profile   run"
-    "status    status    status";
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.85rem 1rem;
   align-items: end;
   padding: 1rem 1.1rem;
@@ -106,24 +102,28 @@ main {
 }
 
 .field-example {
-  grid-area: example;
-  max-width: 28rem;
+  grid-column: 1 / -1;
+  max-width: 36rem;
 }
+
 #example-desc {
-  grid-area: desc;
+  grid-column: 1 / -1;
 }
-.field-direction {
-  grid-area: direction;
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  min-width: 0;
 }
-.field-profile {
-  grid-area: profile;
-}
+
 .run-btn {
-  grid-area: run;
-  min-width: 8rem;
+  min-width: 6.5rem;
 }
+
 .controls .status {
-  grid-area: status;
+  grid-column: 1 / -1;
 }
 
 .field > label,
@@ -142,6 +142,24 @@ main {
   min-height: 1.2rem;
 }
 
+.check-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  font-size: 0.9rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.check-field input[type="checkbox"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--accent);
+  margin: 0;
+  flex-shrink: 0;
+}
+
 .info-btn {
   display: inline-flex;
   align-items: center;
@@ -157,6 +175,7 @@ main {
   font-size: 0.78rem;
   line-height: 1;
   text-decoration: none;
+  flex-shrink: 0;
 }
 
 .info-btn:hover,
@@ -171,19 +190,18 @@ main {
   max-width: 100%;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .controls {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "example"
-      "desc"
-      "direction"
-      "profile"
-      "run"
-      "status";
   }
   .field-example {
     max-width: none;
+  }
+  .actions {
+    justify-content: stretch;
+  }
+  .actions button {
+    flex: 1 1 auto;
   }
 }
 
@@ -217,11 +235,23 @@ button:disabled {
   cursor: wait;
 }
 
+button.secondary-btn {
+  background: #fff;
+  color: var(--accent-2);
+  border-color: var(--accent-2);
+}
+
+button.secondary-btn:hover {
+  background: #f0f5f9;
+  filter: none;
+}
+
 .hint {
   margin: 0;
   grid-column: 1 / -1;
   color: var(--muted);
   font-size: 0.92rem;
+  overflow-wrap: anywhere;
 }
 
 .status {
@@ -229,6 +259,7 @@ button:disabled {
   grid-column: 1 / -1;
   font-family: "IBM Plex Mono", ui-monospace, monospace;
   font-size: 0.85rem;
+  overflow-wrap: anywhere;
 }
 
 .status[data-kind="ok"] {
@@ -241,17 +272,92 @@ button:disabled {
   color: var(--warn);
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog.mapping-dialog {
+  width: min(64rem, calc(100vw - 1.5rem));
+  max-width: calc(100vw - 1.5rem);
+  max-height: calc(100vh - 2rem);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
+}
+
+dialog.mapping-dialog[open] {
+  display: grid;
+}
+
+.dialog-shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 1rem;
+  min-width: 0;
+  max-height: calc(100vh - 2.5rem);
+}
+
+.dialog-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dialog-header h1 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--accent-2);
+}
+
+.dialog-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.dialog-tools select {
+  max-width: min(22rem, 100%);
+  min-width: 0;
+}
+
 .panes,
 .below {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
+  min-width: 0;
 }
 
 @media (max-width: 900px) {
   .panes,
   .below {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -291,9 +397,25 @@ article header {
   white-space: pre;
 }
 
+.code-edit {
+  display: block;
+  width: 100%;
+  min-height: 22rem;
+  height: 28rem;
+  resize: vertical;
+  border: 1px solid var(--line);
+  tab-size: 2;
+}
+
+.dialog-code {
+  max-height: 70vh;
+}
+
 .panel {
   font-size: 0.9rem;
   color: var(--ink);
+  min-width: 0;
+  overflow-x: auto;
 }
 
 table.diags {
@@ -308,6 +430,7 @@ table.diags td {
   padding: 0.35rem 0.45rem;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
+  overflow-wrap: anywhere;
 }
 
 table.diags tr[data-sev="error"] td:first-child {

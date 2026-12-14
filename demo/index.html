@@ -17,9 +17,9 @@
         <p class="product">fhirconnect-ts</p>
         <h1>Browser mapping demo</h1>
         <p class="lede">
-        Run public FHIRconnect examples in either direction. Spec and openFHIR-compat profiles.
-        No data leaves this page.
-      </p>
+          Run public FHIRconnect examples in either direction. Spec and openFHIR-compat profiles.
+          No data leaves this page.
+        </p>
         <nav class="top-links" aria-label="Documentation links">
           <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts#readme">README</a>
           <a href="./docs.html">Documentation</a>
@@ -53,17 +53,47 @@
             <option value="openfhir-compat">openfhir-compat</option>
           </select>
         </div>
-        <button type="button" id="run" class="run-btn">Run</button>
-        <p id="status" class="status" data-kind="ok">Starting…</p>
+        <div class="field field-template">
+          <label for="template-mode">Template</label>
+          <select id="template-mode">
+            <option value="opt">OPT XML</option>
+            <option value="webTemplate">WebTemplate JSON</option>
+          </select>
+        </div>
+        <div class="field field-flat">
+          <label for="flat-mode">FLAT output</label>
+          <select id="flat-mode">
+            <option value="default">Profile default</option>
+            <option value="ehrbase">EHRbase</option>
+            <option value="ehrtslib">ehrtslib</option>
+            <option value="template-root">Template ID root</option>
+            <option value="archetype-root">Archetype ID root</option>
+          </select>
+        </div>
+        <div class="field field-hook">
+          <label class="check-field" for="term-hook">
+            <input type="checkbox" id="term-hook" />
+            <span>Async terminology hook</span>
+          </label>
+        </div>
+        <div class="actions">
+          <button type="button" id="run" class="run-btn">Run</button>
+          <button type="button" id="view-mapping" class="secondary-btn">View mapping</button>
+        </div>
+        <p id="status" class="status" data-kind="ok" role="status" aria-live="polite">Starting…</p>
       </section>
 
       <section class="panes">
         <article>
           <header>
-            <h2>Input</h2>
+            <h2>Input (editable JSON)</h2>
             <p id="input-meta" class="hint"></p>
           </header>
-          <pre id="input-json" class="code"></pre>
+          <textarea
+            id="input-json"
+            class="code code-edit"
+            spellcheck="false"
+            aria-label="Input JSON"></textarea>
         </article>
         <article>
           <header>
@@ -91,13 +121,34 @@
 
     <footer>
       <p>
-      Public Apache-2.0 fixtures only. Library code is separate from this demo folder.
-      Source and <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts#readme">README</a>:
-      <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts">fhirconnect-ts</a>.
-      Docs: <a href="./profiles.html">profiles</a> ·
-      <a href="./divergences.html">divergence table</a>.
-    </p>
+        Public Apache-2.0 fixtures only. Library code is separate from this demo folder.
+        Source and <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts#readme">README</a>:
+        <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts">fhirconnect-ts</a>.
+        Docs: <a href="./profiles.html">profiles</a> ·
+        <a href="./divergences.html">divergence table</a>.
+      </p>
     </footer>
+
+    <dialog id="mapping-dialog" class="mapping-dialog" closedby="any"
+      aria-labelledby="mapping-dialog-title">
+      <div class="dialog-shell">
+        <header class="dialog-header">
+          <h1 id="mapping-dialog-title">Mapping files</h1>
+          <div class="dialog-tools">
+            <label class="sr-only" for="mapping-file">Mapping file</label>
+            <select id="mapping-file" autofocus aria-label="Mapping file"></select>
+            <button type="button" id="copy-mapping" class="secondary-btn">Copy</button>
+            <span id="copy-status" class="sr-only" role="status" aria-live="polite"></span>
+            <button
+              type="button"
+              id="close-mapping"
+              class="secondary-btn"
+              aria-label="Close mapping viewer">Close</button>
+          </div>
+        </header>
+        <pre id="mapping-content" class="code dialog-code"></pre>
+      </div>
+    </dialog>
 
     <script type="module" src="./app.js"></script>
   </body>

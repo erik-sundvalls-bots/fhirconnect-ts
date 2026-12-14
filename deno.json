@@ -47,6 +47,7 @@
     "cli": "deno run -A packages/cli/main.ts",
     "demo:build": "deno run -A demo/build.ts",
     "demo:smoke": "deno test -A demo/build_test.ts",
+    "demo:e2e": "deno test -A demo/e2e_test.ts",
     "demo:serve": "deno task demo:build && deno run -A jsr:@std/http/file-server demo/dist -p 4173"
   },
   "fmt": {
