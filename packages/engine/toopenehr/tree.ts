@@ -252,7 +252,9 @@ function looksLike(t: string, v: unknown): boolean {
 
 /** FHIR element path usable as a fhirpath.js type base (functions stripped). */
 const cleanBase = (p: string) =>
-  p.replace(/\.(where|ofType|as)\((?:[^()]|\([^()]*\))*\)/g, "").replace(/\[\d+\]/g, "");
+  p.replace(/^.*\.resolve\(\)\.(?:as|ofType)\((\w+)\)/, "$1")
+    .replace(/\.(where|ofType|as)\((?:[^()]|\([^()]*\))*\)/g, "")
+    .replace(/\[\d+\]/g, "");
 
 /**
  * Resolve an RM attribute name. openFHIR mappings sometimes spell attributes with a leading
@@ -496,13 +498,18 @@ export function runTree(t: TreeInput): void {
    * also collapse to `Extension` inside FhirSource (`fhirpathTypeBase`). `as(DateTime)` aliases
    * are normalised in FhirSource.
    */
-  const run = (root: unknown, rel: string, base: string): unknown[] => {
+  const run = (
+    root: unknown,
+    rel: string,
+    base: string,
+    curResource: Obj = t.resource,
+  ): unknown[] => {
     if (isExtension(root)) {
       if (rel === "extension" || rel.startsWith("extension.")) {
         const subs = Array.isArray(root.extension) ? root.extension : [];
         if (rel === "extension") return subs;
         const tail = rel.slice("extension.".length);
-        return subs.flatMap((e) => run(e, tail, `${base}.extension`));
+        return subs.flatMap((e) => run(e, tail, `${base}.extension`, curResource));
       }
       if (rel === "value" || rel.startsWith("value.")) {
         const val = extensionPayload(root);
@@ -513,17 +520,96 @@ export function runTree(t: TreeInput): void {
         if (typed) {
           const [ty] = extensionPayloadTyped(root) ?? [];
           if (!ty || ty.toLowerCase() !== typed[0].toLowerCase()) return [];
-          return typed[1] ? run(val, typed[1], ty) : [val];
+          return typed[1] ? run(val, typed[1], ty, curResource) : [val];
         }
-        return run(val, tail, `${base}.value`);
+        return run(val, tail, `${base}.value`, curResource);
       }
     }
     if (!rel) return [root];
+    const rm = /^(.*?)(?:^|\.)resolve\(\)(?:\.(.*))?$/.exec(rel);
+    if (rm) {
+      const head = rm[1];
+      const tail = rm[2] ?? "";
+      const refs = head ? run(root, head, base, curResource) : [root];
+      const out: unknown[] = [];
+      for (const item of refs) {
+        const ref = item && typeof item === "object" && typeof (item as Obj).reference === "string"
+          ? String((item as Obj).reference)
+          : typeof item === "string"
+          ? item
+          : undefined;
+        if (!ref) continue;
+        const resolved = resolveReferenceAny(ref, t.bundle, curResource);
+        if (!resolved || !resolved.resourceType) continue;
+        const rt = String(resolved.resourceType);
+        if (!tail) {
+          out.push(resolved);
+          continue;
+        }
+        const typed = leadingTypeFilter(tail);
+        if (typed) {
+          if (rt.toLowerCase() !== typed[0].toLowerCase()) continue;
+          if (!typed[1]) {
+            out.push(resolved);
+            continue;
+          }
+          out.push(...run(resolved, typed[1], rt, resolved));
+        } else {
+          out.push(...run(resolved, tail, rt, resolved));
+        }
+      }
+      return out;
+    }
+    const isDarObj = (x: unknown): x is Obj =>
+      x !== null && typeof x === "object" && !Array.isArray(x) &&
+      Array.isArray((x as Obj).extension) &&
+      Object.keys(x as Obj).every((k) => k === "extension" || k === "id") &&
+      ((x as Obj).extension as unknown[]).some((e: unknown) =>
+        isExtension(e) &&
+        e.url === "http://hl7.org/fhir/StructureDefinition/data-absent-reason" &&
+        typeof e.valueCode === "string"
+      );
     // a type base lets fhirpath.js resolve choice elements; drop trailing steps it cannot type
     const segs = cleanBase(base).split(".");
     for (let n = segs.length; n >= 1; n--) {
       try {
-        return src.select(root, rel, segs.slice(0, n).join("."));
+        const out = src.select(root, rel, segs.slice(0, n).join("."));
+        const pm = /^(?:(.+)\.)?([a-z][A-Za-z0-9]*)$/.exec(rel);
+        if (pm) {
+          const prefixPath = pm[1];
+          const field = pm[2];
+          const uKey = `_${field}`;
+          const parents = prefixPath ? run(root, prefixPath, base, curResource) : [root];
+          if (parents.some((p) => p !== null && typeof p === "object" && uKey in (p as Obj))) {
+            const merged: unknown[] = [];
+            let usedDar = false;
+            for (const p of parents) {
+              if (p === null || typeof p !== "object") continue;
+              const po = p as Obj;
+              const pv = po[field];
+              const uv = po[uKey];
+              if (Array.isArray(uv)) {
+                const va = Array.isArray(pv) ? pv : pv != null ? [pv] : [];
+                const len = Math.max(va.length, uv.length);
+                for (let i = 0; i < len; i++) {
+                  if (va[i] !== null && va[i] !== undefined) merged.push(va[i]);
+                  else if (isDarObj(uv[i])) {
+                    merged.push(uv[i]);
+                    usedDar = true;
+                  }
+                }
+              } else if (pv !== null && pv !== undefined) {
+                if (Array.isArray(pv)) merged.push(...pv);
+                else merged.push(pv);
+              } else if (isDarObj(uv)) {
+                merged.push(uv);
+                usedDar = true;
+              }
+            }
+            if (usedDar) return merged;
+          }
+        }
+        return out;
       } catch (e) {
         // D99: FHIRPath `as(T)` needs a singleton; on a repeating element (Timing.repeat.when)
         // `filter` evaluates it per item like `ofType(T)`.
@@ -531,7 +617,7 @@ export function runTree(t: TreeInput): void {
           t.asOnCollection === "filter" && /singleton on left side of 'as'/.test(String(e)) &&
           /\bas\(/.test(rel)
         ) {
-          return run(root, rel.replace(/\bas\(/g, "ofType("), base);
+          return run(root, rel.replace(/\bas\(/g, "ofType("), base, curResource);
         }
         if (n === 1) throw e;
       }
@@ -546,7 +632,7 @@ export function runTree(t: TreeInput): void {
     if (fp === ctx.fhirPath) return { nodes: [ctx.fhir], path: fp, resource: ctx.resource };
     if (fp.startsWith(`${ctx.fhirPath}.`)) {
       return {
-        nodes: run(ctx.fhir, fp.slice(ctx.fhirPath.length + 1), ctx.fhirPath),
+        nodes: run(ctx.fhir, fp.slice(ctx.fhirPath.length + 1), ctx.fhirPath, ctx.resource),
         path: fp,
         resource: ctx.resource,
       };
@@ -554,7 +640,7 @@ export function runTree(t: TreeInput): void {
     if (fp === rt) return { nodes: [ctx.resource], path: fp, resource: ctx.resource };
     if (fp.startsWith(`${rt}.`)) {
       return {
-        nodes: run(ctx.resource, fp.slice(rt.length + 1), rt),
+        nodes: run(ctx.resource, fp.slice(rt.length + 1), rt, ctx.resource),
         path: fp,
         resource: ctx.resource,
       };
@@ -573,21 +659,28 @@ export function runTree(t: TreeInput): void {
   };
 
   /** Values a condition observes on FHIR node `n` (operator `type` observes FHIR type names). */
-  const observed = (c: Cond, n: unknown, rootAbs: string): (string | undefined)[] => {
+  const observed = (
+    c: Cond,
+    n: unknown,
+    rootAbs: string,
+    curResource: Obj = t.resource,
+  ): (string | undefined)[] => {
     if (c.operator === "type") {
       if (c.attributes.length === 0) {
         const ty = fhirTypeOf(n);
         return ty ? [ty] : [];
       }
       return c.attributes.flatMap((a) =>
-        run(n, a, rootAbs).flatMap((v) => {
+        run(n, a, rootAbs, curResource).flatMap((v) => {
           const ty = fhirTypeOf(v);
           return ty ? [ty] : [];
         })
       );
     }
     return c.attributes.flatMap((a) =>
-      run(n, a, rootAbs).map((v) => (v === null || v === undefined ? undefined : String(v)))
+      run(n, a, rootAbs, curResource).map((v) =>
+        v === null || v === undefined ? undefined : String(v)
+      )
     );
   };
 
@@ -598,16 +691,18 @@ export function runTree(t: TreeInput): void {
    */
   const condHolds = (c: Cond, ctx: Ctx, n: unknown, path: string): boolean => {
     const rootAbs = condRoot(c.root, ctx);
-    if (cleanBase(rootAbs) === cleanBase(path)) return holds(c, observed(c, n, rootAbs));
+    if (cleanBase(rootAbs) === cleanBase(path)) {
+      return holds(c, observed(c, n, rootAbs, ctx.resource));
+    }
     const fromCtx = rootAbs === ctx.fhirPath || rootAbs.startsWith(`${ctx.fhirPath}.`);
     const rel = fromCtx
       ? rootAbs.slice(ctx.fhirPath.length + 1)
       : rootAbs.slice(String(ctx.resource.resourceType).length + 1);
     const base = fromCtx ? ctx.fhir : ctx.resource;
     const roots = rel
-      ? run(base, rel, fromCtx ? ctx.fhirPath : String(ctx.resource.resourceType))
+      ? run(base, rel, fromCtx ? ctx.fhirPath : String(ctx.resource.resourceType), ctx.resource)
       : [base];
-    return holds(c, roots.flatMap((x) => observed(c, x, rootAbs)));
+    return holds(c, roots.flatMap((x) => observed(c, x, rootAbs, ctx.resource)));
   };
 
   /** Keep the FHIR matches that satisfy the rule's fhirConditions. */
@@ -797,6 +892,37 @@ export function runTree(t: TreeInput): void {
       targetType = valueNode?.rmType ?? "DV_TEXT";
       valueTypes = valueNode?.valueTypes;
     } else targetType = tgt.rmType;
+    if (isElement && !tgt.rest && v !== null && typeof v === "object" && !Array.isArray(v)) {
+      const darUrl = "http://hl7.org/fhir/StructureDefinition/data-absent-reason";
+      const vo = v as Obj;
+      const dar = isExtension(vo) && vo.url === darUrl && typeof vo.valueCode === "string"
+        ? vo
+        : Array.isArray(vo.extension) &&
+            Object.keys(vo).every((k) => k === "extension" || k === "id")
+        ? vo.extension.find((e: unknown) =>
+          isExtension(e) && e.url === darUrl && typeof e.valueCode === "string"
+        ) as Obj | undefined
+        : undefined;
+      if (dar) {
+        const nf = defaultRegistry.get("NULL_FLAVOUR", "code")?.toOpenEhr(dar.valueCode, {
+          ...t.codecCtx,
+          dataPath: path,
+        });
+        if (nf) {
+          diagnostics.push(...nf.diagnostics);
+          if (!nf.ok) return;
+          try {
+            const el = builder.objectOf(ensure(tgt.node, idx));
+            const nfVal = nf.value as Obj;
+            if (nfVal.null_flavour !== undefined) el.null_flavour = nfVal.null_flavour;
+            if (nfVal.null_reason !== undefined) el.null_reason = nfVal.null_reason;
+          } catch (e) {
+            info(r, (e as Error).message, "fc-engine-openehr-write", "warning");
+          }
+          return;
+        }
+      }
+    }
     // PARTY_IDENTIFIED / PARTY_RELATED / PARTY_PROXY: enrich bare References from Bundle
     // (demographics.adoc) before the codec runs. Skip when D40 externalRef is on — that path
     // intentionally keeps only `reference` as external_ref.
@@ -880,11 +1006,11 @@ export function runTree(t: TreeInput): void {
       const rel = (p: string) => p.replace(new RegExp(`^${type}\\.?`), "");
       try {
         const parent = path.replace(/\.code$/, "");
-        const hit = run(resource, rel(parent), type).find((c) =>
+        const hit = run(resource, rel(parent), type, resource).find((c) =>
           (c as Obj | undefined)?.code === v
         ) as Obj | undefined;
         if (typeof hit?.system === "string") sibling = hit.system;
-        const text = run(resource, rel(parent.replace(/\.coding$/, ".text")), type)[0];
+        const text = run(resource, rel(parent.replace(/\.coding$/, ".text")), type, resource)[0];
         if (typeof text === "string") hints.value = text;
       } catch {
         // no sibling to read

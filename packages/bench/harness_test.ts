@@ -38,7 +38,7 @@ Deno.test("golden replay of fhirconnect-ts pins current engine coverage (spec)",
   assertEquals(report.byContext.length, 34);
   // pinned against `deno task bench -- --golden-only` (engine profile spec, semdiff openfhir-compat)
   assertEquals(report.meanF1, 0.822);
-  assertEquals(report.meanRecall, 0.832);
+  assertEquals(report.meanRecall, 0.834);
   assertEquals(report.meanPrecision, 0.838);
   // Loud D38–D44 / D61 errors stay on the case; expected_spec_divergences excludes them from failed.
   // D37 cleared by fixture-patches D111–D114; D68/D92 warn-optional cleared 32 fc-engine-mapping-code errors (those cases still hit secondary D39/D44).
@@ -51,7 +51,7 @@ Deno.test("golden replay of fhirconnect-ts pins current engine coverage (spec)",
   assertEquals(toFhir.length, 192);
   assertEquals(toOpenEhr.length, 369);
   assertEquals(mean(toFhir.map((c) => c.f1)), 0.806);
-  assertEquals(mean(toOpenEhr.map((c) => c.f1)), 0.83);
+  assertEquals(mean(toOpenEhr.map((c) => c.f1)), 0.831);
   assertEquals(report.byContext.filter((c) => c.meanF1 > 0.95).length, 3);
 });
 
@@ -65,7 +65,8 @@ Deno.test("golden replay of fhirconnect-ts pins current engine coverage (openfhi
   // D112–D113 apply previously skipped pseudo extensions; leaf gap vs oracle (other agent).
   // D97–D99 + slot-root / clamp / math_function fixes (lab, Medikationseintrag, interoplab);
   // D34 / D140–D149 + directional propagation / HumanName / per-handle manualCount align leaves with the oracle.
-  assertEquals(mean(report.cases.map((c) => c.f1)), 0.95);
+  // #65: .resolve(), data-absent-reason <-> null_flavour, HISTORY.origin default.
+  assertEquals(mean(report.cases.map((c) => c.f1)), 0.951);
   assertEquals(report.failed, 0);
   assertEquals(
     mean(report.cases.filter((c) => c.direction === "tofhir").map((c) => c.f1)),
@@ -73,7 +74,7 @@ Deno.test("golden replay of fhirconnect-ts pins current engine coverage (openfhi
   );
   assertEquals(
     mean(report.cases.filter((c) => c.direction === "toopenehr").map((c) => c.f1)),
-    0.97,
+    0.971,
   );
 });
 

@@ -276,6 +276,10 @@ export class CompositionBuilder implements OpenEhrBuilder {
         o.encoding ??= codePhrase("IANA_character-sets", "UTF-8");
         o.subject ??= { _type: "PARTY_SELF" };
       }
+      if (o._type === "HISTORY" && o.origin === undefined && Array.isArray(o.events)) {
+        const firstTime = o.events.find((e: Any) => e?.time !== undefined)?.time;
+        if (firstTime !== undefined) o.origin = structuredClone(firstTime);
+      }
       Object.values(o).forEach(fill);
     };
     fill(c);

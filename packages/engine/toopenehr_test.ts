@@ -448,3 +448,77 @@ Deno.test("#63: KDS_laborauftrag D145/D146/D149, HumanName, and unidirectional P
     assert(s.includes('"action_archetype_id":"/.*/"'), "D149 action_archetype_id default");
   }
 });
+
+Deno.test("#65: FHIRPath .resolve() resolves MedicationStatement reasonReference without warnings", async () => {
+  const j = jobs.find((x) =>
+    x.direction === "toopenehr" && x.corpus === "core" &&
+    x.context.includes("KDS_medikationseintrag") && x.id.includes("patient-1-medstatement-2")
+  )!;
+  const r = await createFhirconnectAdapter({ profile: "spec", root }).run(j);
+  assert(r.output, r.error);
+  const s = JSON.stringify(r.output);
+  assert(s.includes("B05.3"), "reasonReference.resolve().as(Condition).code should map B05.3");
+  assert(
+    !r.diagnostics.some((d) => /asynchronous function "resolve"/i.test(d.message)),
+    JSON.stringify(r.diagnostics),
+  );
+  // HISTORY.origin defaults from events[0].time when unmapped
+  const comp = r.output as {
+    content?: Array<
+      { data?: { origin?: { value?: string }; events?: Array<{ time?: { value?: string } }> } }
+    >;
+  };
+  const obs = comp.content?.[0];
+  assertEquals(obs?.data?.origin?.value, obs?.data?.events?.[0]?.time?.value);
+});
+
+Deno.test("#65: data-absent-reason <-> ELEMENT.null_flavour round-trips including repeating _line", async () => {
+  const jOpen = jobs.find((x) =>
+    x.direction === "toopenehr" && x.context.includes("pseudo_person") &&
+    JSON.stringify(x.input).includes("data-absent-reason")
+  )!;
+  const rOpen = await createFhirconnectAdapter({ profile: "spec", root }).run(jOpen);
+  assert(rOpen.output, rOpen.error);
+  assert(
+    !rOpen.diagnostics.some((d) => /no codec DV_TEXT <- extension/i.test(d.message)),
+    JSON.stringify(rOpen.diagnostics),
+  );
+  assert(
+    JSON.stringify(rOpen.output).includes('"code_string":"272"'),
+    "masked data-absent-reason should write openEHR null_flavour 272",
+  );
+
+  // Repeating primitive extension (`line[1]` absent/masked alongside `line[0]`)
+  const clonedInput = structuredClone(jOpen.input) as {
+    entry?: Array<
+      { resource?: { resourceType?: string; address?: Array<Record<string, unknown>> } }
+    >;
+  };
+  const pat = clonedInput.entry?.find((e) => e.resource?.resourceType === "Patient")?.resource;
+  if (pat?.address?.[0]) {
+    pat.address[0].line = ["Hauptstr 1"];
+    pat.address[0]._line = [null, {
+      extension: [{
+        url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+        valueCode: "masked",
+      }],
+    }];
+  }
+  const rRep = await createFhirconnectAdapter({ profile: "spec", root }).run({
+    ...jOpen,
+    input: clonedInput,
+  });
+  assert(rRep.output, rRep.error);
+  const rBack = await createFhirconnectAdapter({ profile: "spec", root }).run({
+    ...jOpen,
+    direction: "tofhir",
+    input: rRep.output,
+  });
+  assert(rBack.output, rBack.error);
+  const backStr = JSON.stringify(rBack.output);
+  assert(backStr.includes("Hauptstr 1"), "line[0] preserved");
+  assert(
+    backStr.includes("data-absent-reason") && backStr.includes('"valueCode":"masked"'),
+    backStr,
+  );
+});

@@ -280,8 +280,14 @@ export class Builder implements FhirBuilder {
         if (wantsPrimitiveExtension) {
           const wrapKey = `_${r.key}`;
           full += `.${wrapKey}`;
-          const el = (obj[wrapKey] ??= {}) as Obj;
-          obj = el;
+          if (r.repeating) {
+            const idx = index ?? occ.shift() ?? 0;
+            const arr = (obj[wrapKey] ??= []) as (Obj | null)[];
+            while (arr.length <= idx) arr.push(null);
+            obj = (arr[idx] ??= {}) as Obj;
+          } else {
+            obj = (obj[wrapKey] ??= {}) as Obj;
+          }
           ctx = { type: "Element", prefix: "" };
           continue;
         }

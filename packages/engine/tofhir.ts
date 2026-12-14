@@ -1066,6 +1066,36 @@ export function runToFhir(
     const dv = canonicalValue(node);
     const rm = dv?._type as string | undefined;
     if (!dv || !rm) {
+      if (node.rmType === "ELEMENT" && node.value && typeof node.value === "object") {
+        const elCanon = JSON.parse(ser.serialize(node.value as never)) as Obj;
+        if (isRec(elCanon.null_flavour)) {
+          const nfRes = defaultRegistry.get("NULL_FLAVOUR", "code")?.toFhir(
+            elCanon,
+            cctx(r.openehrPath),
+          );
+          if (nfRes) diagnostics.push(...nfRes.diagnostics);
+          if (nfRes?.ok) {
+            try {
+              const darPath = `${
+                target.replace(/\.(?:as|ofType)\([^)]*\)$/, "")
+              }.extension('http://hl7.org/fhir/StructureDefinition/data-absent-reason').valueCode`;
+              const h = b.ensure(handleFor(r, node), darPath, [occ]);
+              b.set(h, "", nfRes.value as never);
+              markWrote(r);
+              return;
+            } catch (e) {
+              if (!(e instanceof FhirError)) throw e;
+              diagnostics.push({
+                severity: "warning",
+                code: "fc-engine-fhir-element",
+                message: e.message,
+                mapping: r.name,
+              });
+              return;
+            }
+          }
+        }
+      }
       diagnostics.push({
         severity: "warning",
         code: "fc-engine-no-value",
