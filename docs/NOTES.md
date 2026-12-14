@@ -506,3 +506,7 @@ Evaluated across all `561` golden inputs (`192` `openEHR→FHIR→openEHR` incl.
 | `FHIR→openEHR→FHIR` | `/entry[]/request/{method,url}` (`690x`/`503x`), `subject.reference` (`519x`), `contained[]` (`292x`), `type` (`194x` `transaction`→`collection`) | **Unmapped FHIR envelope (`R11`)** | `transaction` Bundle envelope, `entry.request`, unmapped `subject`/`encounter`/`contained` refs have no openEHR mapping targets; patient refs belong to EHR context. |
 | `FHIR→openEHR→FHIR` | `status` (`251x`), `type[].coding` (`215x`), `identifier[].system/type` (`186x`/`173x`), `medicationReference` (`157x`), `hospitalization.dischargeDisposition` ext (`152x`), `ingredient[].extension` (`133x`) | **`R02`/`R10`/`R11` & unidirectionality (`D39`/`D40`/`D73`/`D77`/`D79`)** | `code` without mapped terminology (`D39`), unmapped nested extensions, bidirectional asymmetry on `unidirectional` rules, and `D77`/`D79` medication/substance pruning. |
 | `FHIR→openEHR→FHIR` | `+199x` `code.coding[].display` extra (`compat`) | **Deliberate (`D32`)** | `inventCodingDisplay: 'value'` synthesizes `Coding.display` from `DV_CODED_TEXT.value` on the return leg. |
+
+## Upstream issue drafts
+
+Reproducible upstream dependency bugs, schema gaps, and corpus defects discovered while verifying these divergences are collected with ready-to-submit `gh issue create` drafts in [UPSTREAM_ISSUES.md](./UPSTREAM_ISSUES.md).
