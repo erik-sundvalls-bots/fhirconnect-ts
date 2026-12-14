@@ -200,6 +200,7 @@ function fhirTypeOf(v: unknown): string | undefined {
 function looksLike(t: string, v: unknown): boolean {
   if (v === null || v === undefined) return false;
   const o = v as Obj;
+  const nonResource = typeof v === "object" && !Array.isArray(v) && !("resourceType" in o);
   switch (t) {
     case "string":
     case "code":
@@ -220,32 +221,44 @@ function looksLike(t: string, v: unknown): boolean {
     case "decimal":
       return typeof v === "number";
     case "HumanName":
-      return typeof v === "object" &&
-        ("family" in o || "given" in o || "prefix" in o || "suffix" in o);
+      return nonResource &&
+        (typeof o.family === "string" || Array.isArray(o.given) || Array.isArray(o.prefix) ||
+          Array.isArray(o.suffix));
     case "CodeableConcept":
-      return typeof v === "object" &&
-        ("coding" in o ||
-          ("text" in o && !("value" in o) && !("family" in o) && !("given" in o) &&
+      return nonResource &&
+        (Array.isArray(o.coding) ||
+          (typeof o.text === "string" && !("value" in o) && !("family" in o) && !("given" in o) &&
             !("prefix" in o) && !("suffix" in o)));
     case "Coding":
-      return typeof v === "object" && ("code" in o || "system" in o || "display" in o) &&
+      return nonResource &&
+        (typeof o.code === "string" || typeof o.system === "string" ||
+          typeof o.display === "string") &&
         !("coding" in o) && !("value" in o);
     case "Quantity":
     case "Count":
     case "Duration":
-      return typeof v === "object" && "value" in o && typeof o.value === "number";
+      return nonResource && typeof o.value === "number";
     case "Identifier":
-      return typeof v === "object" && "value" in o && typeof o.value === "string";
+      return nonResource && typeof o.value === "string";
     case "Reference":
-      return typeof v === "object" && ("reference" in o || "identifier" in o || "display" in o);
+      return nonResource &&
+        (typeof o.reference === "string" || typeof o.display === "string" ||
+          (o.identifier !== null && typeof o.identifier === "object" &&
+            !Array.isArray(o.identifier)));
     case "Period":
-      return typeof v === "object" && ("start" in o || "end" in o);
+      return nonResource && (typeof o.start === "string" || typeof o.end === "string");
     case "Range":
-      return typeof v === "object" && ("low" in o || "high" in o);
+      return nonResource &&
+        ((o.low !== null && typeof o.low === "object") ||
+          (o.high !== null && typeof o.high === "object"));
     case "Ratio":
-      return typeof v === "object" && ("numerator" in o || "denominator" in o);
+      return nonResource &&
+        ((o.numerator !== null && typeof o.numerator === "object") ||
+          (o.denominator !== null && typeof o.denominator === "object"));
     case "Attachment":
-      return typeof v === "object" && ("contentType" in o || "data" in o || "url" in o);
+      return nonResource &&
+        (typeof o.contentType === "string" || typeof o.data === "string" ||
+          typeof o.url === "string");
   }
   return false;
 }
@@ -812,7 +825,12 @@ export function runTree(t: TreeInput): void {
     idx: ReadonlyMap<string, number>,
   ) => {
     try {
-      let rest = [tgt.rest, path].filter(Boolean).join("/");
+      let p = path === "$openehrRoot" ? "" : path.replace(/^\$openehrRoot\//, "");
+      if (tgt.rmType === "ELEMENT" && !tgt.rest) {
+        if (p === "terminology_id") p = "defining_code/terminology_id/value";
+        else if (p === "defining_code") p = "defining_code/code_string";
+      }
+      let rest = [tgt.rest, p].filter(Boolean).join("/");
       if (!rest && tgt.rmType !== "ELEMENT") rest = "value";
       const node = tgt.node;
       // an ELEMENT's constants are about its value (`defining_code/...`, `value`)

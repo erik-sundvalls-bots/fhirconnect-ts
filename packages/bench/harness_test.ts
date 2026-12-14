@@ -84,6 +84,8 @@ Deno.test("round-trip of fhirconnect-ts does not crash the harness", async () =>
   assertEquals(report.crashed, 0);
   assertEquals(report.n, 561);
   assertEquals(report.kind, "roundtrip");
+  assertEquals(report.meanF1, 0.595);
+  assertEquals(report.failed, 289);
 });
 
 Deno.test("report markdown and JSON include per-context rows", async () => {

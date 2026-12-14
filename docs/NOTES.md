@@ -465,7 +465,7 @@ Queued spec clarifications/ambiguities to report to the `FHIRconnect-spec` autho
 
 ## #65 Lowest-scoring `spec` context classification
 
-Audited lowest-scoring **spec** golden contexts against main baseline (`fdf751a`, spec mean F1 `0.817`, recall `0.822`) and `#63` (`0.822` / `0.832`). After `#65` fixes, `spec` mean recall rises to **`0.834`** (`F1 0.822`, `failed: 0`, `ESD: 199`) and `openfhir-compat` reaches **`F1 0.951`** (`recall 0.978`, `precision 0.934`) with zero unintended regressions.
+Audited lowest-scoring **spec** golden contexts against main baseline (`fdf751a`, spec mean F1 `0.817`, recall `0.822`) and `#63` (`0.822` / `0.832`). After `#65` fixes, `spec` mean recall rises to **`0.834`** (`F1 0.822`, `failed: 0`, `ESD: 199`) and `openfhir-compat` reaches **`F1 0.951`** (`recall 0.979`, `precision 0.934`) with zero unintended regressions.
 
 | Context (`n`) | Baseline → After (`spec`) | `compat` | Top missing / extra paths | Class / Explanation |
 |---|---|---|---|---|
@@ -475,3 +475,34 @@ Audited lowest-scoring **spec** golden contexts against main baseline (`fdf751a`
 | `core/IPS` (`2`) | `0.727` → `0.727` (`rec 0.667`) | `0.273` | `-2x` Bundle `document`/`identifier` meta, `-2x` `author.display = "openFHIR"`, strict section name mismatches (`+0` sections in `spec`, clinical sections in `compat` against stub oracle) | **Deliberate divergences (`D82`, `D83`, `D88/D89`, `D107`, `D108`)**: no engine bug. |
 | `core/pseudo_person` (`35`) | `0.742` → `0.741` (`rec 0.908`) | `0.722` | `23x` D39 (`gender`/`address.type`), `24x` lang/setting; `-17x` `Postfach`; `_city`/`_line` `data-absent-reason: "masked"` (`null_flavour: 272`) fixed on `toOpenEhr` (`007`/`018`) and `toFhir` (`patient-4` where `D126` oracle skipped slot); `Patient.period.start` & `Patient.serviceProvider` R4 warnings | **Engine bug fixed + deliberate (`D39`, `D10/D75`, `D126`) + corpus defect**: wired bidirectional `data-absent-reason` ↔ `ELEMENT.null_flavour` (including `_<field>` primitive extensions in `run()` and repeating `_line[i]` in `FhirBuilder`); cleared `007`/`018` `null_flavour` gaps (`patient-4` precision `-0.127` vs oracle is higher fidelity where oracle dropped `null_flavour`). Remaining `Patient.period` / `Patient.serviceProvider` warnings & empty `DV_DATE_TIME` objects are invalid R4 fixture/mapping defects (`docs/UPSTREAM_ISSUES.md`). |
 
+## #64 Round-trip fidelity gap analysis (`openEHR ↔ FHIR`)
+
+Evaluated across all `561` golden inputs (`192` `openEHR→FHIR→openEHR` incl. `172` canonical + `20` FLAT inputs normalized via `flatToCanonical` before diffing; `369` `FHIR→openEHR→FHIR`). Zero compat crashes/failures (`0`, down from `3`).
+
+### Per-direction round-trip metrics (`main` → `#64`)
+
+| Profile | Direction | Main (`rec` / `F1`) | `#64` `rec` | `#64` `prec` | `#64` `F1` | Failures (`#64`) |
+|---|---|---|---|---|---|---|
+| `openfhir-compat` | **All (`n=561`)** | `0.639` F1 | **`0.634`** | **`0.786`** | **`0.674`** | **`0`** (`-3`) |
+| `openfhir-compat` | `openEHR → FHIR → openEHR` (`n=192`) | `0.802` rec | **`0.869`** | **`0.974`** | **`0.902`** | **`0`** |
+| └─ canonical subset | `openEHR → FHIR → openEHR` (`n=172`) | *(cf. openFHIR `0.903`)* | **`0.920`** | **`0.978`** | **`0.944`** | **`0`** |
+| └─ FLAT-input subset | `openEHR → FHIR → openEHR` (`n=20`) | `0.000` (unnormalized) | **`0.428`** | **`0.934`** | **`0.542`** | **`0`** |
+| `openfhir-compat` | `FHIR → openEHR → FHIR` (`n=369`) | `0.487` rec | **`0.512`** | **`0.689`** | **`0.555`** | **`0`** |
+| `spec` | **All (`n=561`)** | `0.569` F1 | **`0.550`** | **`0.733`** | **`0.595`** | **`289`** (`-11`) |
+| `spec` | `openEHR → FHIR → openEHR` (`n=192`) | — | **`0.679`** | **`0.901`** | **`0.756`** | `0` (first leg) |
+| `spec` | `FHIR → openEHR → FHIR` (`n=369`) | — | **`0.483`** | **`0.646`** | **`0.512`** | `289` (`260x` D39, `23x` D38, `2x` D61, `2x` D44, `1x` D40, `1x` Ratio) |
+
+### Loss & gap classification (`R01`–`R11`)
+
+| Direction | Top missing / extra paths | Class (`R01`–`R11` / Engine / Mapping) | Notes / Action |
+|---|---|---|---|
+| `openEHR→FHIR→openEHR` | `OBSERVATION has no attribute '_feeder_audit'` (`simple-blood-pressure`, `2x`) | **Engine bug (fixed)** | `feederAudit` passed `"_feeder_audit"` instead of `"feeder_audit"`; added RM `_` normalization in `write.ts` too. |
+| `openEHR→FHIR→openEHR` | `Coding without code` on `Observation.component` (`interoplab`, `1x`) | **Engine bug (fixed)** | `looksLike()` matched FHIR BackboneElements & resources; tightened to require typed fields & reject `resourceType`. |
+| `openEHR→FHIR→openEHR` | `KDS_fall_einfach` `Fall-ID` (`VN-encounter-id-12345`) lost (`identifier[0]` vs `[1]`) | **Engine bug (fixed)** | `FhirBuilder.assign` wiped `type` stamped by `where()`; merging object keys preserves `type` + `value` + `system`. |
+| `openEHR→FHIR→openEHR` | `position` (`terminology_id`/`defining_code`) & `confoundingFactors` (`$openehrRoot`) | **Engine bug (fixed)** | `writeConst` now strips `$openehrRoot` and expands shorthand `terminology_id`/`defining_code` under `ELEMENT`. |
+| `openEHR→FHIR→openEHR` | `20` FLAT inputs (`isFlat`) scored `0.000` | **Harness normalization (fixed)** | `runRoundTrip` converts FLAT inputs via `flatToCanonical` before comparing; lifts canonical comparison cleanly (`0.920` recall on `n=172`). |
+| `openEHR→FHIR→openEHR` | `/content[]/data/events[]/{data,state}/items[]` (`143x`/`131x`), `workflow_id`/`guideline_id` (`51x`), `units` (`83x`) | **Mapping asymmetry & `R11`/`R03`** | Unmapped composition/INSTRUCTION workflow metadata (`guideline_id`, `workflow_id`), unmapped `state` items, and multi-event split/join limits on FLAT test fixtures. |
+| `openEHR→FHIR→openEHR` | `/composer/external_ref/namespace` (`48x`), `health_care_facility/external_ref` (`36x`), `units_system` (`64x` extra `spec`) | **`R10` / `R11` / `D40` / `D74`** | `PARTY_REF` namespace/scheme (`R11`), `Identifier.system`/`issuer` (`R10`), `Quantity.system` (`D74`). |
+| `FHIR→openEHR→FHIR` | `/entry[]/request/{method,url}` (`690x`/`503x`), `subject.reference` (`519x`), `contained[]` (`292x`), `type` (`194x` `transaction`→`collection`) | **Unmapped FHIR envelope (`R11`)** | `transaction` Bundle envelope, `entry.request`, unmapped `subject`/`encounter`/`contained` refs have no openEHR mapping targets; patient refs belong to EHR context. |
+| `FHIR→openEHR→FHIR` | `status` (`251x`), `type[].coding` (`215x`), `identifier[].system/type` (`186x`/`173x`), `medicationReference` (`157x`), `hospitalization.dischargeDisposition` ext (`152x`), `ingredient[].extension` (`133x`) | **`R02`/`R10`/`R11` & unidirectionality (`D39`/`D40`/`D73`/`D77`/`D79`)** | `code` without mapped terminology (`D39`), unmapped nested extensions, bidirectional asymmetry on `unidirectional` rules, and `D77`/`D79` medication/substance pruning. |
+| `FHIR→openEHR→FHIR` | `+199x` `code.coding[].display` extra (`compat`) | **Deliberate (`D32`)** | `inventCodingDisplay: 'value'` synthesizes `Coding.display` from `DV_CODED_TEXT.value` on the return leg. |

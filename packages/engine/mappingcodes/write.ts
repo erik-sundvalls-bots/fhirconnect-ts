@@ -7,16 +7,23 @@ type Any = any;
 
 const PRIMITIVE = new Set(["String", "Integer", "Boolean", "Real", "Double", "Integer64"]);
 
+function rmAttr(t: string, name: string): Any {
+  const attrs = meta.attributesFor(t);
+  const a = attrs.find((x: Any) => x.name === name) ??
+    (name.startsWith("_") ? attrs.find((x: Any) => x.name === name.slice(1)) : undefined);
+  if (!a) throw new Error(`${t} has no RM attribute '${name}'`);
+  return a;
+}
+
 function attrChain(rmType: string, path: string): { name: string; type: string; list: boolean }[] {
   const out: { name: string; type: string; list: boolean }[] = [];
   let t = rmType;
-  for (const name of path.split("/").filter(Boolean)) {
-    const a = meta.attributesFor(t).find((x: Any) => x.name === name);
-    if (!a) throw new Error(`${t} has no RM attribute '${name}'`);
+  for (const rawName of path.split("/").filter(Boolean)) {
+    const a = rmAttr(t, rawName);
     const raw = String(a.typeName).trim();
     const list = raw.startsWith("List<") || (a.multiplicity?.max ?? 2) !== 1;
     const inner = raw.replace(/^List<(.*)>$/, "$1").replace(/<.*>$/, "");
-    out.push({ name, type: inner, list });
+    out.push({ name: a.name, type: inner, list });
     t = inner;
   }
   return out;
@@ -32,7 +39,7 @@ export function writeAt(
 ): void {
   if (!relPath) return;
   const segs = relPath.split("/").filter(Boolean);
-  const last = segs.pop()!;
+  const rawLast = segs.pop()!;
   let obj = builder.objectOf(
     builder.ensure(baseNode, [...builder.listPrefixes(baseNode)].map((p) => idx.get(p) ?? 0), {
       clampGaps: true,
@@ -58,8 +65,8 @@ export function writeAt(
     }
     type = ct;
   }
-  const a = meta.attributesFor(type).find((x: Any) => x.name === last);
-  if (!a) throw new Error(`${type} has no RM attribute '${last}'`);
+  const a = rmAttr(type, rawLast);
+  const last = a.name;
   const ct = String(a.typeName).trim().replace(/^List<(.*)>$/, "$1").replace(/<.*>$/, "");
   if (PRIMITIVE.has(ct)) {
     if (parent !== undefined && key !== undefined) parent[key] = value;

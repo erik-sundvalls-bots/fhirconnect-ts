@@ -522,3 +522,47 @@ Deno.test("#65: data-absent-reason <-> ELEMENT.null_flavour round-trips includin
     backStr,
   );
 });
+
+Deno.test("#64: feeder_audit write, BackboneElement looksLike guard, and writeConst shorthands eliminate compat RT crashes", async () => {
+  const compat = createFhirconnectAdapter({ profile: "openfhir-compat", root });
+
+  // 1. simple-blood-pressure: feeder_audit + $openehrRoot + defining_code / terminology_id shorthands
+  const sbp = jobs.find((x) =>
+    x.direction === "tofhir" && x.context.includes("simple-blood-pressure")
+  )!;
+  const sbpFhir = await compat.run(sbp);
+  assert(sbpFhir.output, sbpFhir.error);
+  const sbpBack = await compat.run({ ...sbp, direction: "toopenehr", input: sbpFhir.output });
+  assert(sbpBack.output, sbpBack.error);
+  assertEquals(sbpBack.diagnostics.filter((d) => d.severity !== "info"), []);
+  const sbpStr = JSON.stringify(sbpBack.output);
+  assert(sbpStr.includes('"feeder_audit"'), "feeder_audit should be written under feeder_audit");
+
+  // 2. interoplab: Observation.component BackboneElements must not match Coding
+  const iop = jobs.find((x) => x.direction === "tofhir" && x.context.includes("interoplab"))!;
+  const iopFhir = await compat.run(iop);
+  assert(iopFhir.output, iopFhir.error);
+  const iopBack = await compat.run({ ...iop, direction: "toopenehr", input: iopFhir.output });
+  assert(iopBack.output, iopBack.error);
+
+  // 3. KDS_fall_einfach: FhirBuilder.assign merges where() discriminator keys (identifier.type + value/system)
+  const fall = jobs.find((x) =>
+    x.direction === "tofhir" && x.corpus === "core" && x.context.includes("KDS_fall_einfach")
+  )!;
+  const fallFhir = await compat.run(fall);
+  assert(fallFhir.output, fallFhir.error);
+  const res = (fallFhir.output as { entry?: Array<{ resource?: Record<string, unknown> }> }).entry
+    ?.[0]
+    ?.resource;
+  assertEquals(res?.identifier, [{
+    type: { coding: [{ code: "VN", system: "http://terminology.hl7.org/CodeSystem/v2-0203" }] },
+    value: "VN-encounter-id-12345",
+    system: "http://hospital.smarthealthit.org",
+  }]);
+  const fallBack = await compat.run({ ...fall, direction: "toopenehr", input: fallFhir.output });
+  assert(fallBack.output, fallBack.error);
+  assert(
+    JSON.stringify(fallBack.output).includes("VN-encounter-id-12345"),
+    "Fall-ID must survive openEHR -> FHIR -> openEHR round-trip",
+  );
+});

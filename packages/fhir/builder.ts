@@ -213,7 +213,6 @@ export class Builder implements FhirBuilder {
     if (!t.obj || value === null || typeof value !== "object" || Array.isArray(value)) {
       throw new FhirError("fc-fhir-value-type", `${path}: expected an object value`);
     }
-    for (const k of Object.keys(t.obj)) delete t.obj[k];
     Object.assign(t.obj, structuredClone(value));
   }
 
