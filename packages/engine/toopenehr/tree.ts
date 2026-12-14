@@ -18,6 +18,7 @@ import type { CompositionBuilder, OpenEhrTemplateIndex } from "@fhirconnect/open
 import { type Cond, ConditionError, conditionsOf, holds, normalise } from "../conditions.ts";
 import { writeLinkFromReference } from "../link.ts";
 import { extractMappingCode, type MappingCodeRule, resolveMappingCode } from "../mappingcodes.ts";
+import { syncResult } from "../terminology.ts";
 import type { Hooks } from "../types.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -1039,10 +1040,142 @@ export function runTree(t: TreeInput): void {
     const referenceSet = valueNode?.referenceSet ??
       template.nodes.get(`${tgt.node}/value/defining_code`)?.referenceSet ??
       template.nodes.get(tgt.node)?.referenceSet;
-    const terminology = valueNode?.valueSet?.terminology ??
-      template.nodes.get(`${tgt.node}/value/defining_code`)?.valueSet?.terminology ??
-      t.terminologies?.[path] ?? t.terminologies?.[path.replace(/^[A-Z]\w*\./, "")] ?? sibling ??
-      (t.codeTerminology === "template" ? referenceSet : undefined) ??
+    const nodeVsTerminology = valueNode?.valueSet?.terminology ??
+      template.nodes.get(`${tgt.node}/value/defining_code`)?.valueSet?.terminology;
+    const targetTerminology = nodeVsTerminology ??
+      t.terminologies?.[path] ?? t.terminologies?.[path.replace(/^[A-Z]\w*\./, "")];
+    let terminology = targetTerminology ?? sibling;
+    let vEff: unknown = v;
+    const termHook = t.hooks?.terminology;
+    if (termHook && (picked.rm === "DV_CODED_TEXT" || picked.rm === "CODE_PHRASE")) {
+      const vs = referenceSet ?? nodeVsTerminology;
+      let rawCode: string | undefined;
+      let rawSystem: string | undefined;
+      let rawDisplay: string | undefined;
+      let kind: "string" | "coding" | "cc" | undefined;
+      let ccDefIdx = -1;
+      if (typeof vEff === "string") {
+        kind = "string";
+        rawCode = vEff;
+        rawSystem = sibling ?? terminology;
+        rawDisplay = hints.value;
+      } else if (vEff !== null && typeof vEff === "object" && !Array.isArray(vEff)) {
+        const o = vEff as Obj;
+        if (Array.isArray(o.coding)) {
+          const codings = o.coding as Obj[];
+          ccDefIdx = terminology
+            ? codings.findIndex((c) => c?.system === terminology && typeof c?.code === "string")
+            : -1;
+          if (ccDefIdx < 0) {
+            ccDefIdx = codings.findIndex((c) => typeof c?.code === "string");
+          }
+          if (ccDefIdx >= 0) {
+            kind = "cc";
+            const c = codings[ccDefIdx];
+            rawCode = String(c.code);
+            rawSystem = typeof c.system === "string" ? c.system : terminology;
+            rawDisplay = typeof c.display === "string"
+              ? c.display
+              : (typeof o.text === "string" ? o.text : undefined);
+          }
+        } else if (typeof o.code === "string") {
+          kind = "coding";
+          rawCode = o.code;
+          rawSystem = typeof o.system === "string" ? o.system : terminology;
+          rawDisplay = typeof o.display === "string" ? o.display : undefined;
+        }
+      }
+      const applyPatch = (
+        patch: { system?: string; code?: string; display?: string },
+        fallbackSys?: string,
+      ) => {
+        const nextSys = patch.system ?? fallbackSys;
+        if (nextSys) rawSystem = nextSys;
+        if (patch.code) rawCode = patch.code;
+        if (patch.display) rawDisplay = patch.display;
+        if (kind === "string") {
+          if (patch.code) vEff = patch.code;
+          if (nextSys) terminology = nextSys;
+          if (patch.display) hints.value = patch.display;
+        } else if (kind === "coding" && vEff && typeof vEff === "object") {
+          const cur = vEff as Obj;
+          vEff = {
+            ...cur,
+            ...(nextSys ? { system: nextSys } : {}),
+            ...(patch.code ? { code: patch.code } : {}),
+            ...(patch.display ? { display: patch.display } : {}),
+          };
+          if (nextSys && !terminology) terminology = nextSys;
+        } else if (kind === "cc" && vEff && typeof vEff === "object" && ccDefIdx >= 0) {
+          const cur = vEff as Obj;
+          const nextCodings = [...(cur.coding as Obj[])];
+          const prev = nextCodings[ccDefIdx];
+          nextCodings[ccDefIdx] = {
+            ...prev,
+            ...(nextSys ? { system: nextSys } : {}),
+            ...(patch.code ? { code: patch.code } : {}),
+            ...(patch.display ? { display: patch.display } : {}),
+          };
+          vEff = { ...cur, coding: nextCodings };
+          if (nextSys && !terminology) terminology = nextSys;
+        }
+      };
+      if (kind && rawCode) {
+        if (termHook.resolve && (!rawSystem || !rawDisplay)) {
+          const r0 = syncResult(termHook.resolve({
+            code: rawCode,
+            system: rawSystem,
+            valueSet: vs,
+            dataPath: path,
+            direction: "toOpenEhr",
+          }));
+          if (r0) applyPatch(r0);
+        }
+        const explicitTarget = t.terminologies?.[path] ??
+          t.terminologies?.[path.replace(/^[A-Z]\w*\./, "")];
+        const translateTarget = explicitTarget ??
+          (nodeVsTerminology && nodeVsTerminology !== "local" && nodeVsTerminology !== "openehr"
+            ? nodeVsTerminology
+            : undefined);
+        if (
+          termHook.translate && translateTarget && rawSystem !== translateTarget
+        ) {
+          const t0 = syncResult(termHook.translate(
+            { system: rawSystem, code: rawCode, display: rawDisplay },
+            translateTarget,
+          ));
+          if (t0) {
+            applyPatch(t0, translateTarget);
+            terminology = t0.system ?? translateTarget;
+            if (termHook.resolve && (!rawDisplay || !rawSystem)) {
+              const r1 = syncResult(termHook.resolve({
+                code: rawCode,
+                system: rawSystem,
+                valueSet: vs,
+                dataPath: path,
+                direction: "toOpenEhr",
+              }));
+              if (r1) applyPatch(r1);
+            }
+          }
+        }
+        if (termHook.validate && vs) {
+          const valid = syncResult(termHook.validate(
+            { system: rawSystem ?? terminology, code: rawCode, display: rawDisplay },
+            vs,
+          ));
+          if (valid === false) {
+            info(
+              r,
+              `code '${rawCode}' failed validation against '${vs}'`,
+              "fc-terminology-invalid",
+              "warning",
+            );
+          }
+        }
+      }
+    }
+    terminology ??= (t.codeTerminology === "template" ? referenceSet : undefined) ??
       (t.codeFromHl7ValueSet === "hl7-system"
         ? hl7CodeSystemFromReferenceSet(referenceSet)
         : undefined);
@@ -1052,7 +1185,7 @@ export function runTree(t: TreeInput): void {
     }
     const openEhrValueType = isElement ? (valueNode?.rmType ?? "DV_TEXT") : targetType;
     const cctx = { ...t.codecCtx, hints, dataPath: path };
-    let res = picked.codec.toOpenEhr(v, cctx);
+    let res = picked.codec.toOpenEhr(vEff, cctx);
     if (
       !res.ok && t.conceptWithoutCoding === "text" && picked.rm === "DV_CODED_TEXT" &&
       res.diagnostics.some((d: Diagnostic) => /without coding/.test(d.message))
@@ -1065,7 +1198,7 @@ export function runTree(t: TreeInput): void {
           "warning",
         );
       }
-      const text = defaultRegistry.get("DV_TEXT", "CodeableConcept")?.toOpenEhr(v, cctx);
+      const text = defaultRegistry.get("DV_TEXT", "CodeableConcept")?.toOpenEhr(vEff, cctx);
       if (text?.ok) {
         res = text;
         info(
@@ -1101,10 +1234,13 @@ export function runTree(t: TreeInput): void {
       }
       // D91: Coding.code → DV_TEXT.value (analogy with DV_CODED_TEXT.adoc when display empty).
       if (
-        t.textWithoutDisplay === "code" && v !== null && typeof v === "object" &&
-        !Array.isArray(v) && typeof (v as Obj).code === "string" && (v as Obj).code
+        t.textWithoutDisplay === "code" && vEff !== null && typeof vEff === "object" &&
+        !Array.isArray(vEff) && typeof (vEff as Obj).code === "string" && (vEff as Obj).code
       ) {
-        const fromCode = picked.codec.toOpenEhr({ ...(v as Obj), display: (v as Obj).code }, cctx);
+        const fromCode = picked.codec.toOpenEhr(
+          { ...(vEff as Obj), display: (vEff as Obj).code },
+          cctx,
+        );
         if (fromCode.ok) {
           res = {
             ok: true,

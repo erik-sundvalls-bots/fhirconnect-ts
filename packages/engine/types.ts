@@ -7,6 +7,7 @@ import type { CompiledProgram, CompileOptions } from "@fhirconnect/compile";
 import type {
   CanonicalJson,
   CompositionDefaults,
+  FlatOptions,
   OpenEhrTemplateIndex,
 } from "@fhirconnect/openehr";
 import type { FhirBundle, FhirResource, IdStrategy } from "@fhirconnect/fhir";
@@ -21,13 +22,44 @@ export type DateTimeNormalisationByDirection = {
   toOpenEhr?: DateTimeNormalisation;
 };
 
+export interface TerminologyCode {
+  system?: string;
+  code: string;
+  display?: string;
+}
+
+export interface TerminologyResolveRequest {
+  code: string;
+  system?: string;
+  valueSet?: string;
+  dataPath?: string;
+  direction: "toFhir" | "toOpenEhr";
+}
+
+export interface TerminologyResolved {
+  system?: string;
+  code?: string;
+  display?: string;
+}
+
+export interface TerminologyHook {
+  /** Resolve a terminology system / display (e.g. for D39 bare FHIR codes or local codes). */
+  resolve?(
+    req: TerminologyResolveRequest,
+  ): TerminologyResolved | undefined | Promise<TerminologyResolved | undefined>;
+  /** Validate a coded value against an expected ValueSet / referenceSet URI. */
+  validate?(code: TerminologyCode, valueSet: string): boolean | Promise<boolean>;
+  /** Translate a coded value into `targetSystem`. */
+  translate?(
+    code: TerminologyCode,
+    targetSystem: string,
+  ): TerminologyCode | undefined | Promise<TerminologyCode | undefined>;
+}
+
 /** Typed extension hooks (spec `mappingCode`, terminology lookups). */
 export interface Hooks {
   mappingCode?: Record<string, (input: unknown, ctx: HookCtx) => unknown>;
-  terminology?: {
-    translate?(code: { system?: string; code: string }, targetSystem: string): unknown;
-    validate?(code: { system?: string; code: string }, valueSet: string): boolean;
-  };
+  terminology?: TerminologyHook;
 }
 
 export interface HookCtx {
@@ -461,6 +493,11 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /**
+   * Additional FLAT options (`treeRootId`, `flavor`, `cdrProfile`, `locatableName`, `dialect`).
+   * Overrides `flatDialect` when both are supplied. Spec-neutral defaults (`output` flavor).
+   */
+  flatOptions?: FlatOptions;
+  /**
    * Also emit FLAT JSON from `toOpenEhr` (alongside canonical). Naming follows `flatDialect`.
    * Not a divergence: both profiles default to canonical-only.
    */
@@ -490,6 +527,8 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * `ignore` warns. Independently configurable, but `warn` strictness usually pairs with `ignore`.
    */
   unknownContextParams?: "reject" | "ignore";
+  /** Override terminology ids by FHIR path (`fhirPath -> terminologyId`). */
+  terminologies?: Record<string, string>;
   hooks?: Hooks;
   /** Template index of the composition (from `openEhrModel.index`); needed for path-aware reading. */
   template?: OpenEhrTemplateIndex;
@@ -521,6 +560,19 @@ export type ToOpenEhr = (
   template: OpenEhrTemplateIndex,
   options?: EngineOptions,
 ) => ToOpenEhrResult;
+
+export type ToFhirAsync = (
+  composition: unknown | CanonicalJson,
+  program: CompiledProgram,
+  options?: EngineOptions,
+) => Promise<ToFhirResult>;
+
+export type ToOpenEhrAsync = (
+  input: FhirBundle | FhirResource,
+  program: CompiledProgram,
+  template: OpenEhrTemplateIndex,
+  options?: EngineOptions,
+) => Promise<ToOpenEhrResult>;
 
 /** Keys of every D01–D31, D35, D37 and D38 option (plus the inherited parse/compile knobs they use). */
 export type EngineProfileKeys =

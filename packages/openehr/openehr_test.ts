@@ -1,5 +1,16 @@
 import { assert, assertEquals, assertThrows } from "@std/assert";
-import { deserializeCanonical, indexOptXml } from "./mod.ts";
+import { parser, serialization } from "ehrtslib";
+import {
+  compositionToFlat,
+  deserializeCanonical,
+  type FlatOptions,
+  flatToCanonical,
+  indexOptXml,
+  indexWebTemplate,
+  isFlat,
+  openEhrModel,
+  templateLanguageOf,
+} from "./mod.ts";
 import type { OpenEhrTemplateIndex } from "./mod.ts";
 
 const OPT_DIR = new URL("../../fixtures/opt/", import.meta.url);
@@ -161,4 +172,103 @@ Deno.test("canonical deserializer: abstract slot without _type is an error", () 
     Error,
     "_type",
   );
+});
+
+Deno.test("#68: indexWebTemplate and openEhrModel.index({ webTemplate }) parity across all 35 OPTs", async () => {
+  for (const m of manifest) {
+    const xml = await gunzipText(new URL(m.file, OPT_DIR));
+    const { operationalTemplate } = parser.parseOptXml(xml) as { operationalTemplate: unknown };
+    const wt = serialization.buildWebTemplate(operationalTemplate as never, {
+      dialect: "ehrtslib",
+    });
+    const optIdx = indexes.get(m.file)!;
+    const wtIdx = openEhrModel.index({ webTemplate: wt });
+    assertEquals(wtIdx.templateId, optIdx.templateId, m.file);
+    assertEquals(templateLanguageOf(wtIdx), templateLanguageOf(optIdx), m.file);
+    assertEquals(wtIdx.nodes.get("/")?.rmType, "COMPOSITION", m.file);
+  }
+  const vitalOptEntry = manifest.find((m) => m.file.includes("KDS_Vitalstatus"))!;
+  const vitalXml = await gunzipText(new URL(vitalOptEntry.file, OPT_DIR));
+  const vitalOpt = (parser.parseOptXml(vitalXml) as { operationalTemplate: unknown })
+    .operationalTemplate;
+  const vitalWt = serialization.buildWebTemplate(vitalOpt as never, { dialect: "ehrtslib" });
+  const wtFromObj = openEhrModel.index({ webTemplate: vitalWt });
+  const wtFromStr = indexWebTemplate(JSON.stringify(vitalWt));
+  const optVital = kds();
+  for (const [path, node] of optVital.nodes) {
+    const wtNode = wtFromObj.nodes.get(path);
+    assert(wtNode, `missing node in webTemplate index: ${path}`);
+    assertEquals(wtNode.rmType, node.rmType, path);
+    assertEquals(wtFromStr.nodes.get(path)?.rmType, node.rmType, path);
+  }
+});
+
+Deno.test("#68: FlatOptions treeRootId, flavor, dialect, and golden FLAT round-trip", async () => {
+  const vitalIdx = kds();
+  const rootUrl = new URL("../../fixtures/golden/", import.meta.url);
+  const man: { dir: string; direction: string; context: string }[] = JSON.parse(
+    await Deno.readTextFile(new URL("manifest.json", rootUrl)),
+  );
+  const targets = ["KDS_Vitalstatus", "KDS_Todesursache", "procedure", "KDS_fall_einfach"];
+  const idxByTemplateId = new Map<string, OpenEhrTemplateIndex>();
+  for (const idx of indexes.values()) {
+    if (!idxByTemplateId.has(idx.templateId)) idxByTemplateId.set(idx.templateId, idx);
+  }
+
+  for (const name of targets) {
+    const entry = man.find((m) => m.direction === "tofhir" && m.context.includes(name));
+    assert(entry, `golden entry for ${name}`);
+    const text = stripLineComments(
+      await Deno.readTextFile(new URL(`../../${entry.dir}/input.json`, import.meta.url)),
+    );
+    const canon = JSON.parse(text) as Record<string, unknown>;
+    const tid = (canon.archetype_details as { template_id?: { value?: string } })?.template_id
+      ?.value;
+    const idx = (tid ? idxByTemplateId.get(tid) : undefined) ?? vitalIdx;
+    assert(tid && idxByTemplateId.has(tid), `template index for ${name} (${tid})`);
+
+    for (
+      const opts of [
+        { dialect: "ehrtslib", treeRootId: "template" },
+        { dialect: "ehrtslib", treeRootId: "archetype" },
+        { dialect: "ehrbase", treeRootId: "name" },
+        { dialect: "ehrbase", flavor: "input" },
+        { dialect: "ehrbase", flavor: "output" },
+      ] satisfies FlatOptions[]
+    ) {
+      const flat = compositionToFlat(canon, idx, opts);
+      assert(isFlat(flat), `${name} ${JSON.stringify(opts)}`);
+      if (opts.flavor !== "input") {
+        const back = flatToCanonical(flat, idx, opts) as Record<string, unknown>;
+        assertEquals(back._type, "COMPOSITION");
+        assertEquals(
+          (back.archetype_details as { template_id?: { value?: string } })?.template_id?.value,
+          tid,
+        );
+      }
+    }
+  }
+
+  // Distinct treeRootId options yield distinct root path prefixes on the same composition
+  const vitalEntry = man.find((m) =>
+    m.direction === "tofhir" && m.context.includes("KDS_Vitalstatus")
+  )!;
+  const vitalCanon = JSON.parse(
+    stripLineComments(
+      await Deno.readTextFile(new URL(`../../${vitalEntry.dir}/input.json`, import.meta.url)),
+    ),
+  );
+  const fTpl = compositionToFlat(vitalCanon, vitalIdx, {
+    dialect: "ehrtslib",
+    treeRootId: "template",
+  });
+  const fArch = compositionToFlat(vitalCanon, vitalIdx, {
+    dialect: "ehrtslib",
+    treeRootId: "archetype",
+  });
+  const hasPrefix = (f: Record<string, unknown>, prefix: string) =>
+    Object.keys(f).some((k) => k.startsWith(prefix));
+  assert(hasPrefix(fTpl, "kds_vitalstatus/"), JSON.stringify(Object.keys(fTpl)));
+  assert(!hasPrefix(fArch, "kds_vitalstatus/"), JSON.stringify(Object.keys(fArch)));
+  assert(hasPrefix(fArch, "report/"), JSON.stringify(Object.keys(fArch)));
 });

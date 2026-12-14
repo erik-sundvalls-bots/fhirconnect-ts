@@ -35,6 +35,7 @@ import {
   type ToFhirResult,
 } from "./types.ts";
 import { linksOnCanonical, type LinkSpec, readLinkToReference } from "./link.ts";
+import { syncResult } from "./terminology.ts";
 import { extractMappingCode, type MappingCodeRule, resolveMappingCode } from "./mappingcodes.ts";
 import { groupByUnique, uniqueKey } from "./unique_split.ts";
 import {
@@ -1211,14 +1212,134 @@ export function runToFhir(
       }
       diagnostics.push(...out.diagnostics);
       if (out.ok) {
-        let v = out.value as Obj;
+        let v: unknown = out.value;
         // D32: invent Coding.display from DV_CODED_TEXT.value when preferred_term is absent
         if (
           (options.inventCodingDisplay ?? defaults.inventCodingDisplay) === "value" &&
           rm === "DV_CODED_TEXT" && t === "CodeableConcept"
         ) {
           v = structuredClone(v);
-          for (const c of (v.coding as Obj[] | undefined) ?? []) c.display ??= dv.value;
+          for (const c of ((v as Obj).coding as Obj[] | undefined) ?? []) {
+            c.display ??= dv.value;
+          }
+        }
+        const termHook = options.hooks?.terminology;
+        if (
+          termHook && (rm === "DV_CODED_TEXT" || rm === "CODE_PHRASE") &&
+          (t === "CodeableConcept" || t === "Coding" || t === "code")
+        ) {
+          const oeBase = r.openehrPath?.replace(/\/value$/, "");
+          const tplNode = r.openehrPath
+            ? (template.nodes.get(r.openehrPath) ?? template.resolve(r.openehrPath)[0])
+            : undefined;
+          const tplVal = oeBase
+            ? (template.nodes.get(`${oeBase}/value`) ?? template.resolve(`${oeBase}/value`)[0])
+            : undefined;
+          const vs = tplVal?.referenceSet ?? tplNode?.referenceSet ??
+            tplVal?.valueSet?.terminology ?? tplNode?.valueSet?.terminology;
+          const targetSys = options.terminologies?.[target] ??
+            options.terminologies?.[r.fhirPath] ??
+            options.terminologies?.[target.replace(/^[A-Z]\w*\./, "")] ??
+            options.terminologies?.[r.fhirPath.replace(/^[A-Z]\w*\./, "")];
+          let codeStr: string | undefined;
+          let sysStr: string | undefined;
+          let dispStr: string | undefined;
+          let primary: Obj | undefined;
+          if (t === "code") {
+            codeStr = typeof v === "string" ? v : undefined;
+            const cp = rm === "DV_CODED_TEXT" ? (dv.defining_code as Obj | undefined) : (dv as Obj);
+            const tid = isRec(cp?.terminology_id) ? String(cp.terminology_id.value ?? "") : "";
+            sysStr = tid || undefined;
+            dispStr = rm === "DV_CODED_TEXT"
+              ? (typeof dv.value === "string" ? dv.value : undefined)
+              : (typeof cp?.preferred_term === "string" ? cp.preferred_term : undefined);
+          } else if (t === "Coding") {
+            v = structuredClone(v);
+            const vo = v as Obj;
+            codeStr = typeof vo.code === "string" ? vo.code : undefined;
+            sysStr = typeof vo.system === "string" ? vo.system : undefined;
+            dispStr = typeof vo.display === "string" ? vo.display : undefined;
+          } else {
+            v = structuredClone(v);
+            const vo = v as Obj;
+            const codings = Array.isArray(vo.coding) ? (vo.coding as Obj[]) : [];
+            primary = codings[0];
+            codeStr = typeof primary?.code === "string" ? primary.code : undefined;
+            sysStr = typeof primary?.system === "string" ? primary.system : undefined;
+            dispStr = typeof primary?.display === "string" ? primary.display : undefined;
+          }
+          const applyFhirPatch = (
+            patch: { system?: string; code?: string; display?: string },
+            fallbackSys?: string,
+          ) => {
+            const nextSys = patch.system ?? fallbackSys;
+            if (nextSys) sysStr = nextSys;
+            if (patch.code) codeStr = patch.code;
+            if (patch.display) dispStr = patch.display;
+            if (t === "code") {
+              if (patch.code) v = patch.code;
+            } else if (t === "Coding") {
+              const vo = v as Obj;
+              if (nextSys) vo.system = nextSys;
+              if (patch.code) vo.code = patch.code;
+              if (patch.display) vo.display = patch.display;
+            } else if (primary) {
+              const vo = v as Obj;
+              if (nextSys) primary.system = nextSys;
+              if (patch.code) primary.code = patch.code;
+              if (patch.display) {
+                primary.display = patch.display;
+                vo.text ??= patch.display;
+              }
+            }
+          };
+          if (codeStr) {
+            if (termHook.resolve && (!sysStr || !dispStr)) {
+              const r0 = syncResult(termHook.resolve({
+                code: codeStr,
+                system: sysStr,
+                valueSet: vs ?? targetSys,
+                dataPath: r.fhirPath,
+                direction: "toFhir",
+              }));
+              if (r0) applyFhirPatch(r0);
+            }
+            if (termHook.translate && targetSys && sysStr !== targetSys) {
+              const t0 = syncResult(termHook.translate(
+                { system: sysStr, code: codeStr, display: dispStr },
+                targetSys,
+              ));
+              if (t0) {
+                applyFhirPatch(t0, targetSys);
+                if (termHook.resolve && (!dispStr || !sysStr)) {
+                  const r1 = syncResult(termHook.resolve({
+                    code: codeStr,
+                    system: sysStr,
+                    valueSet: vs ?? targetSys,
+                    dataPath: r.fhirPath,
+                    direction: "toFhir",
+                  }));
+                  if (r1) applyFhirPatch(r1);
+                }
+              }
+            }
+            if (termHook.validate && vs) {
+              const valid = syncResult(termHook.validate(
+                { system: sysStr, code: codeStr, display: dispStr },
+                vs,
+              ));
+              if (valid === false) {
+                diagnostics.push({
+                  severity: "warning",
+                  code: "fc-terminology-invalid",
+                  message: `${r.name ?? r.id}: code '${codeStr}' failed validation against '${vs}'`,
+                  mapping: r.name,
+                  file: r.origin.file,
+                  yamlPath: r.origin.yamlPath,
+                });
+              }
+            }
+          }
         }
         b.set(handle!, "", v as never);
         if (fanOutState) fanOutState.map.set(r.id, fanOutState.occ + 1);

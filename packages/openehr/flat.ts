@@ -8,15 +8,26 @@
  * variants; docs/NOTES.md D16). Unknown or invalid keys throw, never skip.
  */
 import { serialization } from "ehrtslib";
-import { parsedOptOf } from "./template_index.ts";
+import { directWebTemplateOf, parsedOptOf } from "./template_index.ts";
 import type { CanonicalJson, OpenEhrTemplateIndex } from "./types.ts";
 
 export type FlatDialect = "ehrbase" | "ehrtslib";
+export type FlatTreeRootId = "template" | "archetype" | "name";
+export type FlatFlavor = "output" | "input";
+export type FlatCdrProfile = "ehrbase" | "better" | "ferroehr";
+
+export interface FlatOptions {
+  dialect?: FlatDialect;
+  treeRootId?: FlatTreeRootId;
+  flavor?: FlatFlavor;
+  cdrProfile?: FlatCdrProfile;
+  locatableName?: "path" | "omit";
+}
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
 
-const webTemplates = new WeakMap<object, Partial<Record<FlatDialect, Any>>>();
+const webTemplates = new WeakMap<object, Map<string, Any>>();
 
 /**
  * True for a FLAT payload: a plain object, not canonical (`_type`, `archetype_node_id`), whose keys
@@ -37,42 +48,68 @@ export function isFlat(input: unknown): boolean {
   return Object.keys(o).some((k) => k.includes("/") || k.includes("|"));
 }
 
-function webTemplateOf(template: OpenEhrTemplateIndex, dialect: FlatDialect): Any {
+function webTemplateOf(template: OpenEhrTemplateIndex, options: FlatOptions): Any {
+  const dialect = options.dialect ?? "ehrtslib";
+  const direct = template && directWebTemplateOf(template);
+  if (
+    direct && !options.treeRootId && !options.cdrProfile &&
+    (options.dialect === undefined || options.dialect === "ehrtslib")
+  ) {
+    return direct;
+  }
   const opt = template && parsedOptOf(template);
   if (!opt) {
+    if (direct) return direct;
     throw new Error(
-      "fc-flat-no-template: FLAT needs EngineOptions.template, built from an OPT (indexOptXml)",
+      "fc-flat-no-template: FLAT needs EngineOptions.template, built from an OPT (indexOptXml) or WebTemplate",
     );
   }
-  const cache = webTemplates.get(template) ?? {};
-  webTemplates.set(template, cache);
-  return (cache[dialect] ??= serialization.buildWebTemplate(opt, { dialect }));
+  const key = `${dialect}|${options.treeRootId ?? ""}|${options.cdrProfile ?? ""}`;
+  let cache = webTemplates.get(template);
+  if (!cache) {
+    cache = new Map();
+    webTemplates.set(template, cache);
+  }
+  let wt = cache.get(key);
+  if (!wt) {
+    wt = serialization.buildWebTemplate(opt, {
+      dialect,
+      ...(options.treeRootId ? { treeRootId: options.treeRootId } : {}),
+      ...(options.cdrProfile ? { cdrProfile: options.cdrProfile } : {}),
+    });
+    cache.set(key, wt);
+  }
+  return wt;
 }
 
 /** Expand FLAT to canonical JSON. Throws `fc-flat-*` errors; ehrtslib's own errors pass through. */
 export function flatToCanonical(
   input: string | Record<string, unknown>,
   template: OpenEhrTemplateIndex,
-  options: { dialect?: FlatDialect } = {},
+  options: FlatOptions = {},
 ): CanonicalJson {
   const dialect = options.dialect ?? "ehrtslib";
-  const wt = webTemplateOf(template, dialect);
+  const wt = webTemplateOf(template, { ...options, dialect });
   const flat = typeof input === "string" ? JSON.parse(input) : input;
-  const rm = serialization.deserializeFromFlat(flat, wt, { dialect });
+  const rm = serialization.deserializeFromFlat(flat, wt, {
+    dialect,
+    ...(options.cdrProfile ? { cdrProfile: options.cdrProfile } : {}),
+  });
   return JSON.parse(new serialization.JsonCanonicalSerializer().serialize(rm));
 }
 
 /**
  * Serialize an ehrtslib RM COMPOSITION (or canonical JSON of one) to FLAT. The Web Template is built
- * with the same `dialect` as the reader (`ehrtslib` or `ehrbase`). Throws `fc-flat-*` errors.
+ * with the same options as the reader (`dialect`, `treeRootId`, `cdrProfile`, `flavor`, `locatableName`).
+ * Throws `fc-flat-*` errors.
  */
 export function compositionToFlat(
   composition: unknown,
   template: OpenEhrTemplateIndex,
-  options: { dialect?: FlatDialect } = {},
+  options: FlatOptions = {},
 ): Record<string, unknown> {
   const dialect = options.dialect ?? "ehrtslib";
-  const wt = webTemplateOf(template, dialect);
+  const wt = webTemplateOf(template, { ...options, dialect });
   let rm = composition;
   // canonical JSON has no methods; rehydrate so FlatSerializer walks RM attributes
   if (
@@ -83,6 +120,14 @@ export function compositionToFlat(
       serialization.CANONICAL_JSON_DESERIALIZE_CONFIG,
     ).deserialize(JSON.stringify(rm));
   }
-  const flat = serialization.serializeToFlat(rm, wt);
+  const serOpts: Record<string, unknown> = {};
+  if (options.cdrProfile) serOpts.cdrProfile = options.cdrProfile;
+  if (options.flavor) serOpts.flavor = options.flavor;
+  if (options.locatableName) serOpts.locatableName = options.locatableName;
+  const flat = serialization.serializeToFlat(
+    rm,
+    wt,
+    Object.keys(serOpts).length ? serOpts as Any : undefined,
+  );
   return typeof flat === "string" ? JSON.parse(flat) : flat as Record<string, unknown>;
 }

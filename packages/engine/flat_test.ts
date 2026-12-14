@@ -130,3 +130,75 @@ Deno.test("toOpenEhr emitFlat returns FLAT alongside canonical", async () => {
   assert(r.flat);
   assert(isFlat(r.flat));
 });
+
+Deno.test("#68: compile + toFhir + toOpenEhr({ emitFlat, flatOptions }) work with { webTemplate } index", async () => {
+  const { parser, serialization } = await import("ehrtslib");
+  const { openEhrModel } = await import("@fhirconnect/openehr");
+  const { fromFileUrl } = await import("@std/path");
+  const { compile } = await import("@fhirconnect/compile");
+  const { load, combos } = await import("../compile/corpus.ts");
+  const { loadGoldenJobs } = await import("../bench/corpus.ts");
+  const root = fromFileUrl(new URL("../../", import.meta.url));
+  const { jobs } = await loadGoldenJobs(root);
+  const jToFhir = jobs.find((x) =>
+    x.direction === "tofhir" && x.context.includes("KDS_Vitalstatus")
+  )!;
+  const jToOe = jobs.find((x) =>
+    x.direction === "toopenehr" && x.context.includes("KDS_Vitalstatus")
+  )!;
+  const c = (await combos()).find((x) =>
+    x.corpus === "core" && x.contextPath.includes("KDS_Vitalstatus")
+  )!;
+  const l = await load(c);
+  const optXml = await Deno.readTextFile(c.optPath);
+  const { operationalTemplate } = parser.parseOptXml(optXml) as { operationalTemplate: unknown };
+  const wt = serialization.buildWebTemplate(operationalTemplate as never, { dialect: "ehrtslib" });
+  const wtIndex = openEhrModel.index({ webTemplate: wt });
+
+  const cOpts = {
+    resolution: "first-wins",
+    unresolvedName: "skip",
+    missingTemplateNode: "skip",
+    contextResolution: "templateId",
+  } as const;
+  const optProg = compile({ files: l.files }, l.contextName, l.index, cOpts).program!;
+  const wtProg = compile({ files: l.files }, l.contextName, wtIndex, cOpts).program!;
+
+  const optFhir = toFhir(jToFhir.input, optProg, {
+    profile: "openfhir-compat",
+    idStrategy: "none",
+    template: l.index,
+  });
+  const wtFhir = toFhir(jToFhir.input, wtProg, {
+    profile: "openfhir-compat",
+    idStrategy: "none",
+    template: wtIndex,
+  });
+  assertEquals(wtFhir.bundle, optFhir.bundle);
+
+  const normTreeNames = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(normTreeNames);
+    if (v && typeof v === "object") {
+      const o = { ...(v as Record<string, unknown>) };
+      if (o._type === "ITEM_TREE") delete o.name;
+      for (const [k, val] of Object.entries(o)) o[k] = normTreeNames(val);
+      return o;
+    }
+    return v;
+  };
+  const optOe = toOpenEhr(jToOe.input as never, optProg, l.index, {
+    profile: "openfhir-compat",
+    defaultStartTime: "omit",
+    emitFlat: true,
+    flatOptions: { dialect: "ehrtslib", treeRootId: "template" },
+  });
+  const wtOe = toOpenEhr(jToOe.input as never, wtProg, wtIndex, {
+    profile: "openfhir-compat",
+    defaultStartTime: "omit",
+    emitFlat: true,
+    flatOptions: { dialect: "ehrtslib", treeRootId: "template" },
+  });
+  assertEquals(normTreeNames(wtOe.canonicalJson), normTreeNames(optOe.canonicalJson));
+  assert(wtOe.flat && isFlat(wtOe.flat));
+  assertEquals(wtOe.flat, optOe.flat);
+});
