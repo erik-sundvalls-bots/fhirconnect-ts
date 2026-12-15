@@ -11,6 +11,7 @@ import type {
   OpenEhrTemplateIndex,
 } from "@fhirconnect/openehr";
 import type { FhirBundle, FhirResource, IdStrategy } from "@fhirconnect/fhir";
+import type { RuleTraceEntry } from "./trace.ts";
 
 export type Profile = "spec" | "openfhir-compat";
 
@@ -538,11 +539,14 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
   hooks?: Hooks;
   /** Template index of the composition (from `openEhrModel.index`); needed for path-aware reading. */
   template?: OpenEhrTemplateIndex;
+  /** Opt-in rule execution trace and output provenance (zero overhead when omitted/false). */
+  trace?: boolean;
 }
 
 export interface ToFhirResult {
   bundle: FhirBundle;
   diagnostics: Diagnostic[];
+  trace?: ReadonlyArray<RuleTraceEntry>;
 }
 
 export interface ToOpenEhrResult {
@@ -552,6 +556,7 @@ export interface ToOpenEhrResult {
   /** Present when `emitFlat` is true (D16 edge adapter; dialect from `flatDialect`). */
   flat?: Record<string, unknown>;
   diagnostics: Diagnostic[];
+  trace?: ReadonlyArray<RuleTraceEntry>;
 }
 
 export type ToFhir = (

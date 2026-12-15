@@ -13,6 +13,7 @@ import {
   compositionToFlat,
   flatToCanonical,
   isFlat,
+  mapCanonicalPointersToFlatKeys,
   type OpenEhrTemplateIndex,
 } from "@fhirconnect/openehr";
 import {
@@ -77,13 +78,39 @@ export const toOpenEhr: ToOpenEhr = (input, program, template, options) => {
     composition: r.composition,
     canonicalJson: r.canonicalJson,
     diagnostics: r.diagnostics,
+    ...(r.trace ? { trace: r.trace } : {}),
   };
   if (options?.emitFlat) {
     const dialect = options.flatOptions?.dialect ?? options.flatDialect ?? defaults.flatDialect;
-    out.flat = compositionToFlat(r.composition, template, {
+    const flat = compositionToFlat(r.composition, template, {
       ...options.flatOptions,
       dialect,
     });
+    out.flat = flat;
+    if (out.trace && typeof flat === "object" && flat !== null) {
+      const flatKeysForPtr = mapCanonicalPointersToFlatKeys(
+        r.canonicalJson,
+        flat as Record<string, unknown>,
+        template,
+        { ...options.flatOptions, dialect },
+      );
+      out.trace = out.trace.map((entry) => {
+        if (entry.writtenPointers.length === 0) return entry;
+        const seen = new Set(entry.writtenPointers);
+        const next = [...entry.writtenPointers];
+        for (const ptr of entry.writtenPointers) {
+          for (const fk of flatKeysForPtr(ptr)) {
+            if (!seen.has(fk)) {
+              seen.add(fk);
+              next.push(fk);
+            }
+          }
+        }
+        return next.length === entry.writtenPointers.length
+          ? entry
+          : { ...entry, writtenPointers: next };
+      });
+    }
   }
   return out;
 };

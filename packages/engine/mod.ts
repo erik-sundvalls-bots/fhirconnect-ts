@@ -29,3 +29,5 @@ export type {
   RestToFhirContext,
   ToFhirContextField,
 } from "./rest.ts";
+export { rulesForOutputPointer } from "./trace.ts";
+export type { ConditionVerdict, RuleTraceEntry, TraceDirection, TraceOutcome } from "./trace.ts";

@@ -1,6 +1,7 @@
 /** Write helpers for mappingCode handlers (canonical JSON below the builder). */
 import { meta } from "ehrtslib";
 import type { CompositionBuilder } from "@fhirconnect/openehr";
+import { notifyBuilderWrite } from "../trace.ts";
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -69,16 +70,24 @@ export function writeAt(
   const last = a.name;
   const ct = String(a.typeName).trim().replace(/^List<(.*)>$/, "$1").replace(/<.*>$/, "");
   if (PRIMITIVE.has(ct)) {
-    if (parent !== undefined && key !== undefined) parent[key] = value;
-    else obj[last] = value;
+    if (parent !== undefined && key !== undefined) {
+      parent[key] = value;
+      notifyBuilderWrite(builder, parent, key);
+    } else {
+      obj[last] = value;
+      notifyBuilderWrite(builder, obj, last);
+    }
     return;
   }
   if (parent !== undefined && key !== undefined) {
     parent[key] = value;
+    notifyBuilderWrite(builder, parent, key);
   } else if (type === "ELEMENT" && last === "value") {
     obj.value = value;
+    notifyBuilderWrite(builder, obj, "value");
   } else {
     obj[last] = value;
+    notifyBuilderWrite(builder, obj, last);
   }
 }
 
@@ -98,4 +107,5 @@ export function writeElementValue(
     ),
   );
   el.value = value;
+  notifyBuilderWrite(builder, el, "value");
 }

@@ -16,6 +16,7 @@ import {
   type OpenEhrTemplateIndex,
   templateLanguageOf,
 } from "@fhirconnect/openehr";
+import { type RuleTraceEntry, setBuilderWriteHook, Tracer } from "../trace.ts";
 import { dateTimeNormalisationFor, defaultsFor, type EngineOptions } from "../types.ts";
 import { fhirWithTail, groupByUnique, uniqueKey, withArraySlice } from "../unique_split.ts";
 import { runTree } from "./tree.ts";
@@ -38,6 +39,7 @@ export interface ToOpenEhrSliceResult {
   canonicalJson?: CanonicalJson;
   composition?: unknown;
   diagnostics: Diagnostic[];
+  trace?: ReadonlyArray<RuleTraceEntry>;
 }
 
 /** A compiled rule the slice can execute: `FHIR path` of the resource root and an ELEMENT target. */
@@ -217,6 +219,7 @@ export function toOpenEhrSlice(
     dateOnlyMidnight: opt.dateOnlyDateTime === "midnight",
     quantityPrecision: opt.quantityPrecision,
   };
+  const tracer = opt.trace === true ? new Tracer(program.rules, "fhir->openehr") : undefined;
   const common = {
     program,
     template,
@@ -243,6 +246,7 @@ export function toOpenEhrSlice(
     dosageRateUnits: opt.dosageRateUnits,
     hooks: opt.hooks,
     diagnostics,
+    ...(tracer ? { tracer } : {}),
   };
   // Reverse hierarchy split: the start model splits one openEHR event per resource
   // (spec HierarchyMappings), so every further resource of the start type becomes the next
@@ -306,8 +310,15 @@ export function toOpenEhrSlice(
     runs = nextRuns;
   }
 
-  for (const run of runs) {
-    runTree({ ...common, ...run });
+  if (tracer) {
+    setBuilderWriteHook(builder, (obj, key) => tracer.recordActiveWrite(obj, key));
+  }
+  try {
+    for (const run of runs) {
+      runTree({ ...common, ...run });
+    }
+  } finally {
+    if (tracer) setBuilderWriteHook(builder, undefined);
   }
   // Manual / condition stamps can attach defining_code after a DV_TEXT leaf write; the RM
   // only allows defining_code on DV_CODED_TEXT (Diagnose / Laborauftrag).
@@ -322,9 +333,20 @@ export function toOpenEhrSlice(
     composition = builder.finish();
   } catch (e) {
     diagnostics.push(diag("fc-openehr-invalid", (e as Error).message));
-    return { canonicalJson, diagnostics };
+    return {
+      canonicalJson,
+      diagnostics,
+      ...(tracer && canonicalJson
+        ? { trace: tracer.finalizeOpenEhr(builder.root, canonicalJson) }
+        : {}),
+    };
   }
-  return { canonicalJson, composition, diagnostics };
+  return {
+    canonicalJson,
+    composition,
+    diagnostics,
+    ...(tracer ? { trace: tracer.finalizeOpenEhr(builder.root, canonicalJson) } : {}),
+  };
 }
 
 /** D149 `openfhir`: openFHIR INSTRUCTION placeholder defaults (`<none>`, `R1`, wildcard id). */

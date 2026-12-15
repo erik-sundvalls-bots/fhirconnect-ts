@@ -47,6 +47,7 @@ import {
   normalise,
   stampWhere,
 } from "./conditions.ts";
+import { Tracer } from "./trace.ts";
 
 type Obj = Record<string, unknown>;
 type Rule = CompiledRule & {
@@ -160,6 +161,7 @@ interface SplitPass {
    * every split owner run once (`first`) into the shared main resource `res`.
    */
   nested?: { owner: string; owners: ReadonlySet<string>; first: boolean; res?: unknown };
+  tracer?: Tracer;
 }
 
 /** Keys that do not count as clinical content on a referenced Medication/Substance shell. */
@@ -351,6 +353,11 @@ export function runToFhir(
   pass?: SplitPass,
 ): ToFhirResult {
   const diagnostics: Diagnostic[] = [];
+  const tracer = pass
+    ? pass.tracer
+    : options.trace
+    ? new Tracer(program.rules, "openehr->fhir")
+    : undefined;
   const defaults = defaultsFor(options.profile);
   const pruneShells =
     (options.emptyReferencedResource ?? defaults.emptyReferencedResource) === "prune";
@@ -455,13 +462,13 @@ export function runToFhir(
           b,
           all,
           keep: g.map((n) => n.path),
+          ...(tracer ? { tracer } : {}),
         });
         diagnostics.push(...r.diagnostics);
       }
-      return {
-        bundle: emitBundle(b, resourceType, options, defaults, pruneShells, program),
-        diagnostics,
-      };
+      const bundle = emitBundle(b, resourceType, options, defaults, pruneShells, program);
+      if (tracer) return { bundle, diagnostics, trace: tracer.finalizeFhir(bundle) };
+      return { bundle, diagnostics };
     }
     if (nested.length && all.length > 0) {
       // owner of a nested split: the `reference` rule (or direct slotArchetype rule) that entered the model
@@ -495,6 +502,7 @@ export function runToFhir(
             all,
             keep: g.map((n) => n.path),
             ...(nestedPass ? { nested: nestedPass } : {}),
+            ...(tracer ? { tracer } : {}),
           });
           if (nestedPass) {
             shared.res = nestedPass.res;
@@ -503,15 +511,15 @@ export function runToFhir(
           diagnostics.push(...r.diagnostics);
         }
       }
-      return {
-        bundle: emitBundle(b, resourceType, options, defaults, pruneShells, program),
-        diagnostics,
-      };
+      const bundle = emitBundle(b, resourceType, options, defaults, pruneShells, program);
+      if (tracer) return { bundle, diagnostics, trace: tracer.finalizeFhir(bundle) };
+      return { bundle, diagnostics };
     }
   }
   const firstOwn = b.resources().length;
   const res = (pass?.nested?.res as ReturnType<typeof b.create> | undefined) ??
     b.create(resourceType);
+  if (tracer) tracer.registerFhirRec((res as { rec?: { uuid?: string; obj?: Obj } }).rec);
   if (pass?.nested) pass.nested.res = res;
   /** in a nested split pass: true while the current rule is under the split's owner */
   let inSplit = false;
@@ -614,6 +622,11 @@ export function runToFhir(
     if (!h) {
       h = b.create(ref.referenceResourceType!);
       referenced.set(key, h);
+      if (tracer) {
+        const rec = (h as { rec?: { uuid?: string; obj?: Obj } }).rec;
+        tracer.registerFhirRec(rec);
+        tracer.addObjWrite(ref.id, rec?.obj);
+      }
       const from = handleFor(ref, node);
       try {
         let path = restamp(relOf(ref), stamps.get(ref.id) ?? []);
@@ -633,6 +646,9 @@ export function runToFhir(
           }
         } else {
           b.link(from, path, h, linkOcc);
+        }
+        if (tracer) {
+          tracer.addFhirHandle(ref.id, b.ensure(from, path, linkOcc));
         }
       } catch (err) {
         if (!(err instanceof FhirError)) throw err;
@@ -670,6 +686,7 @@ export function runToFhir(
     return { fhirPath: fp, openehrPath: op };
   };
   const selectRule = (r: Rule, effOpen: string): OpenEhrValue[] => {
+    if (tracer) tracer.addReadPath(r.id, effOpen);
     let nodes: OpenEhrValue[];
     if (r.openehrPath.startsWith("^") && r.parent) {
       const parentNodes = resolvedOpen.get(r.parent)?.nodes ?? [];
@@ -697,7 +714,9 @@ export function runToFhir(
       oeRes.nodes?.[0]?.rmType === "ELEMENT" && oeRes.remainder &&
       !/^(value|null_flavour|name)(\/|$)/.test(oeRes.remainder)
     ) {
-      nodes = select(`${oeRes.nodes[0].path}/value/${oeRes.remainder}`);
+      const fbPath = `${oeRes.nodes[0].path}/value/${oeRes.remainder}`;
+      if (tracer) tracer.addReadPath(r.id, fbPath);
+      nodes = select(fbPath);
     }
     // Filter by ancestor participationsFunction (if any)
     for (
@@ -844,9 +863,26 @@ export function runToFhir(
     if (list.length !== res.length) {
       throw new ConditionError(`${list.length} openehrCondition(s), ${res.length} resolved roots`);
     }
-    return list.every((c: Cond, i) =>
-      holds(c, c.attributes.flatMap((a) => openehrValues(res[i].path, a, c.operator === "type")))
-    );
+    if (!tracer) {
+      return list.every((c: Cond, i) =>
+        holds(c, c.attributes.flatMap((a) => openehrValues(res[i].path, a, c.operator === "type")))
+      );
+    }
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      const rootPath = res[i].path;
+      for (const a of c.attributes) {
+        tracer.addReadPath(r.id, a ? `${rootPath === "/" ? "" : rootPath}/${a}` : rootPath);
+      }
+      if (c.attributes.length === 0) tracer.addReadPath(r.id, rootPath);
+      const passed = holds(
+        c,
+        c.attributes.flatMap((a) => openehrValues(rootPath, a, c.operator === "type")),
+      );
+      tracer.addConditionVerdict(r.id, "openehr", c.operator, passed, `oe#${i}`);
+      if (!passed) return false;
+    }
+    return true;
   };
 
   /** nearest enclosing split owner (`reference` or direct `slotArchetype` rule) of a rule, for nested split passes */
@@ -857,7 +893,10 @@ export function runToFhir(
     return undefined;
   };
   for (const r of program.rules as Rule[]) {
-    if (r.direction === "fhir->openehr") continue;
+    if (r.direction === "fhir->openehr") {
+      if (tracer) tracer.setOutcome(r.id, "skipped-direction");
+      continue;
+    }
     const { openehrPath: effOpen } = resolveRulePaths(r);
     if (pass?.nested) {
       const o = splitOwnerOf(r);
@@ -869,15 +908,18 @@ export function runToFhir(
       const own = ownerOf(r);
       if (own && isIngredientShellRef(own)) {
         skipped.add(r.id);
+        if (tracer) tracer.setOutcome(r.id, "skipped-condition");
         continue;
       }
       if (r.referenceResourceType && isIngredientShellRef(r)) {
         skipped.add(r.id);
+        if (tracer) tracer.setOutcome(r.id, "skipped-condition");
         continue;
       }
     }
     if (r.parent && skipped.has(r.parent)) {
       skipped.add(r.id);
+      if (tracer) tracer.setOutcome(r.id, "skipped-condition");
       continue;
     }
     const inherited = r.parent ? stamps.get(r.parent) ?? [] : [];
@@ -887,6 +929,7 @@ export function runToFhir(
       try {
         if (r.openehrCondition && !openehrOk(r)) {
           skipped.add(r.id);
+          if (tracer) tracer.setOutcome(r.id, "skipped-condition");
           continue;
         }
         const own: { prefix: string; where: string }[] = [];
@@ -912,41 +955,49 @@ export function runToFhir(
         if (!(e instanceof ConditionError)) throw e;
         unsupported(r, e.message);
         skipped.add(r.id);
+        if (tracer) tracer.setOutcome(r.id, "error");
         continue;
       }
     }
     const target = restamp(relOf(r), stamps.get(r.id) ?? []);
     if (r.mappingCode) {
+      const codeName = extractMappingCode(String(r.mappingCode)).code;
+      if (tracer) tracer.setCodec(r.id, codeName);
       const handler = resolveMappingCode(String(r.mappingCode), options.hooks?.mappingCode);
       if (!handler?.toFhir) {
         const sev = options.unknownMappingCode ?? defaults.unknownMappingCode;
         diagnostics.push({
           severity: sev === "error" ? "error" : "warning",
           code: sev === "error" ? "fc-engine-mapping-code" : "fc-engine-unsupported-rule",
-          message: `${r.name ?? r.id}: mappingCode ${
-            extractMappingCode(String(r.mappingCode)).code
-          }`,
+          message: `${r.name ?? r.id}: mappingCode ${codeName}`,
           file: r.origin.file,
           yamlPath: r.origin.yamlPath,
           mapping: r.name,
         });
+        if (tracer) tracer.setOutcome(r.id, "error");
         continue;
       }
       const selected = effOpen ? selectRule(r, effOpen) : [];
-      const codeName = extractMappingCode(String(r.mappingCode)).code;
       // Leaf rules skip quietly when the openEHR path matches nothing. generateNarrative (and
       // other codes that read the FHIR side) still run once with an empty node list.
       const needsOpenEhr = codeName !== "generateNarrative";
-      if (needsOpenEhr && effOpen && selected.length === 0) continue;
+      if (needsOpenEhr && effOpen && selected.length === 0) {
+        if (tracer) tracer.setOutcome(r.id, "skipped-empty");
+        continue;
+      }
       const passes = selected.length > 0 ? selected : [undefined];
       const stampMode = options.mappingCodeFhirStamp ?? defaults.mappingCodeFhirStamp;
-      const selectRel = (path: string, from?: OpenEhrValue) =>
-        [...source.select(path, from)].filter((n) => {
+      const selectRel = (path: string, from?: OpenEhrValue) => {
+        if (tracer) tracer.addReadPath(r.id, from?.path?.path ? `${from.path.path}/${path}` : path);
+        return [...source.select(path, from)].filter((n) => {
           if (!pass || (pass.nested && !inSplit)) return true;
           const own = pass.all.find((o) => under(n.path, o));
           return !own || pass.keep.some((k) => under(n.path, k));
         });
+      };
       let anyOk = false;
+      let wroteAny = false;
+      let hadWriteErr = false;
       for (let occ = 0; occ < passes.length; occ++) {
         const node = passes[occ];
         const nodes = node ? [node] : [];
@@ -986,16 +1037,29 @@ export function runToFhir(
               if (value && typeof value === "object" && !Array.isArray(value)) {
                 const cur = (h as { obj?: Obj }).obj;
                 if (cur && typeof cur === "object") {
+                  const hadKeys = tracer ? Object.keys(cur).length > 0 : false;
                   Object.assign(cur, value as Obj);
+                  if (tracer) {
+                    tracer.registerFhirRec((h as { rec?: { uuid?: string; obj?: Obj } }).rec);
+                    if (hadKeys) {
+                      for (const k of Object.keys(value as Obj)) tracer.addPropWrite(r.id, cur, k);
+                    } else {
+                      tracer.addFhirHandle(r.id, h);
+                    }
+                  }
                 } else {
                   b.set(h, "", value as never);
+                  if (tracer) tracer.addFhirHandle(r.id, h);
                 }
               } else {
                 b.set(h, "", value as never);
+                if (tracer) tracer.addFhirHandle(r.id, h);
               }
+              wroteAny = true;
               markWrote(r);
             } catch (err) {
               if (!(err instanceof FhirError)) throw err;
+              hadWriteErr = true;
               diagnostics.push({
                 severity: "warning",
                 code: "fc-engine-fhir-element",
@@ -1027,7 +1091,10 @@ export function runToFhir(
       if (!anyOk) {
         // D68: handler declined (missing children / unconvertible value) vs D60 unknown code.
         const empty = options.mappingCodeEmpty ?? defaults.mappingCodeEmpty;
-        if (empty === "skip") continue;
+        if (empty === "skip") {
+          if (tracer) tracer.setOutcome(r.id, hadWriteErr ? "error" : "skipped-empty");
+          continue;
+        }
         const tgtType = ownerOf(r)?.referenceResourceType ?? resourceType;
         const mandatory = empty === "error" || (fhir.isRequired?.(tgtType, target) ?? true);
         diagnostics.push({
@@ -1038,6 +1105,12 @@ export function runToFhir(
           }`,
           mapping: r.name,
         });
+        if (tracer) tracer.setOutcome(r.id, mandatory || hadWriteErr ? "error" : "skipped-empty");
+      } else if (tracer) {
+        tracer.setOutcome(
+          r.id,
+          wroteAny ? "applied" : hadWriteErr ? "error" : "skipped-empty",
+        );
       }
       continue;
     }
@@ -1050,17 +1123,27 @@ export function runToFhir(
         yamlPath: r.origin.yamlPath,
         mapping: r.name,
       });
+      if (tracer) tracer.setOutcome(r.id, "skipped-condition");
       continue;
     }
     if (r.link) {
-      if (!effOpen) continue;
+      if (tracer) tracer.setCodec(r.id, "DV_EHR_URI|Reference");
+      if (!effOpen) {
+        if (tracer) tracer.setOutcome(r.id, "skipped-empty");
+        continue;
+      }
       const spec = r.link as LinkSpec;
       const linkSelectPath = effOpen.replace(/\/links$/, "") || "/";
       const found = selectRule(r, linkSelectPath);
-      if (found.length === 0) continue;
+      if (found.length === 0) {
+        if (tracer) tracer.setOutcome(r.id, "skipped-empty");
+        continue;
+      }
       const all = options.occurrences === "first" ? found.slice(0, 1) : found;
       const bundleMid = finish(b.bundle("collection"), pruneShells);
       let refOcc = 0;
+      let linkWrote = false;
+      let linkErr = false;
       for (const node of all) {
         const canon = canonicalValue(node);
         let links = linksOnCanonical(canon);
@@ -1074,9 +1157,12 @@ export function runToFhir(
           try {
             const h = b.ensure(handleFor(r), target, [refOcc++]);
             b.set(h, "", ref as never);
+            if (tracer) tracer.addFhirHandle(r.id, h);
+            linkWrote = true;
             markWrote(r);
           } catch (err) {
             if (!(err instanceof FhirError)) throw err;
+            linkErr = true;
             diagnostics.push({
               severity: "warning",
               code: "fc-engine-fhir-element",
@@ -1086,11 +1172,15 @@ export function runToFhir(
           }
         }
       }
+      if (tracer) {
+        tracer.setOutcome(r.id, linkWrote ? "applied" : linkErr ? "error" : "skipped-empty");
+      }
       continue;
     }
     if (r.referenceResourceType) continue; // structural: the referenced resource is created on first write
     if (r.hierarchy) {
       unsupported(r, "hierarchy");
+      if (tracer) tracer.setOutcome(r.id, "error");
       continue;
     }
     // structural parents; a `manual` block on a structural rule (`type: NONE`) still applies
@@ -1116,18 +1206,33 @@ export function runToFhir(
       continue;
     }
     if (r.manual) {
-      if (!r.manual.some((m) => m.fhir?.length)) continue; // openEHR-side manual values (to-openEHR only)
+      if (!r.manual.some((m) => m.fhir?.length)) {
+        if (tracer) tracer.setOutcome(r.id, "skipped-direction");
+        continue; // openEHR-side manual values (to-openEHR only)
+      }
       const gateNodes = effOpen ? selectRule(r, effOpen) : [];
-      if (effOpen && gateNodes.length === 0) continue;
+      if (effOpen && gateNodes.length === 0) {
+        if (tracer) tracer.setOutcome(r.id, "skipped-empty");
+        continue;
+      }
       // manual items that carry openEHR values are selected by the actual openEHR value
       const gateValue = gateNodes[0] ? canonicalValue(gateNodes[0]) : undefined;
+      let manualCondErr = false;
       const entries = r.manual.flatMap((m, mi) => {
         const conds = (m as { openehr?: { path: string; value: unknown }[] }).openehr ?? [];
-        if (
-          conds.length &&
-          !conds.every((c) => c.path === "value" || jsonAt(gateValue, c.path) === String(c.value))
-        ) {
-          return [];
+        if (conds.length) {
+          let allMatch = true;
+          for (const c of conds) {
+            const passed = c.path === "value" || jsonAt(gateValue, c.path) === String(c.value);
+            if (tracer) {
+              tracer.addConditionVerdict(r.id, "openehr", "one of", passed, `man#${mi}#${c.path}`);
+            }
+            if (!passed) {
+              allMatch = false;
+              if (!tracer) break;
+            }
+          }
+          if (!allMatch) return [];
         }
         // the entry's own openehrCondition selects it by the openEHR value
         const own = conditionsOf((m as { openehrCondition?: unknown }).openehrCondition);
@@ -1135,17 +1240,35 @@ export function runToFhir(
           const roots = (r as { manualConditionRoots?: (string | undefined)[][] })
             .manualConditionRoots?.[mi] ?? [];
           try {
-            const ok = own.map(normalise).every((c: Cond, i) =>
-              roots[i] !== undefined &&
-              holds(
-                c,
-                c.attributes.flatMap((a) => openehrValues(roots[i]!, a, c.operator === "type")),
-              )
-            );
+            const normOwn = own.map(normalise);
+            let ok = true;
+            for (let i = 0; i < normOwn.length; i++) {
+              const c = normOwn[i];
+              if (tracer && roots[i] !== undefined) tracer.addReadPath(r.id, roots[i]);
+              const passed = roots[i] !== undefined &&
+                holds(
+                  c,
+                  c.attributes.flatMap((a) => openehrValues(roots[i]!, a, c.operator === "type")),
+                );
+              if (tracer) {
+                tracer.addConditionVerdict(
+                  r.id,
+                  "openehr",
+                  c.operator,
+                  passed,
+                  `manCond#${mi}#${i}`,
+                );
+              }
+              if (!passed) {
+                ok = false;
+                break;
+              }
+            }
             if (!ok) return [];
           } catch (e) {
             if (!(e instanceof ConditionError)) throw e;
             unsupported(r, e.message);
+            manualCondErr = true;
             return [];
           }
         }
@@ -1168,12 +1291,16 @@ export function runToFhir(
           } catch (e) {
             if (!(e instanceof ConditionError)) throw e;
             unsupported(r, e.message);
+            manualCondErr = true;
             return [];
           }
         }
         return (m.fhir ?? []).map((e) => ({ e, entryStamps, entryPending }));
       });
-      if (entries.length === 0) continue;
+      if (entries.length === 0) {
+        if (tracer) tracer.setOutcome(r.id, manualCondErr ? "error" : "skipped-condition");
+        continue;
+      }
       // several manual rules on one repeating target append (distinct elements), D20-style merge only within a rule
       let n: number | undefined;
       // FollowedBy.adoc: a manual block below a repeating parent runs once per parent occurrence
@@ -1187,6 +1314,8 @@ export function runToFhir(
       const occs = constant && gateNodes.length > 1 && options.occurrences !== "first"
         ? gateNodes.map((_, i) => i)
         : [0];
+      let manualWrote = false;
+      let manualErr = false;
       for (const occ of occs) {
         n ??= nextManualCount(handleFor(r), target);
         for (const { e, entryStamps, entryPending } of entries) {
@@ -1203,16 +1332,17 @@ export function runToFhir(
             const mp = entryStamps.length ? restamp(mp0, entryStamps) : mp0;
             const h = b.ensure(handleFor(r), mp, [occ, n]);
             b.set(h, "", e.value as never);
-            for (const p of entryPending) {
-              b.set(
-                b.ensure(handleFor(r), [p.root, p.attr].filter(Boolean).join(".")),
-                "",
-                p.value as never,
-              );
-            }
+            if (tracer) tracer.addFhirHandle(r.id, h);
+            manualWrote = true;
             markWrote(r);
+            for (const p of entryPending) {
+              const ph = b.ensure(handleFor(r), [p.root, p.attr].filter(Boolean).join("."));
+              b.set(ph, "", p.value as never);
+              if (tracer) tracer.addFhirHandle(r.id, ph);
+            }
           } catch (err) {
             if (!(err instanceof FhirError)) throw err;
+            manualErr = true;
             diagnostics.push({
               severity: "warning",
               code: "fc-engine-fhir-element",
@@ -1222,11 +1352,20 @@ export function runToFhir(
           }
         }
       }
+      if (tracer) {
+        tracer.setOutcome(r.id, manualWrote ? "applied" : manualErr ? "error" : "skipped-empty");
+      }
       continue;
     }
-    if (!effOpen || !target) continue;
+    if (!effOpen || !target) {
+      if (tracer) tracer.setOutcome(r.id, "skipped-empty");
+      continue;
+    }
     const found = selectRule(r, effOpen);
-    if (found.length === 0) continue;
+    if (found.length === 0) {
+      if (tracer) tracer.setOutcome(r.id, "skipped-empty");
+      continue;
+    }
     const all = options.occurrences === "first" ? found.slice(0, 1) : found; // D14
     // D33 (observed): `x.as(Period)` parts are deferred; the Period is dropped when another type filled `x[x]`
     const pm = /^(.*\.(?:as|ofType)\(Period\))\.(start|end)$/.exec(target);
@@ -1249,7 +1388,10 @@ export function runToFhir(
       Object.keys(built).some((k) =>
         k.startsWith(choice) && k !== `${choice}Period` && k.length > choice.length
       )
-    ) continue;
+    ) {
+      if (tracer) { for (const { r } of g.values()) tracer.setOutcome(r.id, "skipped-condition"); }
+      continue;
+    }
     for (const { r, target, all } of g.values()) {
       for (let occ = 0; occ < all.length; occ++) {
         const pinned = familyPath(r, target, occ);
@@ -1261,7 +1403,9 @@ export function runToFhir(
     if (!wrote.has(p.id)) continue;
     try {
       const h = handleFor(p.rule);
-      b.set(b.ensure(h, [p.root, p.attr].filter(Boolean).join(".")), "", p.value as never);
+      const sh = b.ensure(h, [p.root, p.attr].filter(Boolean).join("."));
+      b.set(sh, "", p.value as never);
+      if (tracer) tracer.addFhirHandle(p.id, sh);
     } catch (err) {
       if (!(err instanceof FhirError)) throw err;
       diagnostics.push({
@@ -1272,10 +1416,16 @@ export function runToFhir(
       });
     }
   }
-  return {
-    bundle: emitBundle(b, resourceType, options, defaults, pruneShells, program),
-    diagnostics,
-  };
+  if (tracer) {
+    for (const r of program.rules as Rule[]) {
+      if (wrote.has(r.id)) tracer.setOutcome(r.id, "applied");
+    }
+  }
+  const bundle = emitBundle(b, resourceType, options, defaults, pruneShells, program);
+  if (tracer && !pass) {
+    return { bundle, diagnostics, trace: tracer.finalizeFhir(bundle) };
+  }
+  return { bundle, diagnostics };
 
   function mapValue(r: Rule, target: string, node: OpenEhrValue, occ: number): void {
     const dv = canonicalValue(node);
@@ -1296,10 +1446,16 @@ export function runToFhir(
               }.extension('http://hl7.org/fhir/StructureDefinition/data-absent-reason').valueCode`;
               const h = b.ensure(handleFor(r, node), darPath, [occ]);
               b.set(h, "", nfRes.value as never);
+              if (tracer) {
+                tracer.addFhirHandle(r.id, h);
+                tracer.setCodec(r.id, "NULL_FLAVOUR|code");
+                tracer.setOutcome(r.id, "applied");
+              }
               markWrote(r);
               return;
             } catch (e) {
               if (!(e instanceof FhirError)) throw e;
+              if (tracer) tracer.setOutcome(r.id, "error");
               diagnostics.push({
                 severity: "warning",
                 code: "fc-engine-fhir-element",
@@ -1311,6 +1467,7 @@ export function runToFhir(
           }
         }
       }
+      if (tracer) tracer.setOutcome(r.id, "skipped-empty");
       diagnostics.push({
         severity: "warning",
         code: "fc-engine-no-value",
@@ -1427,6 +1584,7 @@ export function runToFhir(
             e instanceof FhirError &&
             (e.code === "fc-fhir-unknown-element" || e.code === "fc-fhir-choice-filled")
           ) {
+            if (tracer) tracer.setOutcome(r.id, "error");
             diagnostics.push({
               severity: "warning",
               code: "fc-engine-fhir-element",
@@ -1572,6 +1730,11 @@ export function runToFhir(
           }
         }
         b.set(handle!, "", v as never);
+        if (tracer) {
+          tracer.addFhirHandle(r.id, handle!);
+          tracer.setCodec(r.id, `${rm}|${t}`);
+          tracer.setOutcome(r.id, "applied");
+        }
         if (fanOutState) fanOutState.map.set(r.id, fanOutState.occ + 1);
         markWrote(r);
         done = true;
@@ -1580,6 +1743,7 @@ export function runToFhir(
       // D94/D95: a gated codec may refuse; try the next FHIR type (e.g. Ratio before Quantity).
     }
     if (!done) {
+      if (tracer) tracer.setOutcome(r.id, "error");
       diagnostics.push({
         severity: "warning",
         code: "fc-engine-no-codec",

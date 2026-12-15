@@ -7,6 +7,7 @@ import type { FhirBundle } from "@fhirconnect/fhir";
 import { defaultRegistry } from "@fhirconnect/datatypes";
 import type { CodecCtx } from "@fhirconnect/datatypes";
 import type { OpenEhrValue } from "@fhirconnect/openehr";
+import { notifyBuilderWrite } from "./trace.ts";
 
 type Obj = Record<string, unknown>;
 
@@ -90,7 +91,9 @@ export function writeLinkFromReference(
   const loc = builder.ensure(parentPath, occ, { clampGaps: true });
   const obj = builder.objectOf(loc);
   const arr = (obj.links ??= []) as Obj[];
+  const li = arr.length;
   arr.push(link);
+  notifyBuilderWrite(builder, arr, li);
   return true;
 }
 

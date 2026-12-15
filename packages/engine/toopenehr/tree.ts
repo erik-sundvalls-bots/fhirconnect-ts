@@ -19,6 +19,7 @@ import { type Cond, ConditionError, conditionsOf, holds, normalise } from "../co
 import { writeLinkFromReference } from "../link.ts";
 import { extractMappingCode, type MappingCodeRule, resolveMappingCode } from "../mappingcodes.ts";
 import { syncResult } from "../terminology.ts";
+import type { TraceOutcome, Tracer } from "../trace.ts";
 import type { Hooks } from "../types.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -85,6 +86,7 @@ export interface TreeInput {
   dosageRateUnits: "any" | "kds";
   hooks?: Hooks;
   diagnostics: Diagnostic[];
+  tracer?: Tracer;
 }
 
 function isExtension(v: unknown): v is Obj {
@@ -533,8 +535,9 @@ function enrichPartyReference(
 }
 
 export function runTree(t: TreeInput): void {
-  const { program, template, builder, src, diagnostics } = t;
+  const { program, template, builder, src, diagnostics, tracer } = t;
   const rules = (program.rules as Rule[]).filter((r) => r.direction !== "openehr->fhir");
+  const byId = tracer ? new Map(rules.map((r) => [r.id, r])) : undefined;
   const kids = new Map<string | undefined, Rule[]>();
   const ids = new Set(rules.map((r) => r.id));
   for (const r of rules) {
@@ -542,12 +545,29 @@ export function runTree(t: TreeInput): void {
     if (!kids.has(p)) kids.set(p, []);
     kids.get(p)!.push(r);
   }
+  const markWrote = (r: Rule) => {
+    if (!tracer) return;
+    tracer.setOutcome(r.id, "applied");
+    let pid = r.parent;
+    while (pid && byId) {
+      tracer.setOutcome(pid, "applied");
+      pid = byId.get(pid)?.parent;
+    }
+  };
+  const markSubtree = (ruleId: string, outcome: TraceOutcome) => {
+    if (!tracer) return;
+    for (const c of kids.get(ruleId) ?? []) {
+      tracer.setOutcome(c.id, outcome);
+      markSubtree(c.id, outcome);
+    }
+  };
   const info = (
     r: Rule,
     msg: string,
     code = "fc-engine-unsupported-rule",
     sev: Diagnostic["severity"] = "info",
   ): void => {
+    if (tracer && sev === "error") tracer.setOutcome(r.id, "error");
     diagnostics.push({
       severity: sev,
       code,
@@ -819,11 +839,39 @@ export function runTree(t: TreeInput): void {
       conds = conditionsOf(r.fhirCondition).map(normalise);
     } catch (e) {
       if (!(e instanceof ConditionError)) throw e;
+      if (tracer) tracer.setOutcome(r.id, "error");
       info(r, e.message);
       return undefined;
     }
     let out = nodes;
-    for (const c of conds) out = out.filter((n) => condHolds(c, ctx, n, path));
+    for (let ci = 0; ci < conds.length; ci++) {
+      const c = conds[ci];
+      if (tracer) {
+        const rootAbs = condRoot(c.root, ctx);
+        for (const a of c.attributes) {
+          tracer.addReadPath(r.id, a ? `${rootAbs}.${a}` : rootAbs);
+        }
+        if (c.attributes.length === 0) tracer.addReadPath(r.id, rootAbs);
+        const had = out.length > 0;
+        let anyPassed = false;
+        out = out.filter((n) => {
+          const passed = condHolds(c, ctx, n, path);
+          if (passed) anyPassed = true;
+          return passed;
+        });
+        if (had) {
+          tracer.addConditionVerdict(
+            r.id,
+            "fhir",
+            c.operator,
+            anyPassed,
+            `fhir:${ci}:${c.operator}`,
+          );
+        }
+      } else {
+        out = out.filter((n) => condHolds(c, ctx, n, path));
+      }
+    }
     return out;
   };
 
@@ -1034,8 +1082,17 @@ export function runTree(t: TreeInput): void {
           : ct === "Boolean"
           ? value === true || value === "true"
           : String(value);
+        if (tracer) tracer.addPropWrite(r.id, at.obj, a.name);
+        markWrote(r);
       } else if (meta.attributesFor(ct).some((x: Any) => x.name === "value")) {
-        at.obj[a.name] = { ...(at.obj[a.name] ?? {}), _type: ct, value: String(value) };
+        const prev = at.obj[a.name];
+        const next = { ...(prev ?? {}), _type: ct, value: String(value) };
+        at.obj[a.name] = next;
+        if (tracer) {
+          if (prev && typeof prev === "object") tracer.alias(prev, next);
+          tracer.addPropWrite(r.id, at.obj, a.name);
+        }
+        markWrote(r);
       } else throw new Error(`cannot write a constant into ${ct} (${a.name})`);
       // Final guard: never leave defining_code on a DV_TEXT (ehrtslib rejects it).
       if (tgt.rmType === "ELEMENT") {
@@ -1045,6 +1102,7 @@ export function runTree(t: TreeInput): void {
         }
       }
     } catch (e) {
+      if (tracer) tracer.setOutcome(r.id, "error");
       info(r, `constant ${path}: ${(e as Error).message}`, "fc-engine-openehr-write", "warning");
     }
   };
@@ -1091,19 +1149,31 @@ export function runTree(t: TreeInput): void {
         ) as Obj | undefined
         : undefined;
       if (dar) {
+        if (tracer) tracer.setCodec(r.id, "NULL_FLAVOUR|code");
         const nf = defaultRegistry.get("NULL_FLAVOUR", "code")?.toOpenEhr(dar.valueCode, {
           ...t.codecCtx,
           dataPath: path,
         });
         if (nf) {
           diagnostics.push(...nf.diagnostics);
-          if (!nf.ok) return;
+          if (!nf.ok) {
+            if (tracer) tracer.setOutcome(r.id, "error");
+            return;
+          }
           try {
             const el = builder.objectOf(ensure(tgt.node, idx));
             const nfVal = nf.value as Obj;
-            if (nfVal.null_flavour !== undefined) el.null_flavour = nfVal.null_flavour;
-            if (nfVal.null_reason !== undefined) el.null_reason = nfVal.null_reason;
+            if (nfVal.null_flavour !== undefined) {
+              el.null_flavour = nfVal.null_flavour;
+              if (tracer) tracer.addPropWrite(r.id, el, "null_flavour");
+            }
+            if (nfVal.null_reason !== undefined) {
+              el.null_reason = nfVal.null_reason;
+              if (tracer) tracer.addPropWrite(r.id, el, "null_reason");
+            }
+            markWrote(r);
           } catch (e) {
+            if (tracer) tracer.setOutcome(r.id, "error");
             info(r, (e as Error).message, "fc-engine-openehr-write", "warning");
           }
           return;
@@ -1125,6 +1195,7 @@ export function runTree(t: TreeInput): void {
     }
     if (PRIMITIVE.has(targetType)) {
       if (typeof v === "object") {
+        if (tracer) tracer.setOutcome(r.id, "error");
         return info(r, `object into ${targetType}`, "fc-datatype-unpaired", "warning");
       }
       writeConst(r, { node: tgt.node, rmType: tgt.rmType, rest: "" }, effectiveRest, v, idx);
@@ -1157,7 +1228,7 @@ export function runTree(t: TreeInput): void {
       : rmCandidates0;
     const hinted = r.withType ? WITH_TYPE[String(r.withType).toUpperCase()] : undefined;
     const asType = /\.(?:as|ofType)\((\w+)\)$/.exec(path)?.[1];
-    let picked: { rm: string; codec: Any } | undefined;
+    let picked: { rm: string; ft: string; codec: Any } | undefined;
     // CodeableConcept.text / Coding.display are plain strings: DV_TEXT, not a code
     const plainText = /\.(?:text|display)$/.test(path) && typeof v === "string";
     for (
@@ -1168,11 +1239,12 @@ export function runTree(t: TreeInput): void {
         (hinted && fts.includes(hinted) && looksLike(hinted, v) ? hinted : undefined) ??
         fts.find((x) => looksLike(x, v));
       if (ft) {
-        picked = { rm, codec: defaultRegistry.get(rm, ft) };
+        picked = { rm, ft, codec: defaultRegistry.get(rm, ft) };
         break;
       }
     }
     if (!picked?.codec) {
+      if (tracer) tracer.setOutcome(r.id, "error");
       return info(
         r,
         `no codec ${targetType} <- ${
@@ -1182,6 +1254,7 @@ export function runTree(t: TreeInput): void {
         "warning",
       );
     }
+    if (tracer) tracer.setCodec(r.id, `${picked.rm}|${picked.ft}`);
     const hints: Record<string, string> = {};
     // D45: `...coding.code` -> the Coding's own system, and the CodeableConcept's text as the value
     let sibling: string | undefined;
@@ -1193,6 +1266,10 @@ export function runTree(t: TreeInput): void {
       const rel = (p: string) => p.replace(new RegExp(`^${type}\\.?`), "");
       try {
         const parent = path.replace(/\.code$/, "");
+        if (tracer) {
+          tracer.addReadPath(r.id, parent);
+          tracer.addReadPath(r.id, parent.replace(/\.coding$/, ".text"));
+        }
         const hit = run(resource, rel(parent), type, resource).find((c) =>
           (c as Obj | undefined)?.code === v
         ) as Obj | undefined;
@@ -1379,6 +1456,7 @@ export function runTree(t: TreeInput): void {
       res.diagnostics.some((d: Diagnostic) => /without coding/.test(d.message))
     ) {
       if (openEhrValueType === "DV_CODED_TEXT") {
+        if (tracer) tracer.setOutcome(r.id, "skipped-condition");
         return info(
           r,
           "CodeableConcept without coding left out of DV_CODED_TEXT (D44)",
@@ -1389,6 +1467,7 @@ export function runTree(t: TreeInput): void {
       const text = defaultRegistry.get("DV_TEXT", "CodeableConcept")?.toOpenEhr(vEff, cctx);
       if (text?.ok) {
         res = text;
+        if (tracer) tracer.setCodec(r.id, "DV_TEXT|CodeableConcept");
         info(
           r,
           "CodeableConcept without coding written as DV_TEXT (D44)",
@@ -1401,6 +1480,7 @@ export function runTree(t: TreeInput): void {
       !res.ok && t.nonIntegerCount === "skip" && picked.rm === "DV_COUNT" &&
       res.diagnostics.some((d: Diagnostic) => /integer magnitude/.test(d.message))
     ) {
+      if (tracer) tracer.setOutcome(r.id, "skipped-condition");
       return info(
         r,
         "fractional Quantity left out of DV_COUNT (D43 skip)",
@@ -1413,6 +1493,7 @@ export function runTree(t: TreeInput): void {
       res.diagnostics.some((d: Diagnostic) => /without `display`/.test(d.message))
     ) {
       if (t.textWithoutDisplay === "skip") {
+        if (tracer) tracer.setOutcome(r.id, "skipped-condition");
         return info(
           r,
           "Coding without display left out of DV_TEXT (D38 skip)",
@@ -1447,13 +1528,17 @@ export function runTree(t: TreeInput): void {
       }
     }
     diagnostics.push(...res.diagnostics);
-    if (!res.ok) return;
+    if (!res.ok) {
+      if (tracer) tracer.setOutcome(r.id, "error");
+      return;
+    }
     try {
       if (isElement) {
         const el = builder.objectOf(ensure(tgt.node, idx));
-        const prevRange = el.value?.normal_range;
-        const prevOther = el.value?.other_reference_ranges;
-        el.value = typeof res.value === "object" && res.value !== null &&
+        const prev = el.value;
+        const prevRange = prev?.normal_range;
+        const prevOther = prev?.other_reference_ranges;
+        const nextVal = typeof res.value === "object" && res.value !== null &&
             (prevRange !== undefined || prevOther !== undefined)
           ? {
             ...(prevRange !== undefined ? { normal_range: prevRange } : {}),
@@ -1461,10 +1546,20 @@ export function runTree(t: TreeInput): void {
             ...(res.value as Obj),
           }
           : res.value;
+        el.value = nextVal;
+        if (tracer) {
+          if (prev && typeof prev === "object" && nextVal && typeof nextVal === "object") {
+            tracer.alias(prev, nextVal);
+          }
+          tracer.addPropWrite(r.id, el, "value");
+        }
+        markWrote(r);
       } else if (effectiveRest) {
         const at = reach(tgt.node, tgt.rmType, effectiveRest, idx, elementValueNode?.rmType);
         if (at.parent === undefined) throw new Error("no attribute to write");
         at.parent[at.key!] = res.value;
+        if (tracer) tracer.addPropWrite(r.id, at.parent, at.key!);
+        markWrote(r);
       } else if (
         typeof res.value === "object" && res.value &&
         /^(POINT_|INTERVAL_)?EVENT$/.test(String((res.value as Obj)._type ?? tgt.rmType))
@@ -1476,13 +1571,25 @@ export function runTree(t: TreeInput): void {
         const node = builder.objectOf(ensure(tgt.node, idx));
         const v = res.value as Obj;
         if (typeof v._type === "string") node._type = v._type;
-        if (v.time !== undefined) node.time = v.time;
-        if (v.math_function !== undefined) node.math_function = v.math_function;
-        if (v.width !== undefined && node._type === "INTERVAL_EVENT") node.width = v.width;
+        if (v.time !== undefined) {
+          node.time = v.time;
+          if (tracer) tracer.addPropWrite(r.id, node, "time");
+        }
+        if (v.math_function !== undefined) {
+          node.math_function = v.math_function;
+          if (tracer) tracer.addPropWrite(r.id, node, "math_function");
+        }
+        if (v.width !== undefined && node._type === "INTERVAL_EVENT") {
+          node.width = v.width;
+          if (tracer) tracer.addPropWrite(r.id, node, "width");
+        }
+        markWrote(r);
       } else {
+        if (tracer) tracer.setOutcome(r.id, "error");
         info(r, `value into ${tgt.rmType} node`, "fc-engine-openehr-write", "warning");
       }
     } catch (e) {
+      if (tracer) tracer.setOutcome(r.id, "error");
       info(r, (e as Error).message, "fc-engine-openehr-write", "warning");
     }
   };
@@ -1509,6 +1616,15 @@ export function runTree(t: TreeInput): void {
       const nodePath = [root === "/" ? "" : root, ...segs.slice(0, k)].join("/") || "/";
       const node = template.nodes.get(nodePath) ?? template.resolve(nodePath)[0];
       if (!node) return info(r, `openehrCondition root ${nodePath} not in template`);
+      if (tracer) {
+        tracer.addConditionVerdict(
+          r.id,
+          "openehr",
+          c.operator,
+          true,
+          `oe-stamp:${i}:${c.operator}`,
+        );
+      }
       writeConst(
         r,
         { node: node.path, rmType: node.rmType, rest: "" },
@@ -1521,8 +1637,12 @@ export function runTree(t: TreeInput): void {
   };
 
   const visit = (r: Rule, ctx: Ctx): void => {
-    if (r.hierarchy) return info(r, "hierarchy");
+    if (r.hierarchy) {
+      if (tracer) tracer.setOutcome(r.id, "error");
+      return info(r, "hierarchy");
+    }
     if (r.link && t.linkRules === "ignore") {
+      if (tracer) tracer.setOutcome(r.id, "skipped-condition");
       return info(r, "link rule not executed (linkRules: ignore)", "fc-engine-link-ignored");
     }
     // Preconditions.adoc §preprocessor: a slotted model runs only when its fhirCondition(s) hold
@@ -1531,42 +1651,96 @@ export function runTree(t: TreeInput): void {
       try {
         const conds = conditionsOf(r.slotFhirCondition).map(normalise);
         const rt = String(ctx.resource.resourceType);
-        const ok = conds.every((c) => condHolds(c, ctx, ctx.resource, rt));
-        if (!ok) return;
+        if (tracer) {
+          let ok = true;
+          for (let ci = 0; ci < conds.length; ci++) {
+            const c = conds[ci];
+            const rootAbs = condRoot(c.root, ctx);
+            for (const a of c.attributes) {
+              tracer.addReadPath(r.id, a ? `${rootAbs}.${a}` : rootAbs);
+            }
+            if (c.attributes.length === 0) tracer.addReadPath(r.id, rootAbs);
+            const passed = condHolds(c, ctx, ctx.resource, rt);
+            tracer.addConditionVerdict(
+              r.id,
+              "fhir",
+              c.operator,
+              passed,
+              `slot:${ci}:${c.operator}`,
+            );
+            if (!passed) ok = false;
+          }
+          if (!ok) {
+            tracer.setOutcome(r.id, "skipped-condition");
+            markSubtree(r.id, "skipped-condition");
+            return;
+          }
+        } else {
+          const ok = conds.every((c) => condHolds(c, ctx, ctx.resource, rt));
+          if (!ok) return;
+        }
       } catch (e) {
         if (!(e instanceof ConditionError)) throw e;
+        if (tracer) {
+          tracer.setOutcome(r.id, "error");
+          markSubtree(r.id, "error");
+        }
         return info(r, e.message);
       }
     }
     if (r.mappingCode) {
+      const codeName = extractMappingCode(String(r.mappingCode)).code;
       const handler = resolveMappingCode(String(r.mappingCode), t.hooks?.mappingCode);
       if (!handler?.toOpenEhr) {
+        if (tracer) {
+          tracer.setOutcome(r.id, "error");
+          markSubtree(r.id, "error");
+        }
         const sev = t.unknownMappingCode === "error" ? "error" : "warning";
         return info(
           r,
-          `mappingCode ${extractMappingCode(String(r.mappingCode)).code}`,
+          `mappingCode ${codeName}`,
           sev === "error" ? "fc-engine-mapping-code" : "fc-engine-unsupported-rule",
           sev,
         );
       }
+      if (tracer) tracer.setCodec(r.id, codeName);
       let sel: ReturnType<typeof select>;
       try {
         sel = select(r, ctx);
       } catch (e) {
+        if (tracer) {
+          tracer.setOutcome(r.id, "error");
+          markSubtree(r.id, "error");
+        }
         return info(r, (e as Error).message, "fc-engine-fhir-path", "warning");
       }
+      if (tracer) tracer.addReadPath(r.id, sel.path);
       let nodes: unknown[] = sel.nodes.filter((n) => n !== undefined && n !== null);
+      const hadBeforeFilter = nodes.length > 0;
       if (
         r.fhirCondition &&
         !(r.manual && !r.manual.some((m) => m.openehr?.length) &&
           (kids.get(r.id)?.length ?? 0) === 0)
       ) {
         const f = filterFhir(r, ctx, nodes, sel.path);
-        if (f === undefined) return;
+        if (f === undefined) {
+          if (tracer) markSubtree(r.id, "error");
+          return;
+        }
         nodes = f;
       }
       const tgt = targetOf(r, ctx);
-      if (!tgt || nodes.length === 0) return;
+      if (!tgt || nodes.length === 0) {
+        if (tracer) {
+          const out: TraceOutcome = hadBeforeFilter && nodes.length === 0
+            ? "skipped-condition"
+            : "skipped-empty";
+          tracer.setOutcome(r.id, out);
+          markSubtree(r.id, out);
+        }
+        return;
+      }
       const idx = new Map(ctx.idx);
       let ok = false;
       for (let i = 0; i < nodes.length; i++) {
@@ -1574,24 +1748,33 @@ export function runTree(t: TreeInput): void {
         if (nodes.length > 1) {
           for (const p of builder.listPrefixes(tgt.node)) occIdx.set(p, (ctx.idx.get(p) ?? 0) + i);
         }
-        ok = handler.toOpenEhr({
-          rule: r as unknown as MappingCodeRule,
-          fhirValue: nodes[i],
-          fhirPath: sel.path,
-          resource: ctx.resource,
-          target: tgt,
-          builder,
-          idx: occIdx,
-          template,
-          dosageRateUnits: t.dosageRateUnits,
-          diagnostics,
-        }) || ok;
+        if (tracer) tracer.setActiveRule(r.id);
+        let ran = false;
+        try {
+          ran = handler.toOpenEhr({
+            rule: r as unknown as MappingCodeRule,
+            fhirValue: nodes[i],
+            fhirPath: sel.path,
+            resource: ctx.resource,
+            target: tgt,
+            builder,
+            idx: occIdx,
+            template,
+            dosageRateUnits: t.dosageRateUnits,
+            diagnostics,
+          });
+        } finally {
+          if (tracer) tracer.setActiveRule(undefined);
+        }
+        ok = ran || ok;
       }
-      if (!ok) {
+      if (ok) {
+        markWrote(r);
+      } else {
         // D92: empty registered mappingCode (same option as D68 toFhir).
         const empty = t.mappingCodeEmpty;
-        const codeName = extractMappingCode(String(r.mappingCode)).code;
         if (empty === "skip") {
+          if (tracer) tracer.setOutcome(r.id, "skipped-empty");
           info(
             r,
             `mappingCode ${codeName} wrote nothing`,
@@ -1599,6 +1782,7 @@ export function runTree(t: TreeInput): void {
             "warning",
           );
         } else if (empty === "warn-optional" && !isMandatoryOpenEhrTarget(template, tgt)) {
+          if (tracer) tracer.setOutcome(r.id, "skipped-empty");
           info(
             r,
             `mappingCode ${codeName} wrote nothing (optional target skipped)`,
@@ -1606,6 +1790,7 @@ export function runTree(t: TreeInput): void {
             "warning",
           );
         } else {
+          if (tracer) tracer.setOutcome(r.id, "error");
           info(
             r,
             `mappingCode ${codeName} wrote nothing`,
@@ -1638,18 +1823,34 @@ export function runTree(t: TreeInput): void {
     try {
       sel = select(r, ctx);
     } catch (e) {
+      if (tracer) {
+        tracer.setOutcome(r.id, "error");
+        markSubtree(r.id, "error");
+      }
       return info(r, (e as Error).message, "fc-engine-fhir-path", "warning");
     }
+    if (tracer) tracer.addReadPath(r.id, sel.path);
     let nodes: unknown[] = sel.nodes.filter((n) => n !== undefined && n !== null);
+    const hadBeforeFilter = nodes.length > 0;
     if (
       r.fhirCondition &&
       !(r.manual && !r.manual.some((m) => m.openehr?.length) && (kids.get(r.id)?.length ?? 0) === 0)
     ) {
       const f = filterFhir(r, ctx, nodes, sel.path);
-      if (f === undefined) return;
+      if (f === undefined) {
+        if (tracer) markSubtree(r.id, "error");
+        return;
+      }
       nodes = f;
     }
-    if (nodes.length === 0) return;
+    if (nodes.length === 0) {
+      if (tracer) {
+        const out: TraceOutcome = hadBeforeFilter ? "skipped-condition" : "skipped-empty";
+        tracer.setOutcome(r.id, out);
+        markSubtree(r.id, out);
+      }
+      return;
+    }
     // reference: continue in the referenced resource(s)
     let next: { node: unknown; path: string; resource: Obj }[] = nodes.map((n) => ({
       node: n,
@@ -1681,7 +1882,13 @@ export function runTree(t: TreeInput): void {
           ? [{ node: hit as unknown, path: r.referenceResourceType!, resource: hit as Obj }]
           : [];
       });
-      if (next.length === 0) return;
+      if (next.length === 0) {
+        if (tracer) {
+          tracer.setOutcome(r.id, "skipped-empty");
+          markSubtree(r.id, "skipped-empty");
+        }
+        return;
+      }
     }
     const tgt = targetOf(r, ctx);
     // openehrCondition `type`: the rule only applies to a node whose value has one of the types
@@ -1691,7 +1898,18 @@ export function runTree(t: TreeInput): void {
           if (c.operator !== "type" || c.attributes.some((a) => a.includes("/"))) continue;
           const vt = (template.nodes.get(`${tgt.node}/value`) ??
             template.resolve(`${tgt.node}/value`)[0])?.rmType ?? tgt.rmType;
-          if (!c.criteria.some((x) => x.toUpperCase() === vt.toUpperCase())) return;
+          const passed = c.criteria.some((x) => x.toUpperCase() === vt.toUpperCase());
+          if (tracer) {
+            tracer.addReadPath(r.id, `${tgt.node}/value`);
+            tracer.addConditionVerdict(r.id, "openehr", c.operator, passed, `oe:${c.operator}`);
+            if (!passed) {
+              tracer.setOutcome(r.id, "skipped-condition");
+              markSubtree(r.id, "skipped-condition");
+              return;
+            }
+          } else if (!passed) {
+            return;
+          }
         }
       } catch (e) {
         if (!(e instanceof ConditionError)) throw e;
@@ -1775,26 +1993,60 @@ export function runTree(t: TreeInput): void {
         if (!writes) {
           // composition-level rule of a joined resource: nothing to write
         } else if (r.manual) {
-          // a manual entry with its own fhirCondition applies only when the matched node satisfies it
-          const holdsFhir = (me: NonNullable<Rule["manual"]>[number]) => {
-            const fc = (me as { fhirCondition?: unknown }).fhirCondition;
-            if (!fc) return true;
-            try {
-              return conditionsOf(fc).map(normalise).every((c) => {
-                // inside `manual`, `$fhirRoot` (or no root) is the node the rule matched
-                if (c.root === "" || c.root === "$fhirRoot") {
-                  return holds(c, observed(c, m.node, m.path, m.resource));
+          const hasOe = r.manual.some((x) => (x.openehr?.length ?? 0) > 0);
+          if (!hasOe) {
+            if (tracer) tracer.setOutcome(r.id, "skipped-direction");
+          } else {
+            // a manual entry with its own fhirCondition applies only when the matched node satisfies it
+            const holdsFhir = (me: NonNullable<Rule["manual"]>[number], mi: number) => {
+              const fc = (me as { fhirCondition?: unknown }).fhirCondition;
+              if (!fc) return true;
+              try {
+                const conds = conditionsOf(fc).map(normalise);
+                if (!tracer) {
+                  return conds.every((c) => {
+                    // inside `manual`, `$fhirRoot` (or no root) is the node the rule matched
+                    if (c.root === "" || c.root === "$fhirRoot") {
+                      return holds(c, observed(c, m.node, m.path, m.resource));
+                    }
+                    return condHolds(c, ctx, m.node, m.path);
+                  });
                 }
-                return condHolds(c, ctx, m.node, m.path);
-              });
-            } catch (e) {
-              if (!(e instanceof ConditionError)) throw e;
-              info(r, e.message);
-              return false;
+                let ok = true;
+                for (let ci = 0; ci < conds.length; ci++) {
+                  const c = conds[ci];
+                  const rootAbs = c.root === "" || c.root === "$fhirRoot"
+                    ? m.path
+                    : condRoot(c.root, ctx);
+                  for (const a of c.attributes) {
+                    tracer.addReadPath(r.id, a ? `${rootAbs}.${a}` : rootAbs);
+                  }
+                  if (c.attributes.length === 0) tracer.addReadPath(r.id, rootAbs);
+                  const passed = c.root === "" || c.root === "$fhirRoot"
+                    ? holds(c, observed(c, m.node, m.path, m.resource))
+                    : condHolds(c, ctx, m.node, m.path);
+                  tracer.addConditionVerdict(
+                    r.id,
+                    "fhir",
+                    c.operator,
+                    passed,
+                    `manual:${mi}:${ci}:${c.operator}`,
+                  );
+                  if (!passed) ok = false;
+                }
+                return ok;
+              } catch (e) {
+                if (!(e instanceof ConditionError)) throw e;
+                if (tracer) tracer.setOutcome(r.id, "error");
+                info(r, e.message);
+                return false;
+              }
+            };
+            const matched = r.manual.filter((x, mi) => holdsFhir(x, mi));
+            for (const e of matched.flatMap((x) => x.openehr ?? [])) {
+              if (tgt) writeConst(r, tgt, e.path === "value" ? "" : e.path, e.value, idx);
             }
-          };
-          for (const e of r.manual.filter(holdsFhir).flatMap((x) => x.openehr ?? [])) {
-            if (tgt) writeConst(r, tgt, e.path === "value" ? "" : e.path, e.value, idx);
+            if (tracer && matched.length === 0) tracer.setOutcome(r.id, "skipped-condition");
           }
         } else if (r.value !== undefined && tgt) {
           writeConst(r, tgt, "", r.value, idx);
@@ -1802,19 +2054,32 @@ export function runTree(t: TreeInput): void {
           const spec = r.link as { meaning?: string; type?: string };
           const ref = m.node as Obj;
           if (ref && typeof ref === "object") {
-            writeLinkFromReference(
-              builder,
-              tgt.node.endsWith("/links") ? tgt.node : `${tgt.node}/links`,
-              idx,
-              spec,
-              ref,
-              {
-                entry: t.bundle.map((e) => ({ resource: e.resource, fullUrl: e.fullUrl })),
-              } as FhirBundle,
-              t.unresolvedLink,
-              diagnostics,
-              r.name,
-            );
+            if (tracer) {
+              tracer.setCodec(r.id, "DV_EHR_URI|Reference");
+              tracer.setActiveRule(r.id);
+            }
+            let wroteLink = false;
+            try {
+              wroteLink = writeLinkFromReference(
+                builder,
+                tgt.node.endsWith("/links") ? tgt.node : `${tgt.node}/links`,
+                idx,
+                spec,
+                ref,
+                {
+                  entry: t.bundle.map((e) => ({ resource: e.resource, fullUrl: e.fullUrl })),
+                } as FhirBundle,
+                t.unresolvedLink,
+                diagnostics,
+                r.name,
+              );
+            } finally {
+              if (tracer) tracer.setActiveRule(undefined);
+            }
+            if (wroteLink) markWrote(r);
+            else if (tracer) {
+              tracer.setOutcome(r.id, t.unresolvedLink === "error" ? "error" : "skipped-empty");
+            }
           }
         } else if (
           r.withType !== "NONE" && !r.slotArchetype && !r.referenceResourceType && tgt &&
@@ -1835,10 +2100,13 @@ export function runTree(t: TreeInput): void {
               : undefined;
             if (partObj && typeof partObj === "object") {
               partObj.function ??= { _type: "DV_TEXT", value: r.participationsFunction };
+              if (tracer) tracer.addPropWrite(r.id, partObj, "function");
+              markWrote(r);
             }
           }
         }
       } catch (e) {
+        if (tracer) tracer.setOutcome(r.id, "error");
         info(r, (e as Error).message, "fc-engine-openehr-write", "warning");
       }
       if (ownSet) fan = undefined;
@@ -1871,7 +2139,10 @@ export function runTree(t: TreeInput): void {
     idx: seed,
   };
   for (const r of kids.get(undefined) ?? []) visit(r, root);
-  for (const r of kids.get("\u0000orphan") ?? []) info(r, "parent rule not in this direction");
+  for (const r of kids.get("\u0000orphan") ?? []) {
+    if (tracer) tracer.setOutcome(r.id, "skipped-direction");
+    info(r, "parent rule not in this direction");
+  }
 }
 
 /** A FHIR Coding, or a CodeableConcept with a coding, that has `system` and `code` (D98). */
