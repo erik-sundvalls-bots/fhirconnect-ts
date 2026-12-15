@@ -1,3 +1,5 @@
+import type { Document } from "yaml";
+
 /**
  * FROZEN INTERFACE (WP0). Changes only via a PR that edits this file and says why.
  * Mapping AST, loader contract and the shared Diagnostic type (re-exported by every package).
@@ -155,6 +157,8 @@ export interface MappingFile {
   ast: MappingAst;
   /** WP1: 1-based line/column of a YAML path (JSON pointer, `/mappings/3/with`); `key` targets the key instead of the value. */
   locate?: (yamlPath: string, key?: boolean) => { line: number; column: number } | undefined;
+  /** Retained `yaml` parsed CST document when `ParseOptions.keepDocument` is true. */
+  readonly doc?: Document.Parsed;
 }
 
 /** Schema strictness (D01). `source-patched` = published schema plus the known omissions. */
@@ -172,6 +176,8 @@ export interface ParseOptions {
   rejectLegacySyntax?: boolean;
   /** D31 (WP1): accept `"value"#comment` (no space before `#`) as the openFHIR YAML parser does; warns with `fc-yaml-comment-spacing` (default true). */
   tolerantComments?: boolean;
+  /** Retain `yaml`'s parsed CST `Document.Parsed` as `file.doc` for comment-preserving round-trip editing. */
+  keepDocument?: boolean;
 }
 
 export interface ParseResult {

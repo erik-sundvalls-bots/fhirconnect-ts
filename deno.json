@@ -26,6 +26,7 @@
     "@std/encoding": "jsr:@std/encoding@^1",
     "@fhirconnect/schema": "./packages/schema/mod.ts",
     "@fhirconnect/model": "./packages/model/mod.ts",
+    "@fhirconnect/model/edit": "./packages/model/edit.ts",
     "@fhirconnect/compile": "./packages/compile/mod.ts",
     "@fhirconnect/openehr": "./packages/openehr/mod.ts",
     "@fhirconnect/fhir": "./packages/fhir/mod.ts",

@@ -1,4 +1,4 @@
-import { LineCounter, parseAllDocuments } from "yaml";
+import { type Document, LineCounter, parseAllDocuments } from "yaml";
 import { SCHEMA_PIN, validateMappingDocument } from "@fhirconnect/schema";
 import { makeLocator } from "./locate.ts";
 import type {
@@ -13,6 +13,9 @@ import type {
   ParseOptions,
   ParseResult,
 } from "./types.ts";
+
+/** Internal D31 space-insertion offsets (ascending in original source text) for retained docs. */
+export const d31Offsets = new WeakMap<Document.Parsed, number[]>();
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -65,15 +68,20 @@ export function parseMappingFile(path: string, text: string, opts: ParseOptions 
   const acceptSingular = opts.acceptSingularConditionKeys ?? true;
   const acceptRootUni = opts.acceptRootUnidirectional ?? false;
   const rejectLegacy = opts.rejectLegacySyntax ?? true;
+  const keepDoc = opts.keepDocument ?? false;
   const diagnostics: Diagnostic[] = [];
   let lc = new LineCounter();
-  let docs = parseAllDocuments(text, { lineCounter: lc });
+  let docs = parseAllDocuments(text, {
+    lineCounter: lc,
+    ...(keepDoc ? { keepSourceTokens: true } : {}),
+  });
   // The Java YAML parser used by openFHIR accepts `"value"#comment`; YAML 1.2 requires a space.
   // Tolerated by default: insert the space, parse again and warn (D31, see docs/WP1.md).
   const tolerant = opts.tolerantComments ?? true;
   const spacing = (e: { code: string; message: string; pos: [number, number] }) =>
     e.code === "MISSING_CHAR" && e.message.startsWith("Comments must be separated");
   const fixes: { line: number; column: number }[] = [];
+  let insertedOffsets: number[] = [];
   if (tolerant && docs[0] && docs[0].errors.length > 0 && docs[0].errors.every(spacing)) {
     const offsets = docs[0].errors.map((e) => e.pos[0]).sort((a, b) => b - a);
     for (const o of offsets) {
@@ -82,10 +90,17 @@ export function parseMappingFile(path: string, text: string, opts: ParseOptions 
     }
     let fixed = text;
     for (const o of offsets) fixed = fixed.slice(0, o) + " " + fixed.slice(o);
+    insertedOffsets = [...offsets].reverse();
     lc = new LineCounter();
-    docs = parseAllDocuments(fixed, { lineCounter: lc });
+    docs = parseAllDocuments(fixed, {
+      lineCounter: lc,
+      ...(keepDoc ? { keepSourceTokens: true } : {}),
+    });
   }
   const d0 = docs[0];
+  if (keepDoc && d0 && insertedOffsets.length > 0) {
+    d31Offsets.set(d0, insertedOffsets);
+  }
   const locate = d0 ? makeLocator(d0, lc) : () => undefined;
 
   const diag = (
@@ -536,6 +551,7 @@ export function parseMappingFile(path: string, text: string, opts: ParseOptions 
     source: { path, text },
     ast,
     locate,
+    ...(keepDoc ? { doc: d0 } : {}),
   };
   return { file, diagnostics };
 }
