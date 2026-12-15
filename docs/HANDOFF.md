@@ -1,14 +1,14 @@
 # Handoff for Erik (week of 2026-12-07)
 
-Written 2026-12-05, Europe/Stockholm, for you to decide where next week's effort goes, and for any agent (including Google Antigravity) working from this repo alone. The living plan and divergence table stay in [PLAN.md](PLAN.md) and [NOTES.md](NOTES.md). This file is a snapshot of what actually landed.
+> **Status update (2026-12-15):** Core WP12 / Phase-2 spec completeness ([#69](https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/69) / PR [#77](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/77), through `D150`, with `ehrtslib v0.23` in PR [#71](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/71)), **Parallel Wave 1** ([#72](https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/72) `@fhirconnect/model/edit`, [#73](https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/73) `@fhirconnect/fhir/profile`, [#74](https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/74) `@fhirconnect/engine/trace`), and **Wave 2** ([#75](https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/75) `@fhirconnect/compile/coverage` + labels + compatibility, [#76](https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/76) `@fhirconnect/engine/roundtrip`) are all **merged on `main`**. See [`docs/EDITOR_AND_VALIDATION.md`](EDITOR_AND_VALIDATION.md) and downstream companion workbench waves in [`erik-sundvalls-bots/intehrgrator#58`](https://github.com/erik-sundvalls-bots/intehrgrator/issues/58).
 
-**Latest numbers (2026-12-13, after D141 default `map`):** golden spec F1 **0.817**, compat **0.937**; spec matrix vs oracle **0.517**, compat **0.937**; round trip spec **0.569**, compat **0.639**. Older figures below are historical.
+Written 2026-12-05, Europe/Stockholm, for you to decide where next week's effort goes, and for any agent (including Google Antigravity) working from this repo alone. The living plan and divergence table stay in [PLAN.md](PLAN.md) and [NOTES.md](NOTES.md). This file is a historical snapshot of the initial buildout.
 
-**Re-checked 11:50 Europe/Stockholm** (engine numbers below updated after #28; table rows for WP2/WP7/WP8/WP9 are as of 11:13 unless stated). `main` includes PRs [#1](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/1)–[#29](https://github.com/erik-sundvalls-bots/fhirconnect-ts/pull/29) (this handoff is #13). If anything merged after that, trust GitHub over this file.
+**Latest benchmark baseline (2026-12-13 / #64, 561 goldens):** spec F1 **0.822**, `openfhir-compat` F1 **0.951**; round-trip compat **0.674** (**0.944** canonical). See `docs/NOTES.md` and `docs/divergences.md` for live numbers.
 
 Repo: [erik-sundvalls-bots/fhirconnect-ts](https://github.com/erik-sundvalls-bots/fhirconnect-ts) (Apache-2.0). Nothing has been published to npm or JSR.
 
-## Status by work package
+## Status by work package (historical baseline — see status update above for `#69` & `#72`–`#76`)
 
 | WP | On `main` | What's left |
 |---|---|---|

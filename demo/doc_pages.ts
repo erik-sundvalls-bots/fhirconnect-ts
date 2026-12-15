@@ -175,6 +175,12 @@ const DOC_LINKS: { title: string; href: string; text: string }[] = [
     href: REPO + "/blob/main/docs/UPSTREAM_ISSUES.md",
     text: "Reproducible bugs, schema gaps, and draft reports for upstream dependencies.",
   },
+  {
+    title: "Editor & validation APIs",
+    href: REPO + "/blob/main/docs/EDITOR_AND_VALIDATION.md",
+    text:
+      "Comment-preserving YAML edits, StructureDefinition profile validation, execution trace, coverage, and round-trip diff.",
+  },
 ];
 
 export function renderDocsIndexPage(): string {

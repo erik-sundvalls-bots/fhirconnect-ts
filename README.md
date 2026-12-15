@@ -1,19 +1,27 @@
 # fhirconnect-ts
 
-TypeScript engine for bidirectional openEHR ↔ FHIR R4 conversion driven by
+TypeScript engine for bidirectional openEHR ↔ FHIR (R4, R4B, R5) conversion driven by
 [FHIRconnect](https://github.com/SevKohler/FHIRconnect-spec) v1.0.0 YAML mappings. Runs under Deno
 2.x and in the browser. Apache-2.0.
 
-**Status:** Library, CLI, and browser demo are on `main`. Against 561 public golden pairs, the
-`spec` profile scores mean F1 **0.822** (recall 0.834, precision 0.838); `openfhir-compat` scores
-**0.951** (recall 0.979, precision 0.934). Remaining gaps are documented divergences, not silent
-skips. Live demo:
+**Status:** Library, CLI, browser demo, and editor/validator hooks are on `main`. Against 561 public
+golden pairs, the `spec` profile scores mean F1 **0.822** (recall 0.834, precision 0.838);
+`openfhir-compat` scores **0.951** (recall 0.979, precision 0.934). Remaining gaps are documented
+divergences, not silent skips. Live demo:
 [erik-sundvalls-bots.github.io/fhirconnect-ts](https://erik-sundvalls-bots.github.io/fhirconnect-ts/).
 
 Highlights:
 
-- Index templates from OPT XML (`indexOptXml`) or openEHR WebTemplates (`indexWebTemplate`,
-  `openEhrModel.index({ webTemplate })`).
+- Bidirectional conversion across FHIR **R4, R4B, and R5**, including `LINK`ed compositions,
+  `PARTICIPATION` / `participationsFunction`, `split.unique` & reverse splits, `Range` ↔
+  `normal_range`, and compile-time/runtime `^` caret operators (`D07`, `D01`–`D150`).
+- Index openEHR templates from OPT XML (`indexOptXml`) or WebTemplates (`indexWebTemplate`, with
+  localized `TemplateNode` labels/descriptions via `ehrtslib` `v0.23`) and FHIR
+  `StructureDefinition` profiles (`indexStructureDefinition` / `validateAgainstProfile`).
+- Comment-preserving CST YAML editing (`@fhirconnect/model/edit`), opt-in execution trace & output
+  provenance (`EngineOptions.trace`, `rulesForOutputPointer`), bidirectional coverage analysis
+  (`@fhirconnect/compile/coverage`), and browser-safe semantic round-trip diffing
+  (`@fhirconnect/engine/roundtrip`).
 - Configure FLAT generation and parsing with `FlatOptions` (`treeRootId`, `flavor`, `cdrProfile`,
   `locatableName`).
 - Sync and async terminology hooks (`TerminologyHook`, `createPrefetchTerminology`, `toFhirAsync`,
@@ -36,10 +44,15 @@ Or point an import map at the repo (pin a commit SHA in production):
 {
   "imports": {
     "@fhirconnect/engine": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/engine/mod.ts",
+    "@fhirconnect/engine/trace": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/engine/trace.ts",
+    "@fhirconnect/engine/roundtrip": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/engine/roundtrip.ts",
     "@fhirconnect/compile": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/compile/mod.ts",
+    "@fhirconnect/compile/coverage": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/compile/coverage.ts",
     "@fhirconnect/model": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/model/mod.ts",
+    "@fhirconnect/model/edit": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/model/edit.ts",
     "@fhirconnect/openehr": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/openehr/mod.ts",
     "@fhirconnect/fhir": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/fhir/mod.ts",
+    "@fhirconnect/fhir/profile": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/fhir/profile.ts",
     "@fhirconnect/datatypes": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/datatypes/mod.ts",
     "@fhirconnect/schema": "https://cdn.jsdelivr.net/gh/erik-sundvalls-bots/fhirconnect-ts@main/packages/schema/mod.ts"
   }
@@ -62,6 +75,38 @@ await initEngine({ resourceTypes: "*" }); // once per process
 const fhir = toFhir(composition, program!, { profile: "spec", template: opt });
 const openEhr = toOpenEhr(fhir.bundle, program!, opt, { profile: "spec" });
 ```
+
+## Editor, profile, trace & round-trip APIs
+
+Separate subpath entry points keep core engine bundles small while supporting IDE/UI tooling:
+
+```ts
+import { parseEditableMappingFile, upsertRule } from "@fhirconnect/model/edit";
+import { indexStructureDefinition, validateAgainstProfile } from "@fhirconnect/fhir/profile";
+import { computeBidirectionalCoverage } from "@fhirconnect/compile/coverage";
+import { rulesForOutputPointer } from "@fhirconnect/engine/trace";
+import { validateRoundTrip } from "@fhirconnect/engine/roundtrip";
+
+const editable = parseEditableMappingFile(yamlText, "vital_status.yml");
+const edited = upsertRule(editable, "/spec/mappings", {
+  name: "systolic",
+  with: {
+    fhir: "$fhirRoot.value",
+    openehr: "$archetype/data[at0001]/events[at0006]/data[at0003]/items[at0004]",
+  },
+});
+
+const profileIdx = indexStructureDefinition(profileJson);
+const coverage = computeBidirectionalCoverage(program!, opt, profileIdx);
+const traced = toFhir(composition, program!, { template: opt, trace: true });
+const provenance = rulesForOutputPointer(traced.trace ?? [], "/entry/0/resource/valueQuantity");
+const profileIssues = validateAgainstProfile(traced.bundle, profileIdx);
+const roundTrip = validateRoundTrip(composition, "from-openehr", program!, opt, {
+  profile: "spec",
+});
+```
+
+Full API summary: [docs/EDITOR_AND_VALIDATION.md](docs/EDITOR_AND_VALIDATION.md).
 
 ## Profiles, options, divergences
 
