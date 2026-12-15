@@ -28,6 +28,7 @@
     "@fhirconnect/model": "./packages/model/mod.ts",
     "@fhirconnect/model/edit": "./packages/model/edit.ts",
     "@fhirconnect/compile": "./packages/compile/mod.ts",
+    "@fhirconnect/compile/coverage": "./packages/compile/coverage.ts",
     "@fhirconnect/openehr": "./packages/openehr/mod.ts",
     "@fhirconnect/fhir": "./packages/fhir/mod.ts",
     "@fhirconnect/fhir/profile": "./packages/fhir/profile.ts",

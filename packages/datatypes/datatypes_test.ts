@@ -1310,3 +1310,41 @@ Deno.test("#69: DV_INTERVAL <-> Range handles DV_COUNT bounds and referenceRange
     2,
   );
 });
+
+Deno.test("#75: openehrTypesFor and isCompatiblePair inverse registry queries", () => {
+  const ccTypes = reg.openehrTypesFor("CodeableConcept");
+  assert(ccTypes.includes("DV_CODED_TEXT"));
+  assert(ccTypes.includes("DV_TEXT"));
+  assert(ccTypes.includes("DV_ORDINAL"));
+  assert(ccTypes.includes("DV_SCALE"));
+  assertEquals(new Set(ccTypes).size, ccTypes.length);
+
+  const qtyTypes = reg.openehrTypesFor("Quantity");
+  assert(qtyTypes.includes("DV_QUANTITY"));
+  assert(qtyTypes.includes("DV_COUNT"));
+  assert(qtyTypes.includes("DV_ORDINAL"));
+  assert(qtyTypes.includes("DV_PROPORTION"));
+
+  assertEquals(reg.openehrTypesFor("NonExistentFhirType"), []);
+
+  // Compatible pairs
+  assertEquals(reg.isCompatiblePair("DV_QUANTITY", "Quantity"), true);
+  assertEquals(reg.isCompatiblePair("DV_CODED_TEXT", "CodeableConcept"), true);
+  assertEquals(reg.isCompatiblePair("DV_DATE_TIME", "dateTime"), true);
+  assertEquals(reg.isCompatiblePair("DV_BOOLEAN", "boolean"), true);
+  assertEquals(reg.isCompatiblePair("PARTY_IDENTIFIED", "Reference"), true);
+
+  // Incompatible / unknown pairs
+  assertEquals(reg.isCompatiblePair("DV_QUANTITY", "Period"), false);
+  assertEquals(reg.isCompatiblePair("DV_BOOLEAN", "Quantity"), false);
+  assertEquals(reg.isCompatiblePair("DV_SCALE", "string"), false);
+  assertEquals(reg.isCompatiblePair("DV_UNKNOWN", "string"), false);
+  assertEquals(reg.isCompatiblePair("DV_TEXT", "UnknownType"), false);
+
+  // Symmetry between fhirTypesFor and openehrTypesFor
+  for (const c of reg.list()) {
+    assert(reg.isCompatiblePair(c.openehrType, c.fhirType));
+    assert(reg.fhirTypesFor(c.openehrType).includes(c.fhirType));
+    assert(reg.openehrTypesFor(c.fhirType).includes(c.openehrType));
+  }
+});

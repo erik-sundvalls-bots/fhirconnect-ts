@@ -1,5 +1,5 @@
 /** FROZEN INTERFACE (WP0). Resolver / compiler contract. */
-import type { Diagnostic, MappingFile } from "@fhirconnect/model";
+import type { ConditionSpec, Diagnostic, MappingFile } from "@fhirconnect/model";
 import type { OpenEhrTemplateIndex } from "@fhirconnect/openehr";
 import type { FhirVersion } from "@fhirconnect/fhir";
 
@@ -133,6 +133,41 @@ export interface CompiledSplit {
   readonly reason?: string;
 }
 
+export type CompiledRuleKind =
+  | "with"
+  | "manual"
+  | "followedBy"
+  | "slotArchetype"
+  | "slotContext"
+  | "reference"
+  | "hierarchy"
+  | "link"
+  | "mappingCode";
+
+export interface ExtensionProvenanceStep {
+  file: string;
+  yamlPath: string;
+  action: "base" | "add" | "append" | "overwrite";
+  appendTo?: string;
+}
+
+/** How an openEHR path met the template index (also on CompiledRule.openehrResolution). */
+export type PathResolutionKind = "node" | "attribute" | "name-mismatch" | "none";
+
+/** How an openEHR path met the template index. */
+export interface PathResolution {
+  /** `node`: found as written; `attribute`: found up to a trailing RM attribute (`remainder`); `name-mismatch`: id hits but the `name/value` does not; `none`: not found. */
+  kind: PathResolutionKind;
+  nodes: { path: string; rmType: string }[];
+  remainder?: string;
+  /** Present on `name-mismatch`: the name the mapping asked for. */
+  wantedName?: string;
+  /** Classification of a `none` (pruned child, descendant miss, RM/FLAT attribute, ...). */
+  reason?: string;
+  /** Set when the index could not parse the path. */
+  error?: string;
+}
+
 export interface CompiledRule {
   readonly id: string;
   /** Origin for diagnostics: file + yamlPath of the (possibly extension-merged) rule. */
@@ -140,11 +175,13 @@ export interface CompiledRule {
   readonly direction: "openehr->fhir" | "fhir->openehr" | "both";
   readonly openehrPath: string;
   readonly fhirPath: string;
+  readonly parentId?: string;
+  readonly ruleKind?: CompiledRuleKind;
+  readonly openehrResolution?: PathResolution;
+  readonly conditions?: { openehr?: ConditionSpec[]; fhir?: ConditionSpec[] };
+  readonly extensionChain?: ReadonlyArray<ExtensionProvenanceStep>;
   readonly [k: string]: unknown;
 }
-
-/** How an openEHR path met the template index (also on CompiledRule.openehrResolution). */
-export type PathResolutionKind = "node" | "attribute" | "name-mismatch" | "none";
 
 export interface CompileResult {
   program?: CompiledProgram;

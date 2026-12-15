@@ -144,5 +144,9 @@ export interface CodecRegistry {
   get(openehrType: string, fhirType: string): Codec | undefined;
   /** All FHIR types an RM type can map to. */
   fhirTypesFor(openehrType: string): string[];
+  /** All openEHR RM types that can map to a FHIR type. */
+  openehrTypesFor(fhirType: string): string[];
+  /** True when a codec exists for the `(openehrType, fhirType)` pair. */
+  isCompatiblePair(openehrType: string, fhirType: string): boolean;
   list(): Codec[];
 }

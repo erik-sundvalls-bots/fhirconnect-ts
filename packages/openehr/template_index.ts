@@ -252,15 +252,101 @@ class Index implements OpenEhrTemplateIndex {
   }
 }
 
+interface TermEntry {
+  text?: string;
+  description?: string;
+}
+
+interface TermCtx {
+  defaultLang?: string;
+  archTerms: Record<string, Record<string, Record<string, TermEntry>>>;
+  ontTerms: Record<string, Record<string, TermEntry>>;
+}
+
 interface Scope {
-  /** node id -> text, from the enclosing archetype root's term definitions. */
-  terms: Record<string, { text?: string }>;
+  archetypeId: string;
+  /** node id -> text/description, from the enclosing archetype root's term definitions. */
+  terms: Record<string, TermEntry>;
+}
+
+function nonEmpty(s: unknown): string | undefined {
+  return typeof s === "string" && s.length > 0 ? s : undefined;
+}
+
+function stringRecord(v: unknown): Record<string, string> | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, val] of Object.entries(v)) {
+    if (typeof val === "string" && val.length > 0) out[k] = val;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function lookupTerm(
+  dict: Record<string, TermEntry> | undefined,
+  termIds: readonly string[],
+): TermEntry | undefined {
+  if (!dict) return undefined;
+  for (const id of termIds) {
+    if (dict[id]) return dict[id];
+  }
+  return undefined;
+}
+
+function extractOntologyMeta(
+  termIds: readonly string[],
+  fixedName: string | undefined,
+  scope: Scope,
+  ctx: TermCtx,
+): { label?: string; description?: string; labels?: Record<string, string> } {
+  if (termIds.length === 0) {
+    return fixedName ? { label: fixedName } : {};
+  }
+  const compEntry = lookupTerm(scope.terms, termIds);
+  const archByLang = ctx.archTerms[scope.archetypeId];
+  const archDef = ctx.defaultLang ? lookupTerm(archByLang?.[ctx.defaultLang], termIds) : undefined;
+  const ontDef = ctx.defaultLang ? lookupTerm(ctx.ontTerms[ctx.defaultLang], termIds) : undefined;
+
+  const defaultText = nonEmpty(fixedName) ??
+    nonEmpty(compEntry?.text) ??
+    nonEmpty(archDef?.text) ??
+    nonEmpty(ontDef?.text);
+  const description = nonEmpty(compEntry?.description) ??
+    nonEmpty(archDef?.description) ??
+    nonEmpty(ontDef?.description);
+
+  const labels: Record<string, string> = {};
+  if (archByLang) {
+    for (const [lang, dict] of Object.entries(archByLang)) {
+      const t = nonEmpty(lookupTerm(dict, termIds)?.text);
+      if (t) labels[lang] = t;
+    }
+  }
+  for (const [lang, dict] of Object.entries(ctx.ontTerms)) {
+    if (archByLang?.[lang] || labels[lang]) continue;
+    const t = nonEmpty(lookupTerm(dict, termIds)?.text);
+    if (t) labels[lang] = t;
+  }
+  if (ctx.defaultLang && defaultText) {
+    labels[ctx.defaultLang] = defaultText;
+  }
+  return {
+    ...(defaultText ? { label: defaultText } : {}),
+    ...(description ? { description } : {}),
+    ...(Object.keys(labels).length > 0 ? { labels } : {}),
+  };
 }
 
 function merge(a: TemplateNode, b: TemplateNode): TemplateNode {
   const types = new Set<string>([...(a.valueTypes ?? [a.rmType]), ...(b.valueTypes ?? [b.rmType])]);
+  const label = a.label ?? b.label;
+  const description = a.description ?? b.description;
+  const labels = a.labels || b.labels ? { ...(b.labels ?? {}), ...(a.labels ?? {}) } : undefined;
   return {
     ...a,
+    ...(label !== undefined ? { label } : {}),
+    ...(description !== undefined ? { description } : {}),
+    ...(labels && Object.keys(labels).length > 0 ? { labels } : {}),
     occurrences: {
       min: Math.min(a.occurrences.min, b.occurrences.min),
       max: a.occurrences.max === null || b.occurrences.max === null
@@ -338,6 +424,7 @@ function walk(
   obj: Any,
   path: string,
   scope: Scope,
+  termCtx: TermCtx,
   nodes: Map<ArchetypePath, TemplateNode>,
 ): void {
   for (const attr of obj.attributes ?? []) {
@@ -357,7 +444,12 @@ function walk(
         : undefined;
       const nodeId = rawId && rawId !== "undefined" ? rawId : undefined;
       let childScope = scope;
-      if (isRoot) childScope = { terms: child.opt_component_term_definitions ?? {} };
+      if (isRoot) {
+        childScope = {
+          archetypeId: nodeId ?? scope.archetypeId,
+          terms: child.opt_component_term_definitions ?? {},
+        };
+      }
       const fixedName = nodeId ? constrainedName(child) : undefined;
       const pred = nodeId === undefined
         ? ""
@@ -365,6 +457,17 @@ function walk(
       const childPath = `${path}/${attrName}${pred}`;
       // an archetype root is named by its own node_id term (at0000.1 in a specialisation)
       const termId = isRoot ? rootTermId(child) : nodeId;
+      const rawNodeId = child._node_id !== undefined ? String(prim(child._node_id)) : undefined;
+      const termIds = isRoot
+        ? [
+          ...new Set(
+            [termId, rawNodeId, nodeId, "at0000"].filter((x): x is string => Boolean(x)),
+          ),
+        ]
+        : termId
+        ? [termId]
+        : [];
+      const meta = extractOntologyMeta(termIds, fixedName, childScope, termCtx);
       const node: TemplateNode = {
         path: childPath,
         rmType,
@@ -372,13 +475,14 @@ function walk(
         ...((fixedName ?? (termId ? childScope.terms[termId]?.text : undefined)) !== undefined
           ? { name: fixedName ?? childScope.terms[termId!]?.text }
           : {}),
+        ...meta,
         occurrences: interval(child.occurrences),
         ...(valueSetOf(child) ? { valueSet: valueSetOf(child) } : {}),
         ...(referenceSetOf(child) ? { referenceSet: referenceSetOf(child) } : {}),
       };
       const prev = nodes.get(childPath);
       nodes.set(childPath, prev ? merge(prev, node) : node);
-      walk(child, childPath, childScope, nodes);
+      walk(child, childPath, childScope, termCtx, nodes);
     }
   }
 }
@@ -387,6 +491,16 @@ function walk(
 function rootTermId(obj: Any): string {
   const id = obj._node_id !== undefined ? String(prim(obj._node_id)) : "";
   return /^at0000(\.\d+)*$/.test(id) && obj.opt_component_term_definitions?.[id] ? id : "at0000";
+}
+
+function optLanguage(operationalTemplate: Any): string | undefined {
+  const raw = prim(operationalTemplate?.original_language);
+  const s = typeof raw === "string"
+    ? raw
+    : raw && typeof raw === "object" && "code_string" in raw
+    ? String(prim(raw.code_string))
+    : "";
+  return /^[a-z]{2,3}(-[A-Za-z]{2,})?$/.test(s) ? s : undefined;
 }
 
 function buildTemplateNodes(
@@ -398,16 +512,34 @@ function buildTemplateNodes(
   if (!templateId || templateId === "undefined") throw new Error("OPT has no template id");
   const nodes = new Map<ArchetypePath, TemplateNode>();
   const rootId = String(prim(def._archetype_ref));
+  const termCtx: TermCtx = {
+    defaultLang: optLanguage(operationalTemplate),
+    archTerms: operationalTemplate.archetype_term_definitions ?? {},
+    ontTerms: operationalTemplate.ontology?.term_definitions ?? {},
+  };
+  const rootScope: Scope = {
+    archetypeId: rootId,
+    terms: def.opt_component_term_definitions ?? {},
+  };
+  const rTermId = rootTermId(def);
+  const rawRootNodeId = def._node_id !== undefined ? String(prim(def._node_id)) : undefined;
+  const rootTermIds = [
+    ...new Set([rTermId, rawRootNodeId, rootId, "at0000"].filter((x): x is string => Boolean(x))),
+  ];
+  const rootFixedName = constrainedName(def);
+  const rootMeta = extractOntologyMeta(rootTermIds, rootFixedName, rootScope, termCtx);
+  const rootName = rootFixedName ??
+    def.opt_component_term_definitions?.[rTermId]?.text ??
+    def.opt_component_term_definitions?.at0000?.text;
   nodes.set("/", {
     path: "/",
     rmType: String(prim(def._rm_type_name)),
     nodeId: rootId,
-    name: constrainedName(def) ??
-      def.opt_component_term_definitions?.[rootTermId(def)]?.text ??
-      def.opt_component_term_definitions?.at0000?.text,
+    name: rootName,
+    ...rootMeta,
     occurrences: interval(def.occurrences),
   });
-  walk(def, "", { terms: def.opt_component_term_definitions ?? {} }, nodes);
+  walk(def, "", rootScope, termCtx, nodes);
   // A coded data value carries the value set of its `defining_code` constraint.
   for (const [path, node] of nodes) {
     if (!path.endsWith("/defining_code") || (!node.valueSet && !node.referenceSet)) continue;
@@ -440,18 +572,46 @@ export function indexWebTemplate(input: string | Record<string, unknown>): OpenE
   const wt = serialization.parseWebTemplate(input as Any) as Any;
   const operationalTemplate = serialization.webTemplateToOpt(wt) as Any;
   const { templateId, nodes } = buildTemplateNodes(operationalTemplate, wt.templateId);
+  const defaultLang = nonEmpty(wt.defaultLanguage);
 
   const overlay = (wn: Any): void => {
     const aqlPath = typeof wn?.aqlPath === "string" ? wn.aqlPath : undefined;
-    const wtName = typeof wn?.localizedName === "string" && wn.localizedName
-      ? wn.localizedName
-      : typeof wn?.name === "string" && wn.name
-      ? wn.name
-      : undefined;
+    const locName = nonEmpty(wn?.localizedName);
+    const wtName = locName ?? nonEmpty(wn?.name);
+    const locNames = stringRecord(wn?.localizedNames);
+    const locDescs = stringRecord(wn?.localizedDescriptions);
     if (aqlPath) {
-      if (wtName) {
-        const cur = nodes.get(aqlPath);
-        if (cur && !cur.name) nodes.set(aqlPath, { ...cur, name: wtName });
+      const cur = nodes.get(aqlPath);
+      if (cur) {
+        const mergedLabels: Record<string, string> = {
+          ...(cur.labels ?? {}),
+          ...(locNames ?? {}),
+        };
+        if (defaultLang && locName && !mergedLabels[defaultLang]) {
+          mergedLabels[defaultLang] = locName;
+        }
+        const nextLabel = locName ??
+          (defaultLang ? locNames?.[defaultLang] : undefined) ??
+          cur.label ??
+          wtName;
+        const nextDesc = (defaultLang ? locDescs?.[defaultLang] : undefined) ??
+          (locDescs ? Object.values(locDescs)[0] : undefined) ??
+          cur.description;
+        const nextLabels = Object.keys(mergedLabels).length > 0 ? mergedLabels : undefined;
+        if (
+          (!cur.name && wtName) ||
+          nextLabel !== cur.label ||
+          nextDesc !== cur.description ||
+          nextLabels
+        ) {
+          nodes.set(aqlPath, {
+            ...cur,
+            ...(!cur.name && wtName ? { name: wtName } : {}),
+            ...(nextLabel !== undefined ? { label: nextLabel } : {}),
+            ...(nextDesc !== undefined ? { description: nextDesc } : {}),
+            ...(nextLabels ? { labels: nextLabels } : {}),
+          });
+        }
       }
       if (aqlPath !== "/" && Array.isArray(wn.inputs)) {
         const coded = wn.inputs.find((inp: Any) =>
