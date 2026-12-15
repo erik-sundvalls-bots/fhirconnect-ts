@@ -34,7 +34,8 @@
     "@fhirconnect/fhir/profile": "./packages/fhir/profile.ts",
     "@fhirconnect/datatypes": "./packages/datatypes/mod.ts",
     "@fhirconnect/engine": "./packages/engine/mod.ts",
-    "@fhirconnect/engine/trace": "./packages/engine/trace.ts"
+    "@fhirconnect/engine/trace": "./packages/engine/trace.ts",
+    "@fhirconnect/engine/roundtrip": "./packages/engine/roundtrip.ts"
   },
   "nodeModulesDir": "auto",
   "tasks": {

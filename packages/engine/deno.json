@@ -4,6 +4,7 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./mod.ts",
-    "./trace": "./trace.ts"
+    "./trace": "./trace.ts",
+    "./roundtrip": "./roundtrip.ts"
   }
 }
