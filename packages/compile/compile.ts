@@ -4,25 +4,16 @@ import type {
   Compile,
   CompiledProgram,
   CompiledRule,
+  CompiledRuleKind,
   CompiledSplit,
   CompileOptions,
+  ExtensionProvenanceStep,
   FhirVersion,
   MappingSet,
+  PathResolution,
 } from "./types.ts";
 
-/** How an openEHR path met the template index. */
-export interface PathResolution {
-  /** `node`: found as written; `attribute`: found up to a trailing RM attribute (`remainder`); `name-mismatch`: id hits but the `name/value` does not; `none`: not found. */
-  kind: "node" | "attribute" | "name-mismatch" | "none";
-  nodes: { path: string; rmType: string }[];
-  remainder?: string;
-  /** Present on `name-mismatch`: the name the mapping asked for. */
-  wantedName?: string;
-  /** Classification of a `none` (pruned child, descendant miss, RM/FLAT attribute, ...). */
-  reason?: string;
-  /** Set when the index could not parse the path. */
-  error?: string;
-}
+export type { PathResolution };
 
 interface Scope {
   archetypeRoot?: string;
@@ -49,11 +40,25 @@ interface LooseSpec {
   mappings?: MappingRule[];
   extension?: string;
   extends?: string;
+  appendTo?: string;
   unidirectional?: string;
   openEhrConfig?: { archetype?: string };
   fhirConfig?: { structureDefinition?: string };
 }
 const looseSpec = (f: MappingFile): LooseSpec => ((f.ast as { spec?: LooseSpec }).spec ?? {});
+
+function ruleKindOf(rule: MappingRule): CompiledRuleKind | undefined {
+  if (rule.mappingCode !== undefined) return "mappingCode";
+  if (rule.slotArchetype !== undefined) return "slotArchetype";
+  if (rule.slotContext !== undefined) return "slotContext";
+  if (rule.reference !== undefined) return "reference";
+  if (rule.link !== undefined) return "link";
+  if (rule.hierarchy !== undefined) return "hierarchy";
+  if (rule.manual !== undefined) return "manual";
+  if (rule.followedBy !== undefined) return "followedBy";
+  if (rule.with !== undefined) return "with";
+  return undefined;
+}
 
 /**
  * Preconditions from a model's `preprocessor` (Conditions.adoc §preprocessor). Spec shows the
@@ -599,16 +604,30 @@ class Compiler {
   }
 
   #origin = new WeakMap<MappingRule, { file: MappingFile; path: string }>();
+  #chain = new WeakMap<MappingRule, ExtensionProvenanceStep[]>();
 
-  /** Copy of a rule tree that remembers where each rule came from (extension rules keep their own file/path). */
-  clone(rule: MappingRule, file: MappingFile, path: string): MappingRule {
+  /** Copy of a rule tree that remembers where each rule came from and its extension provenance chain. */
+  clone(
+    rule: MappingRule,
+    file: MappingFile,
+    path: string,
+    action: ExtensionProvenanceStep["action"],
+    prefixChain: readonly ExtensionProvenanceStep[] = [],
+    appendTo?: string,
+  ): MappingRule {
+    const step: ExtensionProvenanceStep = {
+      file: file.source.path,
+      yamlPath: path,
+      action,
+      ...(appendTo !== undefined ? { appendTo } : {}),
+    };
     const copy: MappingRule = {
       ...rule,
       ...(rule.followedBy
         ? {
           followedBy: {
             mappings: rule.followedBy.mappings.map((c, j) =>
-              this.clone(c, file, `${path}/followedBy/mappings/${j}`)
+              this.clone(c, file, `${path}/followedBy/mappings/${j}`, action, [], appendTo)
             ),
           },
         }
@@ -619,11 +638,12 @@ class Compiler {
       copy.reference = {
         ...ref,
         mappings: ref.mappings.map((c, j) =>
-          this.clone(c, file, `${path}/reference/mappings/${j}`)
+          this.clone(c, file, `${path}/reference/mappings/${j}`, action, [], appendTo)
         ),
       };
     }
     this.#origin.set(copy, { file, path });
+    this.#chain.set(copy, [...prefixChain, step]);
     return copy;
   }
 
@@ -640,7 +660,9 @@ class Compiler {
   /** Apply the extensions of a context to a model: add / append / overwrite (D06 order is the caller's). */
   merge(model: MappingFile, extensions: MappingFile[]): MappingRule[] {
     const own: MappingRule[] = looseSpec(model).mappings ?? [];
-    const base: MappingRule[] = own.map((rule, i) => this.clone(rule, model, `/mappings/${i}`));
+    const base: MappingRule[] = own.map((rule, i) =>
+      this.clone(rule, model, `/mappings/${i}`, "base")
+    );
     for (const ext of extensions) {
       if (ext.ast.kind !== "extension" || ext.ast.spec.extends !== model.name) continue;
       (looseSpec(ext).mappings ?? []).forEach((rule, i) => {
@@ -648,8 +670,10 @@ class Compiler {
         const verb = rule.extension || looseSpec(ext).extension || "add";
         if (verb === "add") {
           const at = base.findIndex((b) => b.name === rule.name);
-          if (at >= 0) base[at] = this.clone(rule, ext, path); // add may overwrite a prior method of the same name
-          else base.push(this.clone(rule, ext, path));
+          if (at >= 0) {
+            const prevChain = this.#chain.get(base[at]) ?? [];
+            base[at] = this.clone(rule, ext, path, "add", prevChain); // add may overwrite a prior method of the same name
+          } else base.push(this.clone(rule, ext, path, "add"));
         } else if (verb === "overwrite") {
           const hit = this.find(base, rule.name) ?? this.dotted(base, rule.name);
           if (!hit) {
@@ -661,9 +685,13 @@ class Compiler {
               path,
               { mapping: rule.name },
             );
-          } else hit.arr[hit.i] = this.clone(rule, ext, path);
+          } else {
+            const prevChain = this.#chain.get(hit.arr[hit.i]) ?? [];
+            hit.arr[hit.i] = this.clone(rule, ext, path, "overwrite", prevChain);
+          }
         } else if (verb === "append") {
-          const target = this.appendTarget(base, rule.appendTo ?? "");
+          const appendTo = rule.appendTo ?? looseSpec(ext).appendTo ?? "";
+          const target = this.appendTarget(base, appendTo);
           if (!target) {
             this.diag(
               "error",
@@ -674,8 +702,25 @@ class Compiler {
               { mapping: rule.name },
             );
           } else {
+            const prevTargetChain = this.#chain.get(target) ?? [];
+            this.#chain.set(target, [
+              ...prevTargetChain,
+              {
+                file: ext.source.path,
+                yamlPath: path,
+                action: "append",
+                ...(appendTo ? { appendTo } : {}),
+              },
+            ]);
             const add = (rule.followedBy?.mappings ?? []).map((r, j) =>
-              this.clone(r, ext, `${path}/followedBy/mappings/${j}`)
+              this.clone(
+                r,
+                ext,
+                `${path}/followedBy/mappings/${j}`,
+                "append",
+                [],
+                appendTo || undefined,
+              )
             );
             target.followedBy = { mappings: [...(target.followedBy?.mappings ?? []), ...add] };
           }
@@ -1116,6 +1161,25 @@ class Compiler {
         rule.unidirectional as CompiledRule["direction"] | undefined,
       );
       if (!dir) continue;
+      const resolvedParentId = parent ?? scope.parentId;
+      const ruleKind = ruleKindOf(rule);
+      const oeConds = rule.openehrCondition === undefined
+        ? undefined
+        : Array.isArray(rule.openehrCondition)
+        ? rule.openehrCondition
+        : [rule.openehrCondition];
+      const fhirConds = rule.fhirCondition === undefined
+        ? undefined
+        : Array.isArray(rule.fhirCondition)
+        ? rule.fhirCondition
+        : [rule.fhirCondition];
+      const conditions = (oeConds && oeConds.length > 0) || (fhirConds && fhirConds.length > 0)
+        ? {
+          ...(oeConds && oeConds.length > 0 ? { openehr: oeConds } : {}),
+          ...(fhirConds && fhirConds.length > 0 ? { fhir: fhirConds } : {}),
+        }
+        : undefined;
+      const extChain = this.#chain.get(rule);
       const out: CompiledRule = {
         id,
         origin: { file: file.source.path, yamlPath: path },
@@ -1124,11 +1188,14 @@ class Compiler {
         fhirPath: fhirAbs ?? scope.fhir ?? "",
         name: rule.name,
         model: scope.model.name,
-        ...(parent ?? scope.parentId ? { parent: parent ?? scope.parentId } : {}),
+        ...(resolvedParentId ? { parent: resolvedParentId, parentId: resolvedParentId } : {}),
+        ...(ruleKind ? { ruleKind } : {}),
         ...(rule.type ? { type: rule.type } : {}),
         ...(res ? { openehrResolution: res } : {}),
         ...(rule.fhirCondition ? { fhirCondition: rule.fhirCondition } : {}),
         ...(rule.openehrCondition ? { openehrCondition: rule.openehrCondition } : {}),
+        ...(conditions ? { conditions } : {}),
+        ...(extChain?.length ? { extensionChain: extChain } : {}),
         ...(condResolutions.length ? { conditionResolutions: condResolutions } : {}),
         ...(rule.manual ? { manual: rule.manual } : {}),
         ...(manualConditionRoots?.some((l) => l.length) ? { manualConditionRoots } : {}),

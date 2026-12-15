@@ -80,6 +80,10 @@ Deno.test("KDS_Vitalstatus: exact nodes", () => {
     rmType: "EVALUATION",
     nodeId: "openEHR-EHR-EVALUATION.vital_status.v1",
     name: "Vitalstatus",
+    label: "Vitalstatus",
+    description:
+      'Zur Darstellung des Vitalstatus ("Letzter bekannter Lebenszeitpunkt") eines Patienten, der mindestens bei der Aufnahme oder Entlassung festgestellt wird.',
+    labels: { de: "Vitalstatus" },
     occurrences: { min: 0, max: 1 },
   });
   const comment = idx.nodes.get(`${ev}/data[at0001]/items[at0013]`)!;
@@ -331,4 +335,91 @@ Deno.test("ehrtslib#366: all 172 canonical golden compositions round-trip throug
   }
   assertEquals(canonical, 172);
   assert(laborbericht >= 11, `expected >= 11 KDS_Laborbericht compositions, got ${laborbericht}`);
+});
+
+Deno.test("#75: TemplateNode label, description, and multilingual labels from OPT XML and WebTemplate", () => {
+  // 1. OPT XML (single-language + constrained template name)
+  const diagEntry = manifest.find((m) => m.file.includes("00070f99d0-KDS_Diagnose"))!;
+  const diagIdx = indexes.get(diagEntry.file)!;
+  const diagPath =
+    "/content[openEHR-EHR-EVALUATION.problem_diagnosis.v1 and name/value='Diagnose']/data[at0001]/items[at0002 and name/value='Kodierte Diagnose']";
+  const diagNode = diagIdx.nodes.get(diagPath)!;
+  assertEquals(diagNode.name, "Kodierte Diagnose");
+  assertEquals(diagNode.label, "Kodierte Diagnose");
+  assert(diagNode.description && diagNode.description.length > 0);
+  assertEquals(diagNode.labels?.de, "Kodierte Diagnose");
+
+  // 2. OPT XML (multi-language: en, nb, de in 658e67c098-KDS_Laborbericht)
+  const labEntry = manifest.find((m) => m.file.includes("658e67c098-KDS_Laborbericht"))!;
+  const labIdx = indexes.get(labEntry.file)!;
+  const labRoot = labIdx.nodes.get("/")!;
+  assertEquals(labRoot.label, "Laborbericht");
+  assert(labRoot.description?.includes("Document to communicate information"));
+  assertEquals(labRoot.labels, {
+    en: "Laborbericht",
+    nb: "Laborbericht",
+    de: "Laborbericht",
+  });
+  const labObs = labIdx.nodes.get(
+    "/content[openEHR-EHR-OBSERVATION.laboratory_test_result.v1 and name/value='Laborbefund']",
+  )!;
+  assert(labObs.labels?.en && labObs.labels?.nb && labObs.labels?.de);
+  assertEquals(labObs.label, labObs.labels?.en);
+  const caseId = labIdx.nodes.get(
+    "/context/other_context[at0001]/items[openEHR-EHR-CLUSTER.case_identification.v0]",
+  )!;
+  assertEquals(caseId.label, "Case identification");
+  assertEquals(caseId.labels, {
+    nb: "Case identifikasjon",
+    de: "Fallidentifikation",
+    en: "Case identification",
+  });
+
+  // 3. WebTemplate (localizedName, localizedNames, localizedDescriptions)
+  const wt = {
+    templateId: "Vitalstatus_WT",
+    defaultLanguage: "en",
+    languages: ["en", "sv"],
+    tree: {
+      id: "vitalstatus_wt",
+      name: "Vital status",
+      localizedName: "Vital status",
+      localizedNames: { en: "Vital status", sv: "Vitalstatus" },
+      localizedDescriptions: { en: "Composition root", sv: "Kompositionsrot" },
+      rmType: "COMPOSITION",
+      nodeId: "openEHR-EHR-COMPOSITION.report.v1",
+      min: 1,
+      max: 1,
+      aqlPath: "/",
+      children: [
+        {
+          id: "status",
+          name: "Status",
+          localizedName: "Vital Status",
+          localizedNames: { en: "Vital Status", sv: "Vitalstatus" },
+          localizedDescriptions: {
+            en: "Current vital status of the patient.",
+            sv: "Patientens aktuella vitalstatus.",
+          },
+          rmType: "DV_TEXT",
+          nodeId: "at0006",
+          min: 1,
+          max: 1,
+          aqlPath: "/content[openEHR-EHR-EVALUATION.vital_status.v1]/data[at0001]/items[at0006]",
+        },
+      ],
+    },
+  };
+  const wtIdx = indexWebTemplate(wt);
+  const wtRoot = wtIdx.nodes.get("/")!;
+  assertEquals(wtRoot.label, "Vital status");
+  assertEquals(wtRoot.description, "Composition root");
+  assertEquals(wtRoot.labels, { en: "Vital status", sv: "Vitalstatus" });
+
+  const wtElem = wtIdx.nodes.get(
+    "/content[openEHR-EHR-EVALUATION.vital_status.v1]/data[at0001]/items[at0006]",
+  )!;
+  assertEquals(wtElem.label, "Vital Status");
+  assertEquals(wtElem.description, "Current vital status of the patient.");
+  assertEquals(wtElem.labels, { en: "Vital Status", sv: "Vitalstatus" });
 });

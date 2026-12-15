@@ -25,6 +25,8 @@ export function createRegistry(extra: Codec[] = []): CodecRegistry {
   return {
     get: (o, f) => byKey.get(`${o}|${f}`),
     fhirTypesFor: (o) => codecs.filter((c) => c.openehrType === o).map((c) => c.fhirType),
+    openehrTypesFor: (f) => codecs.filter((c) => c.fhirType === f).map((c) => c.openehrType),
+    isCompatiblePair: (o, f) => byKey.has(`${o}|${f}`),
     list: () => [...codecs],
   };
 }

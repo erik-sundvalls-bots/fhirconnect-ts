@@ -15,6 +15,12 @@ export interface TemplateNode {
   rmType: string;
   nodeId?: string;
   name?: string;
+  /** Human-readable display label in the template's default language. */
+  label?: string;
+  /** Ontology term description in the template's default language. */
+  description?: string;
+  /** Multilingual ontology labels keyed by language code. */
+  labels?: Record<string, string>;
   /** Occurrence bounds; `max: null` = unbounded. */
   occurrences: { min: number; max: number | null };
   /** Allowed RM types for choice nodes (e.g. DV_QUANTITY | DV_COUNT). */
