@@ -2,7 +2,7 @@
 import type { Diagnostic } from "@fhirconnect/model";
 import type { Codec } from "./types.ts";
 import { codedTextCodeableConcept } from "./text.ts";
-import { quantityQuantity } from "./quantity.ts";
+import { countQuantityCodec, quantityQuantity } from "./quantity.ts";
 import { dateDate, dateTimeDateTime } from "./temporal.ts";
 import {
   clean,
@@ -29,7 +29,7 @@ function boundsDiags(o: Rec, ctx: Parameters<Codec["toFhir"]>[1]): Diagnostic[] 
   return d;
 }
 
-/** DV_INTERVAL<DV_QUANTITY> <-> Range (spec DV_INTERVAL.adoc). Unbounded sides are simply absent in FHIR. */
+/** DV_INTERVAL<DV_QUANTITY|DV_COUNT> <-> Range / Observation.referenceRange bounds (spec DV_INTERVAL.adoc). */
 export const intervalRange: Codec<Rec, Rec> = {
   openehrType: "DV_INTERVAL",
   fhirType: "Range",
@@ -39,7 +39,13 @@ export const intervalRange: Codec<Rec, Rec> = {
     const out: Rec = {};
     for (const [src, dst] of [["lower", "low"], ["upper", "high"]] as const) {
       if (o[src] == null) continue;
-      const r = quantityQuantity.toFhir(o[src] as Rec, ctx);
+      const bound = o[src] as Rec;
+      const isCount = isRec(bound) &&
+        (bound._type === "DV_COUNT" ||
+          (typeof bound.magnitude === "number" && bound.units === undefined));
+      const r = isCount
+        ? countQuantityCodec.toFhir(bound, ctx)
+        : quantityQuantity.toFhir(bound, ctx);
       diags.push(...r.diagnostics);
       if (!r.ok) return { ok: false, diagnostics: diags };
       if (r.value.comparator !== undefined) {
@@ -63,12 +69,25 @@ export const intervalRange: Codec<Rec, Rec> = {
       upper_included: true,
     };
     const diags: Diagnostic[] = [];
+    for (const k of ["type", "appliesTo", "age", "text"] as const) {
+      if (f[k] !== undefined && f[k] !== null) {
+        diags.push(lossy(ctx, "R05", `referenceRange.${k}`, "info"));
+      }
+    }
+    const useCount = ctx.hints?.boundType === "DV_COUNT" || ctx.hints?.intervalOf === "DV_COUNT";
     for (const [src, dst] of [["low", "lower"], ["high", "upper"]] as const) {
       if (f[src] == null) {
         out[`${dst}_included`] = false; // RM invariant: an unbounded side is not included
         continue;
       }
-      const r = quantityQuantity.toOpenEhr(f[src] as Rec, ctx);
+      const b = f[src] as Rec;
+      const boundCodec = useCount ||
+          (isRec(b) && typeof b.value === "number" && Number.isInteger(b.value) &&
+            b.unit === undefined && b.code === undefined && b.system === undefined &&
+            ctx.hints?.intervalOf === "DV_COUNT")
+        ? countQuantityCodec
+        : quantityQuantity;
+      const r = boundCodec.toOpenEhr(b, ctx);
       diags.push(...r.diagnostics);
       if (!r.ok) return { ok: false, diagnostics: diags };
       out[dst] = r.value;

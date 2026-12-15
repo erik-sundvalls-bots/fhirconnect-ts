@@ -78,20 +78,62 @@ export function writeLinkFromReference(
     });
     return false;
   }
-  const parentPath = linksPath.replace(/\/links$/, "");
-  const prefixes = builder.listPrefixes(parentPath || linksPath);
+  const parentPath = linksPath.replace(/\/links$/, "") || "/";
+  const prefixes = parentPath === "/" ? [] : builder.listPrefixes(parentPath);
   const occ = prefixes.map((p) => idx.get(p) ?? 0);
   const link = {
     _type: "LINK",
-    meaning: spec.meaning ? { _type: "DV_TEXT", value: spec.meaning } : undefined,
-    type: spec.type ? { _type: "DV_TEXT", value: spec.type } : undefined,
+    meaning: { _type: "DV_TEXT", value: spec.meaning ?? spec.type ?? "related" },
+    type: { _type: "DV_TEXT", value: spec.type ?? spec.meaning ?? "link" },
     target: { _type: "DV_EHR_URI", value: resolved.uri },
   };
-  const loc = builder.ensure(parentPath || linksPath, occ, { clampGaps: true });
+  const loc = builder.ensure(parentPath, occ, { clampGaps: true });
   const obj = builder.objectOf(loc);
   const arr = (obj.links ??= []) as Obj[];
   arr.push(link);
   return true;
+}
+
+export function readLinksToReferences(
+  links: Obj[],
+  spec: LinkSpec,
+  bundle: FhirBundle,
+  cctx: CodecCtx,
+): Obj[] {
+  const matching = links.filter((l) => {
+    const t = (l.type as Obj | undefined)?.value;
+    const m = (l.meaning as Obj | undefined)?.value;
+    return (!spec.type || t === spec.type) && (!spec.meaning || m === spec.meaning);
+  });
+  const uriCodec = defaultRegistry.get("DV_EHR_URI", "Reference");
+  const outRefs: Obj[] = [];
+  const seen = new Set<string>();
+  for (const hit of matching) {
+    if (!hit?.target) continue;
+    const t = hit.target as Obj;
+    const out = uriCodec?.toFhir(t, cctx);
+    if (!out?.ok || !out.value) continue;
+    const ref = out.value as Obj;
+    const val = (t.value as string | undefined) ?? "";
+    let mapped: Obj = ref;
+    if (val.startsWith("ehr://fhir/")) {
+      const tail = val.slice("ehr://fhir/".length);
+      for (const e of bundle.entry ?? []) {
+        const res = e.resource as Obj | undefined;
+        if (res && `${res.resourceType}/${res.id}` === tail) {
+          mapped = { reference: tail };
+          break;
+        }
+      }
+      if (mapped === ref) mapped = { reference: tail };
+    }
+    const key = typeof mapped.reference === "string" ? mapped.reference : JSON.stringify(mapped);
+    if (!seen.has(key)) {
+      seen.add(key);
+      outRefs.push(mapped);
+    }
+  }
+  return outRefs;
 }
 
 export function readLinkToReference(
@@ -100,33 +142,9 @@ export function readLinkToReference(
   bundle: FhirBundle,
   cctx: CodecCtx,
 ): Obj | undefined {
-  const hit = links.find((l) => {
-    const t = (l.type as Obj | undefined)?.value;
-    return !spec.type || t === spec.type;
-  });
-  if (!hit?.target) return undefined;
-  const uriCodec = defaultRegistry.get("DV_EHR_URI", "Reference");
-  const t = hit.target as Obj;
-  const out = uriCodec?.toFhir(t, cctx);
-  if (out?.ok && out.value) {
-    const ref = out.value as Obj;
-    const val = (t.value as string | undefined) ?? "";
-    if (val.startsWith("ehr://fhir/")) {
-      const tail = val.slice("ehr://fhir/".length);
-      for (const e of bundle.entry ?? []) {
-        const res = e.resource as Obj | undefined;
-        if (res && `${res.resourceType}/${res.id}` === tail) {
-          return { reference: tail };
-        }
-      }
-      return { reference: tail };
-    }
-    return ref;
-  }
-  return undefined;
+  return readLinksToReferences(links, spec, bundle, cctx)[0];
 }
 
-/** Collect LINK RM objects below an openEHR path. */
 /** LINK objects on a canonical LOCATABLE (or a lone LINK value). */
 export function linksOnCanonical(v: Obj | undefined): Obj[] {
   if (!v) return [];
@@ -139,7 +157,8 @@ export function selectLinks(
   select: (path: string) => OpenEhrValue[],
   linksPath: string,
 ): Obj[] {
-  const nodes = select(linksPath.replace(/\/links$/, ""));
+  const target = linksPath.replace(/\/links$/, "") || "/";
+  const nodes = select(target);
   const out: Obj[] = [];
   for (const n of nodes) {
     const v = n.value as Obj;

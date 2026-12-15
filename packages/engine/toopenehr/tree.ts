@@ -12,7 +12,7 @@
 import { meta } from "ehrtslib";
 import type { Diagnostic } from "@fhirconnect/model";
 import type { CompiledProgram, CompiledRule } from "@fhirconnect/compile";
-import type { FhirBundle, FhirSourceEx } from "@fhirconnect/fhir";
+import { type FhirBundle, type FhirSourceEx, splitParentSteps } from "@fhirconnect/fhir";
 import { type CodecCtx, defaultRegistry } from "@fhirconnect/datatypes";
 import type { CompositionBuilder, OpenEhrTemplateIndex } from "@fhirconnect/openehr";
 import { type Cond, ConditionError, conditionsOf, holds, normalise } from "../conditions.ts";
@@ -31,6 +31,7 @@ type Rule = CompiledRule & {
   referenceResourceType?: string;
   withType?: string;
   mappingCode?: string;
+  participationsFunction?: string;
   link?: unknown;
   value?: unknown;
   slotArchetype?: string;
@@ -53,6 +54,7 @@ export interface TreeInput {
   /** All entries of the input Bundle (for `reference` rules). */
   bundle: { resource: Obj; fullUrl?: string }[];
   codecCtx: Omit<CodecCtx, "dataPath" | "hints">;
+  lexicalDecimals?: ReadonlyMap<string, string>;
   terminologies?: Record<string, string>;
   /**
    * Reverse split: this resource is the `index`-th occurrence of the split `path`; only what is
@@ -133,6 +135,8 @@ interface Ctx {
    * node of its own (`openehr: $reference`): the first descendant that does takes it.
    */
   fan?: number;
+  /** Parent execution context for runtime `^` resolution (D07). */
+  parent?: Ctx;
 }
 
 /** FHIRconnect `with.type` (upper case) -> FHIR type name. */
@@ -260,6 +264,10 @@ function looksLike(t: string, v: unknown): boolean {
       return nonResource &&
         (typeof o.contentType === "string" || typeof o.data === "string" ||
           typeof o.url === "string");
+    case "BackboneElement":
+      return nonResource &&
+        ("performer" in o || "actor" in o || "individual" in o ||
+          "function" in o || "mode" in o || "period" in o);
   }
   return false;
 }
@@ -269,6 +277,42 @@ const cleanBase = (p: string) =>
   p.replace(/^.*\.resolve\(\)\.(?:as|ofType)\((\w+)\)/, "$1")
     .replace(/\.(where|ofType|as)\((?:[^()]|\([^()]*\))*\)/g, "")
     .replace(/\[\d+\]/g, "");
+
+/** Match RFC 6901 JSON pointer in `lexicalDecimals` to a FHIR Quantity/decimal at `path`. */
+function lookupLexicalDecimal(
+  map: ReadonlyMap<string, string>,
+  path: string,
+  val: unknown,
+  bundleIndex?: number,
+): string | undefined {
+  const numVal = typeof val === "number"
+    ? val
+    : val && typeof val === "object" && typeof (val as Obj).value === "number"
+    ? (val as Obj).value as number
+    : undefined;
+  if (numVal === undefined) return undefined;
+  const rel = cleanBase(path).replace(/^[A-Z]\w*(?:\.|$)/, "");
+  const want = rel ? rel.split(".").filter(Boolean) : [];
+  if (val !== null && typeof val === "object") want.push("value");
+  if (want.length === 0) return undefined;
+  for (const [ptr, lex] of map) {
+    if (Number(lex) !== numVal) continue;
+    let rest = ptr;
+    const bm = /^\/entry\/(\d+)\/resource(\/.*)$/.exec(ptr);
+    if (bm) {
+      if (bundleIndex !== undefined && bundleIndex >= 0 && Number(bm[1]) !== bundleIndex) continue;
+      rest = bm[2];
+    }
+    const segs = rest.split("/").filter((s) => s.length > 0 && !/^\d+$/.test(s));
+    if (segs.length !== want.length) continue;
+    if (
+      segs.every((s, i) => s === want[i] || s.startsWith(want[i]))
+    ) {
+      return lex;
+    }
+  }
+  return undefined;
+}
 
 /**
  * Resolve an RM attribute name. openFHIR mappings sometimes spell attributes with a leading
@@ -283,7 +327,11 @@ function rmAttr(rmType: string, name: string): Any {
 }
 
 /** RM type of an attribute path below `rmType` (`context/start_time` -> DV_DATE_TIME). */
-function attrChain(rmType: string, path: string): { name: string; type: string; list: boolean }[] {
+function attrChain(
+  rmType: string,
+  path: string,
+  valueRmType?: string,
+): { name: string; type: string; list: boolean }[] {
   const out: { name: string; type: string; list: boolean }[] = [];
   let t = rmType;
   const segs = path.split("/").filter(Boolean);
@@ -293,6 +341,11 @@ function attrChain(rmType: string, path: string): { name: string; type: string; 
     // so rmAttr succeeds (Laborauftrag manuals). Do not rewrite earlier segments.
     if ((t === "DATA_VALUE" || t === "DV_TEXT") && name === "defining_code") {
       t = "DV_CODED_TEXT";
+    } else if (t === "DATA_VALUE") {
+      const cand = valueRmType && valueRmType !== "DATA_VALUE"
+        ? concrete(valueRmType)
+        : "DV_QUANTITY";
+      t = meta.attributesFor(cand).some((x: Any) => x.name === name) ? cand : "DV_QUANTITY";
     }
     const a = rmAttr(t, name);
     const raw = String(a.typeName).trim();
@@ -641,8 +694,48 @@ export function runTree(t: TreeInput): void {
 
   /** FHIR nodes a rule selects, relative to the parent's node. */
   const select = (r: Rule, ctx: Ctx): { nodes: unknown[]; path: string; resource: Obj } => {
-    const fp = r.fhirPath;
+    let fp = r.fhirPath;
     const rt = String(ctx.resource.resourceType);
+    if (fp.startsWith("^")) {
+      const { up, rest } = splitParentSteps(fp);
+      let cur: Ctx | undefined = ctx;
+      let rem = up;
+      while (rem > 0 && cur?.parent) {
+        cur = cur.parent;
+        rem--;
+      }
+      if (rem === 0 && cur) {
+        const nodes = rest ? run(cur.fhir, rest, cur.fhirPath, cur.resource) : [cur.fhir];
+        return {
+          nodes,
+          path: rest ? `${cur.fhirPath}.${rest}` : cur.fhirPath,
+          resource: cur.resource,
+        };
+      }
+      const baseSegs = ctx.fhirPath.split(".").filter(Boolean);
+      const popped = baseSegs.slice(0, Math.max(1, baseSegs.length - up));
+      const basePath = popped.join(".");
+      const relBase = popped.slice(1).join(".");
+      const roots = relBase ? run(ctx.resource, relBase, rt, ctx.resource) : [ctx.resource];
+      const nodes = rest ? roots.flatMap((n) => run(n, rest, basePath, ctx.resource)) : roots;
+      return { nodes, path: rest ? `${basePath}.${rest}` : basePath, resource: ctx.resource };
+    }
+    if (/(?:^|\.)\^(?:\.|$)/.test(fp)) {
+      const expanded = fp.startsWith("$fhirRoot")
+        ? `${ctx.fhirPath}${fp.slice("$fhirRoot".length)}`
+        : fp.startsWith("$resource")
+        ? `${rt}${fp.slice("$resource".length)}`
+        : fp;
+      const outSegs: string[] = [];
+      for (const seg of expanded.split(".").filter(Boolean)) {
+        if (seg === "^") {
+          if (outSegs.length > 1) outSegs.pop();
+        } else {
+          outSegs.push(seg);
+        }
+      }
+      fp = outSegs.join(".");
+    }
     if (fp === ctx.fhirPath) return { nodes: [ctx.fhir], path: fp, resource: ctx.resource };
     if (fp.startsWith(`${ctx.fhirPath}.`)) {
       return {
@@ -739,6 +832,57 @@ export function runTree(t: TreeInput): void {
     r: Rule,
     ctx: Ctx,
   ): { node: string; rmType: string; rest: string } | undefined => {
+    const rawOp = r.openehrPath;
+    if (
+      rawOp &&
+      (rawOp.startsWith("^") || rawOp.startsWith("..") || /(?:^|\/)(?:\^|\.\.)(?:\/|$)/.test(rawOp))
+    ) {
+      const splitOe = (p: string): string[] => {
+        const out: string[] = [];
+        let buf = "", depth = 0, q = "";
+        for (const ch of p) {
+          if (q) {
+            if (ch === q) q = "";
+          } else if (ch === "'" || ch === '"') q = ch;
+          else if (ch === "[") depth++;
+          else if (ch === "]") depth = Math.max(0, depth - 1);
+          else if (ch === "/" && depth === 0) {
+            if (buf) out.push(buf);
+            buf = "";
+            continue;
+          }
+          buf += ch;
+        }
+        if (buf) out.push(buf);
+        return out;
+      };
+      const cleaned = rawOp.replace(/^\$openehrRoot(?:\/|$)/, "");
+      const startFromCtx = cleaned.startsWith("^") || cleaned.startsWith("..") ||
+        rawOp.startsWith("$openehrRoot");
+      const outSegs = startFromCtx && ctx.oePath && ctx.oePath !== "/" ? splitOe(ctx.oePath) : [];
+      for (const seg of splitOe(cleaned)) {
+        if (seg === "^" || seg === "..") {
+          if (outSegs.length > 0) outSegs.pop();
+        } else {
+          outSegs.push(seg);
+        }
+      }
+      const restSegs: string[] = [];
+      const curSegs = [...outSegs];
+      while (curSegs.length > 0) {
+        const candidate = "/" + curSegs.join("/");
+        const hit = template.nodes.get(candidate) ?? template.resolve(candidate)[0];
+        if (hit) {
+          return { node: hit.path, rmType: hit.rmType, rest: restSegs.join("/") };
+        }
+        restSegs.unshift(curSegs.pop()!);
+      }
+      const rootNode = template.nodes.get("/") ?? template.resolve("/")[0];
+      if (rootNode) {
+        return { node: rootNode.path, rmType: rootNode.rmType, rest: restSegs.join("/") };
+      }
+      return undefined;
+    }
     const res = r.openehrResolution;
     if (!res || res.nodes.length === 0) return undefined;
     // several template nodes (descendant paths): prefer under the parent, then shallowest
@@ -774,16 +918,32 @@ export function runTree(t: TreeInput): void {
     rmType: string,
     rest: string,
     idx: ReadonlyMap<string, number>,
+    valueRmType?: string,
   ): { obj: Any; type: string; parent?: Any; key?: string | number } => {
     let obj = builder.objectOf(ensure(node, idx));
     let type = obj._type ?? rmType;
     let parent: Any, key: string | number | undefined;
     let prefix = node;
-    const chain = rest ? attrChain(type, rest) : [];
+    const chain = rest ? attrChain(type, rest, valueRmType) : [];
     for (let i = 0; i < chain.length; i++) {
       const a = chain[i];
       prefix += `/${a.name}`;
-      const ct = concrete(a.type);
+      const nextName = chain[i + 1]?.name;
+      const forcedValueType = a.name === "value" && a.type === "DATA_VALUE"
+        ? (valueRmType && valueRmType !== "DATA_VALUE" ? concrete(valueRmType) : nextName &&
+            [
+              "normal_range",
+              "other_reference_ranges",
+              "normal_status",
+              "magnitude",
+              "units",
+              "precision",
+            ]
+              .includes(nextName)
+          ? "DV_QUANTITY"
+          : undefined)
+        : undefined;
+      const ct = forcedValueType ?? concrete(a.type);
       if (a.list) {
         const arr: Any[] = (obj[a.name] ??= []);
         const iOcc = idx.get(prefix) ?? 0;
@@ -898,20 +1058,28 @@ export function runTree(t: TreeInput): void {
     path: string,
     resource: Obj = t.resource,
   ) => {
+    let effectiveRest = tgt.rest;
+    if (
+      tgt.rmType === "ELEMENT" && effectiveRest &&
+      !/^(value|null_flavour|name)(\/|$)/.test(effectiveRest)
+    ) {
+      effectiveRest = `value/${effectiveRest}`;
+    }
+    const elementValueNode = tgt.rmType === "ELEMENT"
+      ? (template.nodes.get(`${tgt.node}/value`) ?? template.resolve(`${tgt.node}/value`)[0])
+      : undefined;
     let targetType: string;
     let isElement = false;
     let valueTypes: string[] | undefined;
-    if (tgt.rest) {
-      const chain = attrChain(tgt.rmType, tgt.rest);
+    if (effectiveRest) {
+      const chain = attrChain(tgt.rmType, effectiveRest, elementValueNode?.rmType);
       targetType = chain[chain.length - 1].type;
     } else if (tgt.rmType === "ELEMENT") {
       isElement = true;
-      const valueNode = template.nodes.get(`${tgt.node}/value`) ??
-        template.resolve(`${tgt.node}/value`)[0];
-      targetType = valueNode?.rmType ?? "DV_TEXT";
-      valueTypes = valueNode?.valueTypes;
+      targetType = elementValueNode?.rmType ?? "DV_TEXT";
+      valueTypes = elementValueNode?.valueTypes;
     } else targetType = tgt.rmType;
-    if (isElement && !tgt.rest && v !== null && typeof v === "object" && !Array.isArray(v)) {
+    if (isElement && !effectiveRest && v !== null && typeof v === "object" && !Array.isArray(v)) {
       const darUrl = "http://hl7.org/fhir/StructureDefinition/data-absent-reason";
       const vo = v as Obj;
       const dar = isExtension(vo) && vo.url === darUrl && typeof vo.valueCode === "string"
@@ -959,7 +1127,7 @@ export function runTree(t: TreeInput): void {
       if (typeof v === "object") {
         return info(r, `object into ${targetType}`, "fc-datatype-unpaired", "warning");
       }
-      writeConst(r, { node: tgt.node, rmType: tgt.rmType, rest: "" }, tgt.rest, v, idx);
+      writeConst(r, { node: tgt.node, rmType: tgt.rmType, rest: "" }, effectiveRest, v, idx);
       return;
     }
     const rmCandidates0 = targetType === "PARTY_PROXY"
@@ -1184,7 +1352,27 @@ export function runTree(t: TreeInput): void {
       hints.terminology = "local";
     }
     const openEhrValueType = isElement ? (valueNode?.rmType ?? "DV_TEXT") : targetType;
-    const cctx = { ...t.codecCtx, hints, dataPath: path };
+    if (
+      targetType === "DV_INTERVAL" && elementValueNode?.rmType &&
+      (elementValueNode.rmType === "DV_COUNT" || elementValueNode.rmType === "DV_QUANTITY")
+    ) {
+      hints.intervalOf = elementValueNode.rmType;
+    }
+    const bundleIdx = t.bundle.findIndex((e) => e.resource === resource);
+    const lexicalValue = t.lexicalDecimals && picked.rm === "DV_QUANTITY"
+      ? lookupLexicalDecimal(
+        t.lexicalDecimals,
+        path,
+        vEff,
+        bundleIdx >= 0 ? bundleIdx : undefined,
+      )
+      : undefined;
+    const cctx = {
+      ...t.codecCtx,
+      hints,
+      dataPath: path,
+      ...(lexicalValue !== undefined ? { lexicalValue } : {}),
+    };
     let res = picked.codec.toOpenEhr(vEff, cctx);
     if (
       !res.ok && t.conceptWithoutCoding === "text" && picked.rm === "DV_CODED_TEXT" &&
@@ -1263,9 +1451,18 @@ export function runTree(t: TreeInput): void {
     try {
       if (isElement) {
         const el = builder.objectOf(ensure(tgt.node, idx));
-        el.value = res.value;
-      } else if (tgt.rest) {
-        const at = reach(tgt.node, tgt.rmType, tgt.rest, idx);
+        const prevRange = el.value?.normal_range;
+        const prevOther = el.value?.other_reference_ranges;
+        el.value = typeof res.value === "object" && res.value !== null &&
+            (prevRange !== undefined || prevOther !== undefined)
+          ? {
+            ...(prevRange !== undefined ? { normal_range: prevRange } : {}),
+            ...(prevOther !== undefined ? { other_reference_ranges: prevOther } : {}),
+            ...(res.value as Obj),
+          }
+          : res.value;
+      } else if (effectiveRest) {
+        const at = reach(tgt.node, tgt.rmType, effectiveRest, idx, elementValueNode?.rmType);
         if (at.parent === undefined) throw new Error("no attribute to write");
         at.parent[at.key!] = res.value;
       } else if (
@@ -1359,7 +1556,11 @@ export function runTree(t: TreeInput): void {
         return info(r, (e as Error).message, "fc-engine-fhir-path", "warning");
       }
       let nodes: unknown[] = sel.nodes.filter((n) => n !== undefined && n !== null);
-      if (r.fhirCondition && !r.manual?.some((m) => m.fhir?.length && !m.openehr?.length)) {
+      if (
+        r.fhirCondition &&
+        !(r.manual && !r.manual.some((m) => m.openehr?.length) &&
+          (kids.get(r.id)?.length ?? 0) === 0)
+      ) {
         const f = filterFhir(r, ctx, nodes, sel.path);
         if (f === undefined) return;
         nodes = f;
@@ -1427,6 +1628,7 @@ export function runTree(t: TreeInput): void {
           resource: ctx.resource,
           oePath: tgt ? [tgt.node, tgt.rest].filter(Boolean).join("/") : ctx.oePath,
           idx: occIdx,
+          parent: ctx,
         };
         for (const c of children) visit(c, child);
       });
@@ -1439,7 +1641,10 @@ export function runTree(t: TreeInput): void {
       return info(r, (e as Error).message, "fc-engine-fhir-path", "warning");
     }
     let nodes: unknown[] = sel.nodes.filter((n) => n !== undefined && n !== null);
-    if (r.fhirCondition && !r.manual?.some((m) => m.fhir?.length && !m.openehr?.length)) {
+    if (
+      r.fhirCondition &&
+      !(r.manual && !r.manual.some((m) => m.openehr?.length) && (kids.get(r.id)?.length ?? 0) === 0)
+    ) {
       const f = filterFhir(r, ctx, nodes, sel.path);
       if (f === undefined) return;
       nodes = f;
@@ -1493,6 +1698,34 @@ export function runTree(t: TreeInput): void {
       }
     }
     const children = kids.get(r.id) ?? [];
+    let partInfo: { prefix: string; rest: string; baseOcc: number } | undefined;
+    const mayWrite = !t.join || !tgt || tgt.node === t.join.path ||
+      tgt.node.startsWith(`${t.join.path}/`);
+    if (tgt && mayWrite && r.participationsFunction) {
+      const pm = /^(.*?(?:other_)?participations)(?:\/(.*))?$/.exec(tgt.rest);
+      if (pm) {
+        const partRest = pm[1];
+        const partLeaf = pm[2];
+        const partPrefix = `${tgt.node}/${partRest}`;
+        if (!ctx.idx.has(partPrefix)) {
+          const partSegs = partRest.split("/").filter(Boolean);
+          const partAttr = partSegs.pop()!;
+          const parentRest = partSegs.join("/");
+          const parentNode = reach(tgt.node, tgt.rmType, parentRest, ctx.idx).obj;
+          const arr = Array.isArray(parentNode?.[partAttr]) ? parentNode[partAttr] as Obj[] : [];
+          const leafKey = partLeaf ? partLeaf.split("/")[0]! : "performer";
+          const matchIdx = arr.findIndex((p) =>
+            (p?.function as Obj | undefined)?.value === r.participationsFunction &&
+            p[leafKey] === undefined
+          );
+          partInfo = {
+            prefix: partPrefix,
+            rest: partRest,
+            baseOcc: matchIdx >= 0 ? matchIdx : arr.length,
+          };
+        }
+      }
+    }
     next.forEach((m, i) => {
       const idx = new Map(ctx.idx);
       // FollowedBy.adoc / recurrence: each of 0..n matches is its own occurrence. A match that
@@ -1511,16 +1744,27 @@ export function runTree(t: TreeInput): void {
           return max === undefined || max === null || max > 1;
         });
         const slot = (repeats.length ? repeats : own).at(-1);
-        if (slot && (next.length > 1 || fan !== undefined)) {
+        if (!r.link && slot && (next.length > 1 || fan !== undefined)) {
           const k = fan === undefined ? i : fan * next.length + i;
           idx.set(slot, (ctx.idx.get(slot) ?? 0) + k);
           ownSet = true;
         }
+        if (partInfo) {
+          idx.set(partInfo.prefix, partInfo.baseOcc + i);
+        }
         if (tgt.rest && next.length > 1) {
+          const restEff = tgt.rmType === "ELEMENT" &&
+              !/^(value|null_flavour|name)(\/|$)/.test(tgt.rest)
+            ? `value/${tgt.rest}`
+            : tgt.rest;
+          const vt = tgt.rmType === "ELEMENT"
+            ? (template.nodes.get(`${tgt.node}/value`) ??
+              template.resolve(`${tgt.node}/value`)[0])?.rmType
+            : undefined;
           let prefix = tgt.node;
-          for (const a of attrChain(tgt.rmType, tgt.rest)) {
+          for (const a of attrChain(tgt.rmType, restEff, vt)) {
             prefix += `/${a.name}`;
-            if (a.list) idx.set(prefix, i);
+            if (a.list && !idx.has(prefix)) idx.set(prefix, i);
           }
         }
       }
@@ -1537,10 +1781,9 @@ export function runTree(t: TreeInput): void {
             if (!fc) return true;
             try {
               return conditionsOf(fc).map(normalise).every((c) => {
-                if (c.operator === "type") return true;
                 // inside `manual`, `$fhirRoot` (or no root) is the node the rule matched
                 if (c.root === "" || c.root === "$fhirRoot") {
-                  return holds(c, observed(c, m.node, m.path));
+                  return holds(c, observed(c, m.node, m.path, m.resource));
                 }
                 return condHolds(c, ctx, m.node, m.path);
               });
@@ -1580,7 +1823,21 @@ export function runTree(t: TreeInput): void {
           // a parent whose target is an ELEMENT also carries the value (openFHIR does the same)
           writeValue(r, tgt, m.node, idx, m.path, m.resource);
         }
-        if (tgt && writes) stampOpenEhr(r, ctx, idx);
+        if (tgt && writes) {
+          stampOpenEhr(r, ctx, idx);
+          if (r.participationsFunction) {
+            const partRest = partInfo?.rest ??
+              /^(.*?(?:other_)?participations)(?:\/(.*))?$/.exec(tgt.rest)?.[1];
+            const partObj = partRest
+              ? reach(tgt.node, tgt.rmType, partRest, idx).obj
+              : /(?:^|\/)(?:other_)?participations$/.test(tgt.node)
+              ? builder.objectOf(ensure(tgt.node, idx))
+              : undefined;
+            if (partObj && typeof partObj === "object") {
+              partObj.function ??= { _type: "DV_TEXT", value: r.participationsFunction };
+            }
+          }
+        }
       } catch (e) {
         info(r, (e as Error).message, "fc-engine-openehr-write", "warning");
       }
@@ -1594,6 +1851,7 @@ export function runTree(t: TreeInput): void {
         resource: m.resource,
         oePath: tgt ? [tgt.node, tgt.rest].filter(Boolean).join("/") : ctx.oePath,
         idx,
+        parent: ctx,
         ...(fan !== undefined ? { fan } : {}),
       };
       for (const c of children) visit(c, child);

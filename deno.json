@@ -14,6 +14,7 @@
     "ehrtslib": "https://cdn.jsdelivr.net/gh/ErikSundvall/ehrtslib@v0.23/mod.ts",
     "fhirpath": "npm:fhirpath@4",
     "fhirpath/fhir-context/r4": "npm:fhirpath@4/fhir-context/r4/index.js",
+    "fhirpath/fhir-context/r5": "npm:fhirpath@4/fhir-context/r5/index.js",
     "fast-xml-parser": "npm:fast-xml-parser@^5.11.2",
     "yaml": "npm:yaml@^2.3.4",
     "fflate": "npm:fflate@^0.8.2",

@@ -490,6 +490,12 @@ export interface EngineOptions extends CompileOptions, ParseOptions {
    * `omit` (spec default) or `openfhir` (`compat`).
    */
   instructionDefaults?: "omit" | "openfhir";
+  /**
+   * D150 (toOpenEhr): derive `DV_QUANTITY.precision` from lexical decimal digits (e.g. `12.30` → 2).
+   * `omit` (spec default): leave `precision` unset (`DV_QUANTITY.adoc` does not map it).
+   * `lexical`: populate `precision` from lexical numeric value / `decimalPrecision`.
+   */
+  quantityPrecision?: "omit" | "lexical";
   /** D16 (edge adapter only) */
   flatDialect?: "ehrbase" | "ehrtslib";
   /**
@@ -555,7 +561,7 @@ export type ToFhir = (
 ) => ToFhirResult;
 
 export type ToOpenEhr = (
-  input: FhirBundle | FhirResource,
+  input: FhirBundle | FhirResource | string,
   program: CompiledProgram,
   template: OpenEhrTemplateIndex,
   options?: EngineOptions,
@@ -568,7 +574,7 @@ export type ToFhirAsync = (
 ) => Promise<ToFhirResult>;
 
 export type ToOpenEhrAsync = (
-  input: FhirBundle | FhirResource,
+  input: FhirBundle | FhirResource | string,
   program: CompiledProgram,
   template: OpenEhrTemplateIndex,
   options?: EngineOptions,
@@ -673,7 +679,8 @@ export type EngineProfileKeys =
   | "identifierAssignerFormat"
   | "quantityUnitsDisplayName"
   | "partyIdentifiedExternalRef"
-  | "instructionDefaults";
+  | "instructionDefaults"
+  | "quantityPrecision";
 
 export type EngineProfileDefaults = Required<Pick<EngineOptions, EngineProfileKeys>>;
 
@@ -872,6 +879,8 @@ export const SPEC_DEFAULTS: EngineProfileDefaults = {
   partyIdentifiedExternalRef: "spec",
   // D149: no placeholder defaults on unmapped INSTRUCTION fields
   instructionDefaults: "omit",
+  // D150: leave DV_QUANTITY.precision unset by default (spec DV_QUANTITY.adoc)
+  quantityPrecision: "omit",
 };
 
 /**
@@ -1036,6 +1045,8 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   partyIdentifiedExternalRef: "fallback",
   // D149: KDS_laborauftrag INSTRUCTION placeholder defaults (<none>, R1, /.*/)
   instructionDefaults: "openfhir",
+  // D150: openFHIR goldens omit DV_QUANTITY.precision
+  quantityPrecision: "omit",
 };
 
 /** Profile constants for `options.profile`. */

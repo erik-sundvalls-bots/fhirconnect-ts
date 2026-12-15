@@ -8,6 +8,7 @@
  */
 import type { Diagnostic } from "@fhirconnect/model";
 import type { CompiledProgram, CompiledRule } from "@fhirconnect/compile";
+import { extractLexicalDecimals } from "@fhirconnect/datatypes";
 import { createSource } from "@fhirconnect/fhir";
 import {
   type CanonicalJson,
@@ -145,15 +146,29 @@ export function toOpenEhrSlice(
 ): ToOpenEhrSliceResult {
   const profile = defaultsFor(options.profile);
   const opt = { ...profile, ...stripUndefined(options) };
-  const src = createSource(opt.fhirVersion);
+  const rawJson = typeof input === "string" ? input : undefined;
+  let parsedInput = input;
+  if (rawJson !== undefined) {
+    try {
+      parsedInput = JSON.parse(rawJson);
+    } catch (e) {
+      return {
+        diagnostics: [diag("fc-invalid-json", (e as Error).message)],
+      };
+    }
+  }
+  const lexicalDecimals = rawJson !== undefined && opt.quantityPrecision === "lexical"
+    ? extractLexicalDecimals(rawJson)
+    : undefined;
+  const src = createSource(options.fhirVersion ?? program.fhirVersion ?? opt.fhirVersion);
   const type = resourceTypeOf(program);
-  let resource = pickResource(input, type);
+  let resource = pickResource(parsedInput, type);
   const diagnostics: Diagnostic[] = [];
   if (!resource) {
     // openFHIR: an empty Bundle (e.g. inactive Patient filtered in toFhir) still yields a
     // composition of template defaults only.
-    const emptyBundle = (input as { resourceType?: string })?.resourceType === "Bundle" &&
-      entriesOf(input).length === 0;
+    const emptyBundle = (parsedInput as { resourceType?: string })?.resourceType === "Bundle" &&
+      entriesOf(parsedInput).length === 0;
     if (!emptyBundle) {
       return {
         diagnostics: [diag("fc-no-resource", "input has no FHIR resource to convert")],
@@ -200,14 +215,16 @@ export function toOpenEhrSlice(
     omitQuantityUnitsDisplayName: opt.quantityUnitsDisplayName === "omit",
     partyIdentifiedExternalRefFallback: opt.partyIdentifiedExternalRef === "fallback",
     dateOnlyMidnight: opt.dateOnlyDateTime === "midnight",
+    quantityPrecision: opt.quantityPrecision,
   };
   const common = {
     program,
     template,
     builder,
     src,
-    bundle: entriesOf(input),
+    bundle: entriesOf(parsedInput),
     codecCtx: ctx,
+    lexicalDecimals,
     terminologies: options.terminologies,
     textWithoutDisplay: opt.textWithoutDisplay,
     codeTerminology: opt.codeTerminology,
@@ -231,41 +248,67 @@ export function toOpenEhrSlice(
   // (spec HierarchyMappings), so every further resource of the start type becomes the next
   // occurrence of the split path; composition-level fields keep the first resource's values.
   // Unique form (D63): within one resource, dosages that differ on unique paths get their own event.
-  const split = (program.splits ?? []).find((x) => !x.id.includes(">") && x.openehrPath);
-  const same = split && type && type !== "Bundle"
-    ? entriesOf(input).map((e) => e.resource).filter((r) => r.resourceType === type)
+  const allSplits = (program.splits ?? []).filter((x) => x.openehrPath);
+  const multiSplit = allSplits.find((x) => !x.id.includes(">")) ??
+    allSplits.find((x) => !x.fhirWith);
+  const same = multiSplit && type && type !== "Bundle"
+    ? entriesOf(parsedInput).map((e) => e.resource).filter((r) => r.resourceType === type)
     : [];
-  if (split && same.length > 1 && same.includes(resource)) {
-    const ordered = [resource, ...same.filter((r) => r !== resource)];
-    ordered.forEach((r, k) =>
-      runTree({
-        ...common,
+  let runs: { resource: typeof resource; join?: { path: string; index: number } }[] =
+    multiSplit && same.length > 1 && same.includes(resource)
+      ? [resource, ...same.filter((r) => r !== resource)].map((r, k) => ({
         resource: r,
-        ...(k === 0 ? {} : { join: { path: split.openehrPath.replace(/\/+$/, ""), index: k } }),
-      })
-    );
-  } else if (
-    split && opt.uniqueSplit === "group" && split.openehrUnique && split.openehrUnique.length > 0 &&
-    (split.openehrCreate === "event" || split.openehrCreate === undefined)
-  ) {
-    const eventPath = (split.openehrCreatePath ?? split.openehrPath).replace(/\/+$/, "");
-    const tail = fhirWithTail(split.fhirWith, type ?? String(resource.resourceType));
-    const arr = tail ? (resource[tail.split(".")[0]!] as unknown) : undefined;
-    const dosages = Array.isArray(arr) ? arr as Record<string, unknown>[] : [];
-    if (dosages.length <= 1 || !tail) {
-      runTree({ ...common, resource });
-    } else {
-      const groups = groupByUnique(dosages, (d) => uniqueKey(d, split.openehrUnique!));
+        ...(k === 0
+          ? {}
+          : { join: { path: multiSplit.openehrPath.replace(/\/+$/, ""), index: k } }),
+      }))
+      : [{ resource }];
+
+  for (const s of allSplits) {
+    const hasUnique = Boolean(s.openehrUnique && s.openehrUnique.length > 0);
+    const wantsSplit = hasUnique ? opt.uniqueSplit === "group" : Boolean(s.openehrCreate);
+    if (!wantsSplit || !s.fhirWith) continue;
+    const eventPath = (s.openehrCreatePath ?? s.openehrPath).replace(/\/+$/, "");
+    let nextSamePathIdx = 1;
+    const nextRuns: typeof runs = [];
+    for (const run of runs) {
+      const tail = fhirWithTail(s.fhirWith, type ?? String(run.resource.resourceType));
+      const arr = tail ? (run.resource[tail.split(".")[0]!] as unknown) : undefined;
+      const items = Array.isArray(arr) ? arr as Record<string, unknown>[] : [];
+      if (items.length <= 1 || !tail) {
+        if (run.join?.path === eventPath) {
+          nextRuns.push({
+            resource: run.resource,
+            join: { path: eventPath, index: nextSamePathIdx++ },
+          });
+        } else {
+          nextRuns.push(run);
+        }
+        continue;
+      }
+      const groups = hasUnique
+        ? groupByUnique(items, (d) => uniqueKey(d, s.openehrUnique!))
+        : items.map((d) => [d]);
       groups.forEach((g, k) => {
-        const sliced = withArraySlice(resource, tail, g);
-        runTree({
-          ...common,
-          resource: sliced,
-          ...(k === 0 ? {} : { join: { path: eventPath, index: k } }),
-        });
+        const sliced = withArraySlice(run.resource, tail, g);
+        let join = run.join;
+        if (k === 0) {
+          if (join?.path === eventPath) {
+            join = { path: eventPath, index: nextSamePathIdx++ };
+          }
+        } else {
+          const idx = !run.join || run.join.path === eventPath ? nextSamePathIdx++ : k;
+          join = { path: eventPath, index: idx };
+        }
+        nextRuns.push({ resource: sliced, ...(join ? { join } : {}) });
       });
     }
-  } else runTree({ ...common, resource });
+    runs = nextRuns;
+  }
+
+  for (const run of runs) {
+    runTree({ ...common, ...run });
+  }
   // Manual / condition stamps can attach defining_code after a DV_TEXT leaf write; the RM
   // only allows defining_code on DV_CODED_TEXT (Diagnose / Laborauftrag).
   upgradeTextWithCode(builder.root);

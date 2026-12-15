@@ -296,3 +296,78 @@ Deno.test("isRequired checks R4 min cardinality along a FHIR path", async () => 
   assertEquals(m.isRequired?.("Composition", "section.text"), false);
   assertEquals(m.isRequired?.("Observation", "Observation"), false);
 });
+
+Deno.test("#69: R4B and R5 element tables, integer64 primitive, Builder, and FHIRPath R5 context", async () => {
+  const { isPrimitive } = await import("./tables.ts");
+  assertEquals(isPrimitive("integer64", "R4"), false);
+  assertEquals(isPrimitive("integer64", "R5"), true);
+
+  const r4b = await loadFhirModel({
+    fhirVersion: "R4B",
+    resourceTypes: [
+      "Bundle",
+      "AdministrableProductDefinition",
+      "Citation",
+      "Ingredient",
+      "SubscriptionStatus",
+    ],
+  });
+  const b4b = r4b.builder({ idStrategy: "none" });
+  const ing = b4b.create("Ingredient");
+  b4b.set(ing, "status", "active");
+  b4b.set(ing, "role.coding[0].code", "100000072072");
+  b4b.set(ing, "substance.code.concept.coding[0].code", "387207008");
+  const bun = b4b.create("Bundle");
+  b4b.set(bun, "type", "collection");
+  b4b.set(bun, "issues.issue[0].severity", "information");
+  assertEquals(
+    b4b.resources()[0],
+    {
+      resourceType: "Ingredient",
+      status: "active",
+      role: { coding: [{ code: "100000072072" }] },
+      substance: { code: { concept: { coding: [{ code: "387207008" }] } } },
+    } as unknown as ReturnType<typeof b4b.resources>[0],
+  );
+  assertEquals(
+    ((b4b.resources()[1] as unknown as Record<string, unknown>).issues as { issue: unknown[] })
+      .issue.length,
+    1,
+  );
+
+  const r5 = await loadFhirModel({
+    fhirVersion: "R5",
+    resourceTypes: ["Observation", "Condition", "MedicationRequest", "DiagnosticReport", "Bundle"],
+  });
+  assertEquals(r5.isRequired?.("Observation", "triggeredBy.observation"), false);
+  assertEquals(r5.isRequired?.("Observation", "status"), true);
+  assertEquals(r5.isRequired?.("MedicationRequest", "medication"), true);
+  const b5 = r5.builder({ idStrategy: "none" });
+  const obs5 = b5.create("Observation");
+  b5.set(obs5, "status", "final");
+  b5.set(obs5, "triggeredBy[0].type", "reflex");
+  b5.set(obs5, "triggeredBy[0].observation.reference", "Observation/prev");
+  const cond5 = b5.create("Condition");
+  b5.set(cond5, "participant[0].actor.reference", "Practitioner/p1");
+  const mr5 = b5.create("MedicationRequest");
+  b5.set(mr5, "status", "active");
+  b5.set(mr5, "medication.concept.coding[0].code", "372687004");
+  const dr5 = b5.create("DiagnosticReport");
+  b5.set(dr5, "status", "final");
+  b5.set(dr5, "note[0].text", "Reviewed");
+
+  const src5 = createSource("R5");
+  assertEquals(src5.select(b5.resources()[0], "triggeredBy.type", "Observation"), ["reflex"]);
+  assertEquals(
+    src5.select(b5.resources()[1], "participant.actor.reference", "Condition"),
+    ["Practitioner/p1"],
+  );
+  assertEquals(
+    src5.select(b5.resources()[2], "medication.concept.coding.code", "MedicationRequest"),
+    ["372687004"],
+  );
+  assertEquals(
+    src5.select(b5.resources()[3], "note.text", "DiagnosticReport"),
+    ["Reviewed"],
+  );
+});

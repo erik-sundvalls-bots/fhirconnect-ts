@@ -1,6 +1,8 @@
 /** DV_IDENTIFIER, DV_URI, DV_EHR_URI, PARTY_IDENTIFIED, NULL_FLAVOUR (R10, R11). */
 import type { Diagnostic } from "@fhirconnect/model";
 import type { Codec } from "./types.ts";
+import { intervalPeriod } from "./structured.ts";
+import { codedTextCodeableConcept, textCodeableConcept } from "./text.ts";
 import { clean, diag, failWith, isRec, lossy, notObject, ok, type Rec, str } from "./util.ts";
 
 const typeToCoding = (t: string): Rec => {
@@ -453,11 +455,20 @@ export const participationBackbone: Codec<Rec, Rec> = {
     if (!isRec(o)) return notObject(ctx, "PARTICIPATION");
     const diags: Diagnostic[] = [];
     const out: Rec = {};
-    if (isRec(o.function) && str(o.function.value) !== undefined) {
-      out.function = { text: o.function.value };
-    }
-    if (isRec(o.mode) && str(o.mode.value) !== undefined) {
-      out.mode = { text: o.mode.value };
+    for (const k of ["function", "mode"] as const) {
+      const val = o[k];
+      if (!isRec(val)) continue;
+      if (isRec(val.defining_code)) {
+        const r = codedTextCodeableConcept.toFhir(val, ctx);
+        diags.push(...r.diagnostics);
+        if (!r.ok) return { ok: false, diagnostics: diags };
+        out[k] = r.value;
+      } else if (str(val.value) !== undefined) {
+        const r = textCodeableConcept.toFhir(val, ctx);
+        diags.push(...r.diagnostics);
+        if (!r.ok) return { ok: false, diagnostics: diags };
+        out[k] = r.value;
+      }
     }
     if (isRec(o.performer)) {
       const t = str(o.performer._type) ?? "PARTY_IDENTIFIED";
@@ -471,9 +482,25 @@ export const participationBackbone: Codec<Rec, Rec> = {
       if (!r.ok) return { ok: false, diagnostics: diags };
       out.performer = r.value;
     }
-    if (o.time !== undefined) diags.push(lossy(ctx, "R11", "`time`"));
+    if (o.time !== undefined && o.time !== null) {
+      if (isRec(o.time)) {
+        const r = intervalPeriod.toFhir(o.time, { ...ctx, intervalOf: "DV_DATE_TIME" });
+        if (r.ok) {
+          diags.push(...r.diagnostics);
+          out.period = r.value;
+        } else {
+          diags.push(lossy(ctx, "R11", "`time`"));
+        }
+      } else {
+        diags.push(lossy(ctx, "R11", "`time`"));
+      }
+    }
     if (Object.keys(out).length === 0) {
-      return failWith("fc-datatype-invalid", "PARTICIPATION without function/mode/performer", ctx);
+      return failWith(
+        "fc-datatype-invalid",
+        "PARTICIPATION without function/mode/performer/time",
+        ctx,
+      );
     }
     return ok(out, diags);
   },
@@ -481,24 +508,53 @@ export const participationBackbone: Codec<Rec, Rec> = {
     if (!isRec(f)) return notObject(ctx, "BackboneElement");
     const diags: Diagnostic[] = [];
     const out: Rec = { _type: "PARTICIPATION" };
-    if (isRec(f.function) && str(f.function.text) !== undefined) {
-      out.function = { _type: "DV_TEXT", value: f.function.text };
+    for (const k of ["function", "mode"] as const) {
+      const val = f[k];
+      if (!isRec(val)) continue;
+      if (Array.isArray(val.coding) && val.coding.length > 0) {
+        const r = codedTextCodeableConcept.toOpenEhr(val, ctx);
+        diags.push(...r.diagnostics);
+        if (!r.ok) return { ok: false, diagnostics: diags };
+        out[k] = r.value;
+      } else if (str(val.text) !== undefined) {
+        out[k] = { _type: "DV_TEXT", value: val.text };
+      }
     }
-    if (isRec(f.mode) && str(f.mode.text) !== undefined) {
-      out.mode = { _type: "DV_TEXT", value: f.mode.text };
-    }
-    if (isRec(f.performer)) {
-      const r = partyIdentifiedReference.toOpenEhr(f.performer, ctx);
-      diags.push(...r.diagnostics);
-      if (r.ok) out.performer = r.value;
-      else if (Object.keys(f.performer).length === 0) {
+    const perf = isRec(f.performer)
+      ? f.performer
+      : isRec(f.actor)
+      ? f.actor
+      : isRec(f.individual)
+      ? f.individual
+      : undefined;
+    if (perf) {
+      const codec = ctx.hints?.partyType === "PARTY_RELATED"
+        ? partyRelatedReference
+        : partyIdentifiedReference;
+      const r = codec.toOpenEhr(perf, ctx);
+      if (r.ok) {
+        diags.push(...r.diagnostics);
+        out.performer = r.value;
+      } else if (Object.keys(perf).length === 0) {
         out.performer = { _type: "PARTY_SELF" };
-      } else return { ok: false, diagnostics: diags };
+      } else {
+        diags.push(...r.diagnostics);
+        return { ok: false, diagnostics: diags };
+      }
     }
-    if (out.function === undefined && out.mode === undefined && out.performer === undefined) {
+    if (isRec(f.period)) {
+      const r = intervalPeriod.toOpenEhr(f.period, { ...ctx, intervalOf: "DV_DATE_TIME" });
+      diags.push(...r.diagnostics);
+      if (!r.ok) return { ok: false, diagnostics: diags };
+      out.time = r.value;
+    }
+    if (
+      out.function === undefined && out.mode === undefined &&
+      out.performer === undefined && out.time === undefined
+    ) {
       return failWith(
         "fc-datatype-invalid",
-        "participation BackboneElement without function/mode/performer",
+        "participation BackboneElement without function/mode/performer/period",
         ctx,
       );
     }

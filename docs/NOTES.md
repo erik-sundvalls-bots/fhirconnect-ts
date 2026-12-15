@@ -219,10 +219,11 @@ Published model/context schemas (`FHIRconnect-spec/modules/ROOT/attachments/*.sc
 | D147 | `Quantity.unit` → `DV_QUANTITY.units_display_name` when distinct from `code` | copy `unit` to `units_display_name` (`Quantity.adoc`) | omits `units_display_name` [observed: NEWS2] | (omitted: BUSL) | ? | NEWS2 | `quantityUnitsDisplayName: 'copy'` (spec default) or `'omit'` (`compat`) |
 | D148 | `PARTY_IDENTIFIED.external_ref.id` fallback when `identifiers[0].id` is absent | fail invalid identifier (keep `name` if present) | falls back to `external_ref.id.value` with `identifiers[0].issuer`/`assigner` as `system` (FLAT `identifiers_assigner:0` + `id`) [observed: simple-blood-pressure] | (omitted: BUSL) | ? | simple-blood-pressure | `partyIdentifiedExternalRef: 'spec'` (default) or `'fallback'` (`compat`) |
 | D149 | Unmapped `INSTRUCTION` placeholder defaults | omit unmapped RM attributes (`Defaults.adoc`) | stamps `narrative: DV_TEXT("<none>")`, `activities[].action_archetype_id: "/.*/"`, `activities[].timing: DV_PARSABLE("R1", "timing")` [observed: KDS Laborauftrag] | (omitted: BUSL) | ? | KDS Laborauftrag | `instructionDefaults: 'omit'` (spec default) or `'openfhir'` (`compat`) |
+| D150 | `DV_QUANTITY.precision` from FHIR Quantity decimals | omit (`DV_QUANTITY.adoc` leaves `precision` unmapped; JS `JSON.parse` drops trailing zeros) | omits `precision` | (omitted: BUSL) | ? | general | `quantityPrecision: 'omit'` (spec and compat) or `'lexical'` (derive from decimal representation / `extractLexicalDecimals`) |
 
 Rows with "?" for dotnet-fhirconnect are unknown: it covers one archetype only (see §3.4).
 
-D46–D59 reserved. **D64–D129** are taken. **D130–D139** are reserved for the lowest-context round (lab / Medikationseintrag / interoplab). **D140–D149** are taken (note D142 folded into D98). **Next free id is D150** (or the first unused id in D130–D139).
+D46–D59 reserved. **D64–D129** are taken. **D130–D139** are reserved for the lowest-context round (lab / Medikationseintrag / interoplab). **D140–D150** are taken (note D142 folded into D98). **Next free id is D151** (or the first unused id in D130–D139).
 
 ### Fixture-patches (re-sync list)
 

@@ -19,6 +19,7 @@ import {
   FhirError,
   type FhirModelEx,
   normalizeFhirpathType,
+  splitParentSteps,
 } from "@fhirconnect/fhir";
 import { serialization } from "ehrtslib";
 import {
@@ -34,7 +35,7 @@ import {
   type EngineOptions,
   type ToFhirResult,
 } from "./types.ts";
-import { linksOnCanonical, type LinkSpec, readLinkToReference } from "./link.ts";
+import { linksOnCanonical, type LinkSpec, readLinksToReferences } from "./link.ts";
 import { syncResult } from "./terminology.ts";
 import { extractMappingCode, type MappingCodeRule, resolveMappingCode } from "./mappingcodes.ts";
 import { groupByUnique, uniqueKey } from "./unique_split.ts";
@@ -55,12 +56,82 @@ type Rule = CompiledRule & {
   withType?: string;
   link?: unknown;
   mappingCode?: string;
+  participationsFunction?: string;
   slotArchetype?: string;
   referenceResourceType?: string;
   fhirCondition?: unknown;
   openehrCondition?: unknown;
   hierarchy?: unknown;
 };
+
+/** Pop `up` FHIRPath element steps (preserving `.where(...)`/`.ofType(...)` attached to their segment). */
+function popFhirSteps(base: string, up: number): string {
+  const rawSegs: string[] = [];
+  let buf = "", depth = 0, q = "";
+  for (const ch of base) {
+    if (q) {
+      buf += ch;
+      if (ch === q) q = "";
+    } else if (ch === "'" || ch === '"') {
+      q = ch;
+      buf += ch;
+    } else if (ch === "(") {
+      depth++;
+      buf += ch;
+    } else if (ch === ")") {
+      depth = Math.max(0, depth - 1);
+      buf += ch;
+    } else if (ch === "." && depth === 0) {
+      if (buf) rawSegs.push(buf);
+      buf = "";
+    } else {
+      buf += ch;
+    }
+  }
+  if (buf) rawSegs.push(buf);
+  const grouped: string[] = [];
+  for (const s of rawSegs) {
+    if (/^(?:where|ofType|as|first)\s*\(/.test(s) && grouped.length > 0) {
+      grouped[grouped.length - 1] += `.${s}`;
+    } else {
+      grouped.push(s);
+    }
+  }
+  const keep = Math.max(1, grouped.length - up);
+  return grouped.slice(0, keep).join(".");
+}
+
+/** Pop `^` / `..` segments from an openEHR archetype path. */
+function popOpenEhrCaret(base: string, rel: string): string {
+  const splitSegs = (p: string): string[] => {
+    const out: string[] = [];
+    let b = "", d = 0, q = "";
+    for (const ch of p) {
+      if (q) {
+        if (ch === q) q = "";
+      } else if (ch === "'" || ch === '"') q = ch;
+      else if (ch === "[") d++;
+      else if (ch === "]") d = Math.max(0, d - 1);
+      else if (ch === "/" && d === 0) {
+        if (b) out.push(b);
+        b = "";
+        continue;
+      }
+      b += ch;
+    }
+    if (b) out.push(b);
+    return out;
+  };
+  const out = base && base !== "/" ? splitSegs(base) : [];
+  for (const s of splitSegs(rel)) {
+    if (s === "^" || s === "..") {
+      if (out.length > 0) out.pop();
+    } else {
+      out.push(s);
+    }
+  }
+  return out.length ? "/" + out.join("/") : "/";
+}
 
 /** Target resource type of a program: first segment of the FHIR paths of its rules. */
 export function resourceTypeOf(program: CompiledProgram): string | undefined {
@@ -393,7 +464,7 @@ export function runToFhir(
       };
     }
     if (nested.length && all.length > 0) {
-      // owner of a nested split: the `reference` rule around the slot rule that entered the model
+      // owner of a nested split: the `reference` rule (or direct slotArchetype rule) that entered the model
       const byIdAll = new Map((program.rules as Rule[]).map((r) => [r.id, r]));
       const ownerRef = (id: string): string | undefined => {
         for (let p = byIdAll.get(id); p; p = p.parent ? byIdAll.get(p.parent) : undefined) {
@@ -402,24 +473,33 @@ export function runToFhir(
         return undefined;
       };
       const ownerOfSplit = new Map(
-        nested.map((x) => [x, ownerRef(x.id.slice(0, x.id.lastIndexOf(">")))]),
+        nested.map((x) => [x, x.slotRuleId ?? ownerRef(x.id.slice(0, x.id.lastIndexOf(">")))]),
       );
       const owners = new Set([...ownerOfSplit.values()].filter((x): x is string => !!x));
+      const uniqueMode = options.uniqueSplit ?? defaults.uniqueSplit;
       const shared: { res?: unknown } = {};
       let first = true;
       for (const x of nested) {
         const owner = ownerOfSplit.get(x);
         if (!owner) continue;
-        for (const n of source.select(x.openehrPath)) {
-          const nestedPass = { owner, owners, first, res: shared.res };
+        const isRefOwner = !!byIdAll.get(owner)?.referenceResourceType;
+        const useUnique = uniqueMode === "group" && x.fhirUnique && x.fhirUnique.length > 0;
+        const xNodes = [...source.select(x.openehrPath)];
+        const xGroups = useUnique
+          ? groupByUnique(xNodes, (n) => uniqueKey(asCanonical(n), x.fhirUnique!))
+          : xNodes.map((n) => [n]);
+        for (const g of xGroups) {
+          const nestedPass = isRefOwner ? { owner, owners, first, res: shared.res } : undefined;
           const r = runToFhir(fhir, composition, program, options, {
             b,
             all,
-            keep: [n.path],
-            nested: nestedPass,
+            keep: g.map((n) => n.path),
+            ...(nestedPass ? { nested: nestedPass } : {}),
           });
-          shared.res = nestedPass.res;
-          first = false;
+          if (nestedPass) {
+            shared.res = nestedPass.res;
+            first = false;
+          }
           diagnostics.push(...r.diagnostics);
         }
       }
@@ -566,8 +646,107 @@ export function runToFhir(
     }
     return h;
   };
+  const resolvedFhir = new Map<string, string>();
+  const resolvedOpen = new Map<string, { path: string; nodes: OpenEhrValue[] }>();
+  const allowedPartOccs = new Map<string, number[][]>();
+  const resolveRulePaths = (r: Rule): { fhirPath: string; openehrPath: string } => {
+    let fp = r.fhirPath;
+    if (fp.startsWith("^")) {
+      const { up, rest } = splitParentSteps(fp);
+      const parentBase = r.parent
+        ? (resolvedFhir.get(r.parent) ?? byId.get(r.parent)?.fhirPath ?? resourceType)
+        : resourceType;
+      const popped = popFhirSteps(parentBase, up);
+      fp = rest ? `${popped}.${rest}` : popped;
+    }
+    resolvedFhir.set(r.id, fp);
+    let op = r.openehrPath;
+    if (op.startsWith("^")) {
+      const parentBase = r.parent
+        ? (resolvedOpen.get(r.parent)?.path ?? byId.get(r.parent)?.openehrPath ?? "/")
+        : "/";
+      op = popOpenEhrCaret(parentBase, op);
+    }
+    return { fhirPath: fp, openehrPath: op };
+  };
+  const selectRule = (r: Rule, effOpen: string): OpenEhrValue[] => {
+    let nodes: OpenEhrValue[];
+    if (r.openehrPath.startsWith("^") && r.parent) {
+      const parentNodes = resolvedOpen.get(r.parent)?.nodes ?? [];
+      const dotDotPath = r.openehrPath.replace(/\^/g, "..");
+      const relNodes = parentNodes.flatMap((pn) => {
+        try {
+          return [...source.select(dotDotPath, pn)].filter((n) => {
+            if (!pass || (pass.nested && !inSplit)) return true;
+            const own = pass.all.find((o) => under(n.path, o));
+            return !own || pass.keep.some((k) => under(n.path, k));
+          });
+        } catch {
+          return [];
+        }
+      });
+      nodes = relNodes.length > 0 ? relNodes : select(effOpen);
+    } else {
+      nodes = select(effOpen);
+    }
+    const oeRes = r.openehrResolution as
+      | { kind?: string; nodes?: { path: string; rmType: string }[]; remainder?: string }
+      | undefined;
+    if (
+      nodes.length === 0 && oeRes?.kind === "attribute" &&
+      oeRes.nodes?.[0]?.rmType === "ELEMENT" && oeRes.remainder &&
+      !/^(value|null_flavour|name)(\/|$)/.test(oeRes.remainder)
+    ) {
+      nodes = select(`${oeRes.nodes[0].path}/value/${oeRes.remainder}`);
+    }
+    // Filter by ancestor participationsFunction (if any)
+    for (
+      let p = r.parent ? byId.get(r.parent) : undefined;
+      p;
+      p = p.parent ? byId.get(p.parent) : undefined
+    ) {
+      const allowed = allowedPartOccs.get(p.id);
+      if (allowed) {
+        nodes = nodes.filter((n) =>
+          allowed.some((pref) =>
+            pref.length <= n.path.occurrence.length &&
+            pref.every((x, i) => n.path.occurrence[i] === x)
+          )
+        );
+        break;
+      }
+    }
+    if (r.participationsFunction) {
+      const pm = /^(.*?(?:other_)?participations)\/(.+)$/.exec(effOpen);
+      if (pm) {
+        const partNodes = select(pm[1]).filter((pn) => {
+          const c = canonicalValue(pn);
+          const fn = (c?.function as Obj | undefined)?.value;
+          return typeof fn === "string" && fn === r.participationsFunction;
+        });
+        const partOccs = partNodes.map((pn) => pn.path.occurrence);
+        nodes = nodes.filter((n) =>
+          partOccs.some((pref) =>
+            pref.length <= n.path.occurrence.length &&
+            pref.every((x, i) => n.path.occurrence[i] === x)
+          )
+        );
+        allowedPartOccs.set(r.id, partOccs);
+      } else {
+        nodes = nodes.filter((n) => {
+          const c = canonicalValue(n);
+          const fn = (c?.function as Obj | undefined)?.value;
+          return typeof fn === "string" && fn === r.participationsFunction;
+        });
+        allowedPartOccs.set(r.id, nodes.map((n) => n.path.occurrence));
+      }
+    }
+    resolvedOpen.set(r.id, { path: effOpen, nodes });
+    return nodes;
+  };
   /** FHIR path of a rule relative to the resource it writes into */
-  const relOf = (r: Rule) => rel(r.fhirPath, ownerOf(r)?.referenceResourceType ?? resourceType);
+  const relOf = (r: Rule) =>
+    rel(resolvedFhir.get(r.id) ?? r.fhirPath, ownerOf(r)?.referenceResourceType ?? resourceType);
   /**
    * D69: topmost ancestor (or self) whose relative FHIR path equals `head` or `head.…`.
    * Sibling families (dosageRoute vs dosage slot) get distinct ids.
@@ -670,7 +849,7 @@ export function runToFhir(
     );
   };
 
-  /** nearest enclosing split owner (`reference` rule) of a rule, for nested split passes */
+  /** nearest enclosing split owner (`reference` or direct `slotArchetype` rule) of a rule, for nested split passes */
   const splitOwnerOf = (r: Rule): string | undefined => {
     for (let p: Rule | undefined = r; p; p = p.parent ? byId.get(p.parent) : undefined) {
       if (pass?.nested?.owners.has(p.id)) return p.id;
@@ -679,6 +858,7 @@ export function runToFhir(
   };
   for (const r of program.rules as Rule[]) {
     if (r.direction === "fhir->openehr") continue;
+    const { openehrPath: effOpen } = resolveRulePaths(r);
     if (pass?.nested) {
       const o = splitOwnerOf(r);
       if (o ? o !== pass.nested.owner : !pass.nested.first) continue;
@@ -702,7 +882,8 @@ export function runToFhir(
     }
     const inherited = r.parent ? stamps.get(r.parent) ?? [] : [];
     if (inherited.length) stamps.set(r.id, inherited);
-    if (r.openehrCondition || (r.fhirCondition && !r.manual)) {
+    const hasManualFhir = !r.manual || r.manual.some((m) => m.fhir?.length);
+    if (r.openehrCondition || (r.fhirCondition && hasManualFhir)) {
       try {
         if (r.openehrCondition && !openehrOk(r)) {
           skipped.add(r.id);
@@ -710,7 +891,7 @@ export function runToFhir(
         }
         const own: { prefix: string; where: string }[] = [];
         for (
-          const c of r.fhirCondition && !r.manual
+          const c of r.fhirCondition && hasManualFhir
             ? conditionsOf(r.fhirCondition).map(normalise)
             : []
         ) {
@@ -751,12 +932,12 @@ export function runToFhir(
         });
         continue;
       }
-      const selected = r.openehrPath ? select(r.openehrPath) : [];
+      const selected = effOpen ? selectRule(r, effOpen) : [];
       const codeName = extractMappingCode(String(r.mappingCode)).code;
       // Leaf rules skip quietly when the openEHR path matches nothing. generateNarrative (and
       // other codes that read the FHIR side) still run once with an empty node list.
       const needsOpenEhr = codeName !== "generateNarrative";
-      if (needsOpenEhr && r.openehrPath && selected.length === 0) continue;
+      if (needsOpenEhr && effOpen && selected.length === 0) continue;
       const passes = selected.length > 0 ? selected : [undefined];
       const stampMode = options.mappingCodeFhirStamp ?? defaults.mappingCodeFhirStamp;
       const selectRel = (path: string, from?: OpenEhrValue) =>
@@ -872,9 +1053,10 @@ export function runToFhir(
       continue;
     }
     if (r.link) {
-      if (!r.openehrPath) continue;
+      if (!effOpen) continue;
       const spec = r.link as LinkSpec;
-      const found = select(r.openehrPath);
+      const linkSelectPath = effOpen.replace(/\/links$/, "") || "/";
+      const found = selectRule(r, linkSelectPath);
       if (found.length === 0) continue;
       const all = options.occurrences === "first" ? found.slice(0, 1) : found;
       const bundleMid = finish(b.bundle("collection"), pruneShells);
@@ -884,23 +1066,24 @@ export function runToFhir(
         let links = linksOnCanonical(canon);
         const absPath = node.path.path;
         if (links.length === 0 && absPath.endsWith("/links")) {
-          const parent = select(absPath.replace(/\/links$/, ""));
+          const parent = select(absPath.replace(/\/links$/, "") || "/");
           if (parent[0]) links = linksOnCanonical(canonicalValue(parent[0]));
         }
-        const ref = readLinkToReference(links, spec, bundleMid, cctx(r.openehrPath));
-        if (!ref) continue;
-        try {
-          const h = b.ensure(handleFor(r), target, [refOcc++]);
-          b.set(h, "", ref as never);
-          markWrote(r);
-        } catch (err) {
-          if (!(err instanceof FhirError)) throw err;
-          diagnostics.push({
-            severity: "warning",
-            code: "fc-engine-fhir-element",
-            message: err.message,
-            mapping: r.name,
-          });
+        const refs = readLinksToReferences(links, spec, bundleMid, cctx(effOpen));
+        for (const ref of refs) {
+          try {
+            const h = b.ensure(handleFor(r), target, [refOcc++]);
+            b.set(h, "", ref as never);
+            markWrote(r);
+          } catch (err) {
+            if (!(err instanceof FhirError)) throw err;
+            diagnostics.push({
+              severity: "warning",
+              code: "fc-engine-fhir-element",
+              message: err.message,
+              mapping: r.name,
+            });
+          }
         }
       }
       continue;
@@ -912,12 +1095,13 @@ export function runToFhir(
     }
     // structural parents; a `manual` block on a structural rule (`type: NONE`) still applies
     if ((r.slotArchetype || r.withType === "NONE" || parents.has(r.id)) && !r.manual) {
+      if (effOpen) selectRule(r, effOpen);
       // D141 `map`: a followedBy parent on an ELEMENT also writes the element's own value
       if (
         parentValueMode === "map" && parents.has(r.id) && !r.slotArchetype &&
-        r.withType !== "NONE" && r.openehrPath && target && !/^\$/.test(r.openehrPath)
+        r.withType !== "NONE" && effOpen && target && !/^\$/.test(effOpen)
       ) {
-        const found = select(r.openehrPath).filter((n) => n.rmType === "ELEMENT");
+        const found = selectRule(r, effOpen).filter((n) => n.rmType === "ELEMENT");
         for (let occ = 0; occ < found.length; occ++) {
           if (!canonicalValue(found[occ])?._type) continue;
           const pinned = familyPath(r, target, occ);
@@ -933,8 +1117,8 @@ export function runToFhir(
     }
     if (r.manual) {
       if (!r.manual.some((m) => m.fhir?.length)) continue; // openEHR-side manual values (to-openEHR only)
-      const gateNodes = r.openehrPath ? select(r.openehrPath) : [];
-      if (r.openehrPath && gateNodes.length === 0) continue;
+      const gateNodes = effOpen ? selectRule(r, effOpen) : [];
+      if (effOpen && gateNodes.length === 0) continue;
       // manual items that carry openEHR values are selected by the actual openEHR value
       const gateValue = gateNodes[0] ? canonicalValue(gateNodes[0]) : undefined;
       const entries = r.manual.flatMap((m, mi) => {
@@ -965,7 +1149,29 @@ export function runToFhir(
             return [];
           }
         }
-        return m.fhir ?? [];
+        const entryStamps: { prefix: string; where: string }[] = [];
+        const entryPending: { root: string; attr: string; value: string }[] = [];
+        const fc = (m as { fhirCondition?: unknown }).fhirCondition;
+        if (fc) {
+          try {
+            for (const c of conditionsOf(fc).map(normalise)) {
+              const where = stampWhere(c);
+              if (!where) continue;
+              const root = fhirRoot(r, c.root);
+              const t = relOf(r);
+              if (t === root || t.startsWith(`${root}.`)) {
+                entryStamps.push({ prefix: root, where });
+              } else {
+                entryPending.push({ root, attr: c.attributes[0], value: c.criteria[0] });
+              }
+            }
+          } catch (e) {
+            if (!(e instanceof ConditionError)) throw e;
+            unsupported(r, e.message);
+            return [];
+          }
+        }
+        return (m.fhir ?? []).map((e) => ({ e, entryStamps, entryPending }));
       });
       if (entries.length === 0) continue;
       // several manual rules on one repeating target append (distinct elements), D20-style merge only within a rule
@@ -983,10 +1189,10 @@ export function runToFhir(
         : [0];
       for (const occ of occs) {
         n ??= nextManualCount(handleFor(r), target);
-        for (const e of entries) {
+        for (const { e, entryStamps, entryPending } of entries) {
           try {
             const ep = e.path ?? "";
-            const mp =
+            const mp0 =
               ep === "$fhirRoot" || ep.startsWith("$fhirRoot.") || ep.startsWith("$fhirRoot[")
                 ? (target
                   ? `${target}${ep.slice("$fhirRoot".length)}`
@@ -994,8 +1200,16 @@ export function runToFhir(
                 : ep === "$resource" || ep.startsWith("$resource.") || ep.startsWith("$resource[")
                 ? ep.slice("$resource".length).replace(/^\./, "")
                 : [target, ep].filter(Boolean).join(".");
+            const mp = entryStamps.length ? restamp(mp0, entryStamps) : mp0;
             const h = b.ensure(handleFor(r), mp, [occ, n]);
             b.set(h, "", e.value as never);
+            for (const p of entryPending) {
+              b.set(
+                b.ensure(handleFor(r), [p.root, p.attr].filter(Boolean).join(".")),
+                "",
+                p.value as never,
+              );
+            }
             markWrote(r);
           } catch (err) {
             if (!(err instanceof FhirError)) throw err;
@@ -1010,8 +1224,8 @@ export function runToFhir(
       }
       continue;
     }
-    if (!r.openehrPath || !target) continue;
-    const found = select(r.openehrPath);
+    if (!effOpen || !target) continue;
+    const found = selectRule(r, effOpen);
     if (found.length === 0) continue;
     const all = options.occurrences === "first" ? found.slice(0, 1) : found; // D14
     // D33 (observed): `x.as(Period)` parts are deferred; the Period is dropped when another type filled `x[x]`
@@ -1154,9 +1368,9 @@ export function runToFhir(
       const out = defaultRegistry.get(rm, t)!.toFhir(dv, cctx(r.openehrPath));
       let fanOutState: { map: Map<string, number>; occ: number } | undefined;
       if (out.ok) {
+        let writeOcc = occ;
         try {
           // D67 both: if timingToDaily already filled `when`, append rather than overwrite.
-          let writeOcc = occ;
           if (fanOut) {
             const rh = handleFor(r, node);
             const hKey = ((rh as { rec?: object }).rec ?? rh) as object;
@@ -1193,8 +1407,23 @@ export function runToFhir(
           }
           handle = b.ensure(handleFor(r, node), typed, [writeOcc]);
         } catch (e) {
-          if (e instanceof FhirError && e.code === "fc-fhir-choice-type") continue;
-          if (
+          if (e instanceof FhirError && e.code === "fc-fhir-choice-type") {
+            if (!pre && rm === "DV_INTERVAL" && t === "Range") {
+              try {
+                const candidate = b.ensure(handleFor(r, node), target, [writeOcc]);
+                const cType = (candidate as { ctx?: { type?: string } }).ctx?.type;
+                if (
+                  cType === "BackboneElement" ||
+                  /(?:^|\.)referenceRange(?:\[\d+\])?$/.test(target)
+                ) {
+                  handle = candidate;
+                }
+              } catch {
+                // fall through to continue
+              }
+            }
+            if (!handle) continue;
+          } else if (
             e instanceof FhirError &&
             (e.code === "fc-fhir-unknown-element" || e.code === "fc-fhir-choice-filled")
           ) {
@@ -1206,8 +1435,9 @@ export function runToFhir(
             });
             done = true;
             break;
+          } else {
+            throw e;
           }
-          throw e;
         }
       }
       diagnostics.push(...out.diagnostics);

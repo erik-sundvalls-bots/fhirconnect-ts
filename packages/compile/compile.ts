@@ -494,13 +494,16 @@ class Compiler {
         return;
       }
       this.#active.add(key);
-      // the start model, and models slotted inside a `reference` (their resource is the referenced one)
-      if (!parentId || parentId.includes("/reference/mappings/")) {
+      // the start model, models under `reference`, and models directly under a `slotArchetype`
+      const directSlot = !!parentId && !parentId.includes("/reference/mappings/") &&
+        merged.length >= 0;
+      if (!parentId || parentId.includes("/reference/mappings/") || directSlot) {
         this.collectSplit(
           model,
           root,
           resource,
           `${parentId ? parentId + ">" : ""}${model.name}${tag}`,
+          directSlot ? parentId : undefined,
         );
       }
       this.walk(
@@ -523,8 +526,14 @@ class Compiler {
   }
   #active = new Set<string>();
 
-  /** `preprocessor.hierarchy` of the start model or a model under `reference`. */
-  collectSplit(model: MappingFile, root: string | undefined, resource: string, instance: string) {
+  /** `preprocessor.hierarchy` of the start model or a slotted/referenced model. */
+  collectSplit(
+    model: MappingFile,
+    root: string | undefined,
+    resource: string,
+    instance: string,
+    slotRuleId?: string,
+  ) {
     const h = (model.ast.kind === "model" ? model.ast.preprocessor?.hierarchy : undefined) as
       | {
         with?: { openehr?: string; fhir?: string };
@@ -555,18 +564,21 @@ class Compiler {
         direction: "both",
       })
       : undefined;
+    const oeKinds = ["event", "entry", "cluster", "item"];
+    const oeCreateOk = oeSplit.create === undefined || oeKinds.includes(oeSplit.create);
     const plain = fhirWith === "$resource" && fhirSplit.create === "resource" &&
       fhirUnique === undefined && openehrUnique === undefined;
     const uniqueForm = (fhirUnique !== undefined || openehrUnique !== undefined) &&
-      (fhirSplit.create === undefined || fhirSplit.create === "resource") &&
-      (oeSplit.create === undefined || oeSplit.create === "event");
+      (fhirSplit.create === undefined || fhirSplit.create === "resource") && oeCreateOk;
+    const reverseCreateOnly = oeSplit.create !== undefined && oeKinds.includes(oeSplit.create) &&
+      fhirSplit.create === undefined && fhirUnique === undefined && openehrUnique === undefined;
     const reason = abs === undefined
       ? "no openEHR path to split on"
-      : plain || uniqueForm
+      : plain || uniqueForm || reverseCreateOnly
       ? undefined
       : fhirSplit.create !== undefined && fhirSplit.create !== "resource"
       ? `split.fhir.create ${JSON.stringify(fhirSplit.create)}`
-      : oeSplit.create !== undefined && oeSplit.create !== "event"
+      : !oeCreateOk
       ? `split.openehr.create ${JSON.stringify(oeSplit.create)}`
       : `with.fhir ${JSON.stringify(fhirWith)} (expected $resource, or a unique/event form)`;
     this.splits.push({
@@ -580,6 +592,7 @@ class Compiler {
       ...(typeof oeSplit.create === "string" ? { openehrCreate: oeSplit.create } : {}),
       ...(createPath ? { openehrCreatePath: createPath } : {}),
       ...(openehrUnique ? { openehrUnique } : {}),
+      ...(slotRuleId ? { slotRuleId } : {}),
       supported: reason === undefined,
       ...(reason ? { reason } : {}),
     });
@@ -708,8 +721,148 @@ class Compiler {
     return f?.arr[f.i];
   }
 
-  openPath(raw: string | undefined, scope: Scope): string | undefined {
+  #resolveOpenCaret(
+    raw: string,
+    base: string | undefined,
+    file: MappingFile,
+    yamlPath: string,
+    mapping: string,
+  ): string | undefined {
+    const mode = this.opts.caretSemantics ?? "compile-time";
+    const cleaned = raw.replace(/^\$openehrRoot(?:\/|$)/, "");
+    if (mode === "runtime") {
+      return cleaned.startsWith("^") ? cleaned : raw;
+    }
+    const splitSegs = (p: string): string[] => {
+      const out: string[] = [];
+      let buf = "", depth = 0, q = "";
+      for (const ch of p) {
+        if (q) {
+          if (ch === q) q = "";
+        } else if (ch === "'" || ch === '"') q = ch;
+        else if (ch === "[") depth++;
+        else if (ch === "]") depth = Math.max(0, depth - 1);
+        else if (ch === "/" && depth === 0) {
+          if (buf) out.push(buf);
+          buf = "";
+          continue;
+        }
+        buf += ch;
+      }
+      if (buf) out.push(buf);
+      return out;
+    };
+    const baseSegs = base && base !== "/" ? splitSegs(base) : [];
+    const stepSegs = splitSegs(cleaned);
+    const out = [...baseSegs];
+    for (const s of stepSegs) {
+      if (s === "^" || s === "..") {
+        if (out.length === 0) {
+          this.diag(
+            "error",
+            "fc-compile-caret-above-root",
+            `caret '^' in openEHR path ${JSON.stringify(raw)} ascends above root`,
+            file,
+            yamlPath,
+            { mapping, divergence: "D07" },
+          );
+          return undefined;
+        }
+        out.pop();
+      } else {
+        out.push(s);
+      }
+    }
+    return out.length ? "/" + out.join("/") : "/";
+  }
+
+  #resolveFhirCaret(
+    raw: string,
+    base: string,
+    resource: string,
+    file: MappingFile,
+    yamlPath: string,
+    mapping: string,
+  ): string | undefined {
+    const mode = this.opts.caretSemantics ?? "compile-time";
+    const fromRoot = raw.startsWith("$resource");
+    const cleaned = raw.replace(/^\$(?:fhirRoot|resource)(?:\.|$)/, "");
+    if (mode === "runtime") {
+      return cleaned.startsWith("^") ? cleaned : raw;
+    }
+    const splitFhir = (p: string): string[] => {
+      const rawSegs: string[] = [];
+      let buf = "", depth = 0, q = "";
+      for (const ch of p) {
+        if (q) {
+          buf += ch;
+          if (ch === q) q = "";
+        } else if (ch === "'" || ch === '"') {
+          q = ch;
+          buf += ch;
+        } else if (ch === "(") {
+          depth++;
+          buf += ch;
+        } else if (ch === ")") {
+          depth = Math.max(0, depth - 1);
+          buf += ch;
+        } else if (ch === "." && depth === 0) {
+          if (buf) rawSegs.push(buf);
+          buf = "";
+        } else {
+          buf += ch;
+        }
+      }
+      if (buf) rawSegs.push(buf);
+      const grouped: string[] = [];
+      for (const s of rawSegs) {
+        if (/^(?:where|ofType|as|first)\s*\(/.test(s) && grouped.length > 0) {
+          grouped[grouped.length - 1] += `.${s}`;
+        } else {
+          grouped.push(s);
+        }
+      }
+      return grouped;
+    };
+    const out = fromRoot ? splitFhir(resource) : splitFhir(base);
+    for (const s of splitFhir(cleaned)) {
+      if (s === "^") {
+        if (out.length <= 1) {
+          this.diag(
+            "error",
+            "fc-compile-caret-above-root",
+            `caret '^' in FHIR path ${JSON.stringify(raw)} ascends above ${resource}`,
+            file,
+            yamlPath,
+            { mapping, divergence: "D07" },
+          );
+          return undefined;
+        }
+        out.pop();
+      } else {
+        out.push(s);
+      }
+    }
+    return out.join(".");
+  }
+
+  openPath(
+    raw: string | undefined,
+    scope: Scope,
+    file?: MappingFile,
+    yamlPath?: string,
+    mapping?: string,
+  ): string | undefined {
     if (raw === undefined) return undefined;
+    if (
+      raw.startsWith("^") || raw.includes("/^") ||
+      (raw.startsWith("$openehrRoot") && raw.includes("^"))
+    ) {
+      const base = scope.openehr ?? scope.archetypeRoot;
+      if (file && yamlPath !== undefined && mapping !== undefined) {
+        return this.#resolveOpenCaret(raw, base, file, yamlPath, mapping);
+      }
+    }
     if (raw.startsWith("$archetype")) {
       return scope.archetypeRoot === undefined
         ? undefined
@@ -725,8 +878,20 @@ class Compiler {
     return base === undefined ? raw : join(base, raw);
   }
 
-  fhirPath(raw: string | undefined, scope: Scope): string | undefined {
+  fhirPath(
+    raw: string | undefined,
+    scope: Scope,
+    file?: MappingFile,
+    yamlPath?: string,
+    mapping?: string,
+  ): string | undefined {
     if (raw === undefined) return undefined;
+    if (raw.startsWith("^") || /\.\^(?:\.|$)/.test(raw)) {
+      const base = scope.fhir ?? scope.resource;
+      if (file && yamlPath !== undefined && mapping !== undefined) {
+        return this.#resolveFhirCaret(raw, base, scope.resource, file, yamlPath, mapping);
+      }
+    }
     if (raw.startsWith("$resource")) return scope.resource + raw.slice("$resource".length);
     if (raw.startsWith("$fhirRoot")) {
       return (scope.fhir ?? scope.resource) + raw.slice("$fhirRoot".length);
@@ -876,19 +1041,32 @@ class Compiler {
         );
       }
       this.#seenIds.add(id);
-      const openAbs = this.openPath(rule.with?.openehr, scope);
-      const fhirAbs = this.fhirPath(rule.with?.fhir, scope);
+      const openAbs = this.openPath(
+        rule.with?.openehr,
+        scope,
+        file,
+        `${path}/with/openehr`,
+        rule.name,
+      );
+      const fhirAbs = this.fhirPath(rule.with?.fhir, scope, file, `${path}/with/fhir`, rule.name);
       let res: PathResolution | undefined;
-      if (rule.with?.openehr !== undefined && !rule.with.openehr.startsWith("$reference")) {
+      if (
+        rule.with?.openehr !== undefined && !rule.with.openehr.startsWith("$reference") &&
+        !(openAbs && openAbs.startsWith("^"))
+      ) {
         if (openAbs === undefined) {
-          this.diag(
-            "warning",
-            "fc-compile-openehr-path-unresolved",
-            `no base for openEHR path ${rule.with.openehr}`,
-            file,
-            `${path}/with/openehr`,
-            { mapping: rule.name },
-          );
+          if (
+            !(rule.with.openehr.startsWith("^") || rule.with.openehr.includes("/^"))
+          ) {
+            this.diag(
+              "warning",
+              "fc-compile-openehr-path-unresolved",
+              `no base for openEHR path ${rule.with.openehr}`,
+              file,
+              `${path}/with/openehr`,
+              { mapping: rule.name },
+            );
+          }
           res = { kind: "none", nodes: [] };
         } else {
           res = this.resolvePath(openAbs);

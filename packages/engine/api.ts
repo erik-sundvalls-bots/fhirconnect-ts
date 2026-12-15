@@ -2,7 +2,12 @@
  * Library entry points for `toFhir` / `toOpenEhr` / `initEngine`. Kept separate from `mod.ts`
  * so the REST handler can call them without a circular import through package re-exports.
  */
-import { type FhirModelEx, loadFhirModel, type LoadFhirModelOptions } from "@fhirconnect/fhir";
+import {
+  type FhirModelEx,
+  type FhirVersion,
+  loadFhirModel,
+  type LoadFhirModelOptions,
+} from "@fhirconnect/fhir";
 import {
   type CanonicalJson,
   compositionToFlat,
@@ -22,14 +27,15 @@ import { createPrefetchTerminology } from "./terminology.ts";
 import { toOpenEhrSlice } from "./toopenehr/mod.ts";
 import { runToFhir } from "./tofhir.ts";
 
-let fhirModel: FhirModelEx | undefined;
+const fhirModels = new Map<FhirVersion, FhirModelEx>();
 
 /**
  * FHIR element tables load asynchronously, but `toFhir` is synchronous (frozen interface): call
- * this once with the resource types the programs create before using `toFhir`.
+ * this once with the resource types (and optional `fhirVersion`) before using `toFhir`.
  */
 export async function initEngine(opts: LoadFhirModelOptions = {}): Promise<void> {
-  fhirModel = await loadFhirModel(opts);
+  const version = opts.fhirVersion ?? "R4";
+  fhirModels.set(version, await loadFhirModel(opts));
 }
 
 /** WP7: openEHR → FHIR Bundle. */
@@ -37,6 +43,8 @@ export const toFhir: ToFhir = (composition, program, options) => {
   if (!Array.isArray(program?.rules)) {
     throw new Error("fc-not-implemented: toFhir needs a compiled program (CompiledProgram.rules)");
   }
+  const wantVersion = options?.fhirVersion ?? program.fhirVersion ?? "R4";
+  const fhirModel = fhirModels.get(wantVersion) ?? fhirModels.get("R4");
   if (!fhirModel) {
     throw new Error("fc-engine-not-initialised: await initEngine({ resourceTypes }) first");
   }

@@ -56,6 +56,9 @@ function checkPrimitive(type: string, v: unknown, where: string): void {
     ? typeof v === "boolean"
     : INT.has(type)
     ? typeof v === "number" && Number.isInteger(v)
+    : type === "integer64"
+    ? (typeof v === "string" && /^-?\d+$/.test(v)) ||
+      (typeof v === "number" && Number.isInteger(v))
     : STR_NUM.has(type)
     ? typeof v === "number"
     : typeof v === "string";
@@ -108,8 +111,11 @@ export class Builder implements FhirBuilder {
   private readonly seed: string;
 
   constructor(private tables: Tables, opts: FhirBuilderOptions = {}) {
-    if (opts.fhirVersion && opts.fhirVersion !== "R4") {
-      throw new FhirError("fc-fhir-version", `only R4 is supported yet, got ${opts.fhirVersion}`);
+    if (opts.fhirVersion && !["R4", "R4B", "R5"].includes(opts.fhirVersion)) {
+      throw new FhirError(
+        "fc-fhir-version",
+        `unsupported FHIR version ${String(opts.fhirVersion)}`,
+      );
     }
     this.strategy = opts.idStrategy ?? "deterministic";
     this.seed = opts.idSeed ?? "fhirconnect-ts";
@@ -260,7 +266,7 @@ export class Builder implements FhirBuilder {
       // `_name`: the Element holding id/extension of primitive `name` (JSON primitive extensions)
       const primExt = name.startsWith("_");
       const r0 = this.tables.resolve(ctx.type, ctx.prefix, primExt ? name.slice(1) : name, want);
-      if (primExt && r0 && !isPrimitive(r0.type)) {
+      if (primExt && r0 && !isPrimitive(r0.type, this.tables.version)) {
         throw new FhirError("fc-fhir-path", `${name} is only valid on primitive elements: ${path}`);
       }
       const r = primExt && r0 ? { ...r0, key: `_${r0.key}`, type: "Element" } : r0;
@@ -272,7 +278,7 @@ export class Builder implements FhirBuilder {
       }
       if (r.relPath.endsWith("[x]")) this.checkChoice(obj, ctx, r.relPath, r.key, path);
       full += `.${r.key}`;
-      if (isPrimitive(r.type)) {
+      if (isPrimitive(r.type, this.tables.version)) {
         const nextSeg = segs[i + 1];
         const wantsPrimitiveExtension = nextSeg &&
           (nextSeg.k === "ext" || (nextSeg.k === "name" && nextSeg.name === "extension"));
@@ -328,7 +334,7 @@ export class Builder implements FhirBuilder {
             const t = this.walk(new Handle(h.rec, full, el, nctx, undefined), a.path, []);
             this.assign(t, a.value as Json, a.path);
           }
-          if (isResourceType(r.type)) el.resourceType ??= r.type;
+          if (isResourceType(r.type, this.tables.version)) el.resourceType ??= r.type;
           obj = el;
           ctx = nctx;
           continue;
@@ -355,7 +361,7 @@ export class Builder implements FhirBuilder {
           }
         }
       }
-      if (isResourceType(r.type)) el.resourceType ??= r.type;
+      if (isResourceType(r.type, this.tables.version)) el.resourceType ??= r.type;
       ctx = this.nextCtx(ctx, r);
       obj = el;
     }
