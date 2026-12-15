@@ -155,7 +155,7 @@ Deno.test("canonical deserializer: all 172 golden canonical compositions (implie
     canonical++;
     const c = deserializeCanonical(text);
     assert(c.archetype_details, m.dir);
-    assertEquals(c.archetype_details.constructor.name, "ARCHETYPED", m.dir);
+    assertEquals(serialization.openEhrTypeName(c.archetype_details), "ARCHETYPED", m.dir);
   }
   // 172 of the 189 canonical oracle jobs have a golden pair (the oracle failed on the other 17).
   assertEquals(canonical, 172);
@@ -271,4 +271,64 @@ Deno.test("#68: FlatOptions treeRootId, flavor, dialect, and golden FLAT round-t
   assert(hasPrefix(fTpl, "kds_vitalstatus/"), JSON.stringify(Object.keys(fTpl)));
   assert(!hasPrefix(fArch, "kds_vitalstatus/"), JSON.stringify(Object.keys(fArch)));
   assert(hasPrefix(fArch, "report/"), JSON.stringify(Object.keys(fArch)));
+});
+
+Deno.test("ehrtslib#341: concrete subtype slot COMPOSITION.name deserializes without _type", async () => {
+  const rootUrl = new URL("../../fixtures/golden/", import.meta.url);
+  const man: { dir: string; direction: string; context: string }[] = JSON.parse(
+    await Deno.readTextFile(new URL("manifest.json", rootUrl)),
+  );
+  const vitalEntry = man.find((m) =>
+    m.direction === "tofhir" && m.context.includes("KDS_Vitalstatus")
+  )!;
+  const canon = JSON.parse(
+    stripLineComments(
+      await Deno.readTextFile(new URL(`../../${vitalEntry.dir}/input.json`, import.meta.url)),
+    ),
+  ) as Record<string, unknown>;
+  canon.name = { value: "Vitalstatus" };
+  const c = deserializeCanonical(canon);
+  assertEquals(serialization.openEhrTypeName(c.name), "DV_TEXT");
+  assertEquals(c.name.value, "Vitalstatus");
+});
+
+Deno.test("ehrtslib#366: all 172 canonical golden compositions round-trip through FLAT in both dialects", async () => {
+  const rootUrl = new URL("../../fixtures/golden/", import.meta.url);
+  const man: { dir: string; direction: string; context: string }[] = JSON.parse(
+    await Deno.readTextFile(new URL("manifest.json", rootUrl)),
+  );
+  const idxByTemplateId = new Map<string, OpenEhrTemplateIndex>();
+  for (const idx of indexes.values()) {
+    if (!idxByTemplateId.has(idx.templateId)) idxByTemplateId.set(idx.templateId, idx);
+  }
+  let canonical = 0;
+  let laborbericht = 0;
+  for (const m of man.filter((x) => x.direction === "tofhir")) {
+    const canon = JSON.parse(
+      stripLineComments(
+        await Deno.readTextFile(new URL(`../../${m.dir}/input.json`, import.meta.url)),
+      ),
+    ) as Record<string, unknown>;
+    if (canon._type !== "COMPOSITION") continue;
+    canonical++;
+    const tid = (canon.archetype_details as { template_id?: { value?: string } })?.template_id
+      ?.value;
+    assert(tid, `missing template_id on ${m.dir}`);
+    if (tid === "KDS_Laborbericht") laborbericht++;
+    const idx = idxByTemplateId.get(tid);
+    assert(idx, `missing OPT index for template ${tid} (${m.dir})`);
+    for (const dialect of ["ehrtslib", "ehrbase"] as const) {
+      const flat = compositionToFlat(canon, idx, { dialect });
+      assert(isFlat(flat), `${m.dir} (${dialect})`);
+      const back = flatToCanonical(flat, idx, { dialect }) as Record<string, unknown>;
+      assertEquals(back._type, "COMPOSITION", `${m.dir} (${dialect})`);
+      assertEquals(
+        (back.archetype_details as { template_id?: { value?: string } })?.template_id?.value,
+        tid,
+        `${m.dir} (${dialect})`,
+      );
+    }
+  }
+  assertEquals(canonical, 172);
+  assert(laborbericht >= 11, `expected >= 11 KDS_Laborbericht compositions, got ${laborbericht}`);
 });

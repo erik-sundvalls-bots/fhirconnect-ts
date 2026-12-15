@@ -6,7 +6,7 @@ import { parse } from "yaml";
 import { EHRTSLIB_VERSION, rm } from "ehrtslib";
 
 Deno.test("ehrtslib imports via the CDN tag", () => {
-  assert(typeof EHRTSLIB_VERSION === "string");
+  assertEquals(EHRTSLIB_VERSION, "0.23.0");
   assert(typeof rm.COMPOSITION === "function");
 });
 

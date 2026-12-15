@@ -290,12 +290,16 @@ function constrainedName(obj: Any): string | undefined {
   return undefined;
 }
 
+function typeName(obj: Any): string {
+  return serialization.openEhrTypeName(obj) ?? obj?.constructor?.name ?? "";
+}
+
 /**
  * An external value set reference (`C_CODE_REFERENCE.referenceSetUri`) arrives from ehrtslib as a
  * `C_TERMINOLOGY_CODE` whose `terminology_id` is the URI and which lists no codes.
  */
 function referenceSetOf(obj: Any): string | undefined {
-  if (obj.constructor.name !== "C_TERMINOLOGY_CODE" || (obj.code_list ?? []).length) {
+  if (typeName(obj) !== "C_TERMINOLOGY_CODE" || (obj.code_list ?? []).length) {
     return undefined;
   }
   const uri = prim(obj.terminology_id);
@@ -303,7 +307,7 @@ function referenceSetOf(obj: Any): string | undefined {
 }
 
 function valueSetOf(obj: Any): TemplateNode["valueSet"] {
-  const kind = obj.constructor.name;
+  const kind = typeName(obj);
   if (kind === "C_TERMINOLOGY_CODE") {
     const codes = (obj.code_list ?? []).map((c: Any) => String(prim(c)));
     const terminology = prim(obj.terminology_id);
@@ -339,7 +343,7 @@ function walk(
   for (const attr of obj.attributes ?? []) {
     const attrName = String(prim(attr._rm_attribute_name));
     for (const child of attr.children ?? []) {
-      const kind: string = child.constructor.name;
+      const kind: string = typeName(child);
       if (kind === "C_PRIMITIVE_OBJECT") continue; // leaf constraint inside a DV_*; not a node
       if (!OBJECT_KINDS.has(kind)) {
         throw new Error(`Unsupported OPT constraint class ${kind} at ${path}/${attrName}`);
