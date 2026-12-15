@@ -6,8 +6,8 @@
  * abstract slot (`PARTY_PROXY`, `DATA_VALUE`, `ITEM_STRUCTURE`, ...) is an error. Not
  * `JsonCanonicalDeserializer`, which requires `_type` everywhere (docs/NOTES.md section 7).
  *
- * Known gap (ehrtslib 0.20): strict mode also rejects an omitted `_type` on a concrete slot that
- * has subtypes (e.g. `COMPOSITION.name`: DV_TEXT), which the ITS-JSON schema allows.
+ * Since ehrtslib v0.21 (#341), strict mode also allows an omitted `_type` on a concrete slot with
+ * subtypes (e.g. `COMPOSITION.name`: `DV_TEXT`), matching openEHR ITS-JSON.
  */
 import { serialization } from "ehrtslib";
 import type { CanonicalJson } from "./types.ts";

@@ -4,7 +4,7 @@
  *   deno task demo:build
  *
  * Stages mapping-index.json next to each example, bundles demo/src/app.ts for the browser
- * (minify + keep-names: plain minify breaks OPT XML class names in ehrtslib), and copies
+ * (plain --minify; ehrtslib v0.23 #369 uses _typeName instead of constructor.name), and copies
  * HTML/CSS/examples into dist/, and renders profiles.html + divergences.html for Pages.
  */
 import { copy, emptyDir, ensureDir } from "@std/fs";
@@ -47,7 +47,6 @@ async function bundleApp() {
       "bundle",
       "--platform=browser",
       "--minify",
-      "--keep-names",
       "-o",
       out,
       entry,

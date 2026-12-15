@@ -114,7 +114,7 @@ export function compositionToFlat(
   // canonical JSON has no methods; rehydrate so FlatSerializer walks RM attributes
   if (
     rm !== null && typeof rm === "object" && !Array.isArray(rm) &&
-    (rm as { constructor?: { name?: string } }).constructor?.name === "Object"
+    rm.constructor === Object
   ) {
     rm = new serialization.JsonConfigurableDeserializer(
       serialization.CANONICAL_JSON_DESERIALIZE_CONFIG,

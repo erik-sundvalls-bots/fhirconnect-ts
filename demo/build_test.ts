@@ -22,7 +22,7 @@ Deno.test("demo bundle builds", async () => {
   assert(await exists(distApp), "demo/dist/app.js missing");
   const size = (await Deno.stat(distApp)).size;
   assert(size > 100_000, `demo bundle unexpectedly small: ${size}`);
-  // Minify without --keep-names breaks OPT XML tag handling in the embedded parser.
+  // Plain --minify is safe with ehrtslib v0.23 (#369 uses static _typeName dispatch).
   const text = await Deno.readTextFile(distApp);
   assert(text.includes("Unsupported OPT constraint"), "OPT parser strings missing from bundle");
 });

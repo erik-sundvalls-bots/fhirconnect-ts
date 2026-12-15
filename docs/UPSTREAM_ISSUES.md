@@ -6,7 +6,7 @@ Reproducible bugs, schema/spec gaps, and mapping-corpus defects observed in upst
 
 | Repository | Pinned revision | Source reference in `fhirconnect-ts` |
 | --- | --- | --- |
-| [`ErikSundvall/ehrtslib`](https://github.com/ErikSundvall/ehrtslib) | `v0.21` | `deno.json`, `deno.lock` |
+| [`ErikSundvall/ehrtslib`](https://github.com/ErikSundvall/ehrtslib) | `v0.23` | `deno.json`, `deno.lock` |
 | [`SevKohler/FHIRconnect-spec`](https://github.com/SevKohler/FHIRconnect-spec) | `5046a6dd9ee34f5a1de152301778f302c55e3b7b` | `packages/schema/vendor/PIN.json` |
 | [`SevKohler/FHIRconnect-mapping-lib`](https://github.com/SevKohler/FHIRconnect-mapping-lib) | `2ba7cf5dc9c37d135e06571ae0a8e58b702b3471` | `fixtures/stage/SOURCES.md` |
 | [`openFHIR/openfhir`](https://github.com/openFHIR/openfhir) | `554a83b5bbf22ebdcfa21a710caed064fb5ac35d` | `fixtures/stage/SOURCES.md` |
@@ -20,35 +20,13 @@ Already tracked or resolved upstream (do not duplicate):
 - `#340` (open) — *Standalone TypeScript FHIRconnect v1.0.0 execution library (`fhirconnect-ts`) layered on `ehrtslib` + `fhirpath`*
 - `#332` (open) — *Contribution Builder: simplified-formats add-on (FLAT/STRUCTURED create, read, patch)*
 - `#255` (closed) — *FLAT/STRUCTURED writer emits keys its own reader rejects (coded text on DV_TEXT, unconstrained ELEMENT)*
-- `#341` (closed, fixed after `v0.21`) — *Strict JsonConfigurableDeserializer rejects untagged DV_TEXT (e.g. COMPOSITION.name) that ITS-JSON allows*
-
-### Draft 1: `serializeToFlat` / `deserializeFromFlat` throws `"Coded text on a DV_TEXT node"` on `KDS_Laborbericht`
-
-- **Observed on:** `v0.21`, `dialect: "ehrtslib"` across `11/172` canonical golden compositions in `KDS_Laborbericht` (for example `Composition-mii-exa-test-data-patient-1-labreport-1`).
-- **Details:** `buildWebTemplate` turns specimen item `at0041` (`Adequacy for testing`) into a `DV_CODED_TEXT` node with external terminology binding (`//fhir.hl7.org/ValueSet/$expand?...`), while both `at0041` and local code `at0062` exist in `KDS_Laborbericht.opt`. `serializeToFlat` emits the key/value pair that `deserializeFromFlat` then rejects with:
-  `/content[openEHR-EHR-OBSERVATION.laboratory_test_result.v1]/data[at0001]/events[at0002]/data[at0003]/items[openEHR-EHR-CLUSTER.specimen.v1]/items[at0041 and name/value='Adequacy for testing']: Coded text on a DV_TEXT node: local code "at0062" is not in the archetype's terminology`.
-- **Related:** Closed issue `#255` and open `#332`.
-
-```sh
-gh issue create -R ErikSundvall/ehrtslib \
-  --title "FLAT round-trip throws 'Coded text on a DV_TEXT node' on KDS_Laborbericht (at0041 / at0062)" \
-  --body $'Observed in `ehrtslib` `v0.21` when round-tripping `KDS_Laborbericht` canonical compositions (11/172 golden compositions, e.g. `Composition-mii-exa-test-data-patient-1-labreport-1`) through `serializeToFlat` + `deserializeFromFlat`:\n\n```\n/content[openEHR-EHR-OBSERVATION.laboratory_test_result.v1]/data[at0001]/events[at0002]/data[at0003]/items[openEHR-EHR-CLUSTER.specimen.v1]/items[at0041 and name/value=\x27Adequacy for testing\x27]: Coded text on a DV_TEXT node: local code "at0062" is not in the archetype\x27s terminology\n```\n\nIn `KDS_Laborbericht.opt`, both `at0041` and `at0062` exist (`buildWebTemplate` gives `at0041` an external `DV_CODED_TEXT` binding `//fhir.hl7.org/...`, while `at0062` is passed as a local/specimen status code).\n\nPossibly related to #255 / #332.'
-```
-
-### Draft 2: Minified bundles without `--keep-names` break `constructor.name` checks in OPT parser and RM serializer
-
-- **Observed on:** `v0.21` when bundling `fhirconnect-ts` for the browser (`deno bundle --minify` without `--keep-names`; workaround in `demo/build.ts` passes `--keep-names`).
-- **Details:** Internal OPT AST dispatch (`child.constructor.name` against `C_COMPLEX_OBJECT`, etc.) and RM serialization checks (`c.archetype_details.constructor.name === "ARCHETYPED"`) rely on unmangled class `Function.prototype.name` strings. Standard minification breaks these checks unless `--keep-names` (or equivalent minifier configuration) is enabled.
-
-```sh
-gh issue create -R ErikSundvall/ehrtslib \
-  --title "Avoid relying on constructor.name for RM/OPT class dispatch (breaks minified browser bundles without keep-names)" \
-  --body $'In `ehrtslib` `v0.21`, OPT parsing and RM serialization inspect `.constructor.name` (e.g. `C_COMPLEX_OBJECT`, `ARCHETYPED`). When downstream consumers bundle with `deno bundle --minify` (or similar JS minifiers) without `--keep-names`, mangled class names break OPT node dispatch and RM serialization.\n\nIf practical, a symbol/static tag property or `instanceof` / explicit `_type` discriminator would make browser bundling safe under default minification.'
-```
+- `#341` (closed, fixed in `v0.21`) — *Strict JsonConfigurableDeserializer rejects untagged DV_TEXT (e.g. COMPOSITION.name) that ITS-JSON allows*
+- `#366` (closed, fixed in `v0.23` via PR `#378`) — *FLAT/STRUCTURED sibling nodes sharing an AQL path (`KDS_Laborbericht` `at0041`/`at0062`) previously threw `Coded text on a DV_TEXT node`; all 172/172 canonical golden compositions now round-trip cleanly in both `ehrtslib` and `ehrbase` dialects.*
+- `#369` (closed, fixed in `v0.23` via PR `#379`) — *Replaced `.constructor.name` dispatch with minification-safe `_typeName` (`openEhrTypeName`); plain `deno bundle --minify` without `--keep-names` now passes `demo:build` and `demo:e2e`.*
 
 ### Related WebTemplate observation (`#332`)
 
-- Comparing `indexOptXml` vs `indexWebTemplate` on `KDS_Vitalstatus` shows that `buildWebTemplate` does not carry structural `ITEM_TREE` node names in the WebTemplate tree (`optIdx.name` gives `"Item tree"` for `/content[openEHR-EHR-EVALUATION.vital_status.v1]/data[at0001]` and `/protocol[at0002]`, and `"Tree"` for `/context/other_context[at0001]`, whereas those structural node names are `undefined` in the WebTemplate index). When generating canonical compositions without an `.opt` file, callers fall back to node-id labels such as `"at0001"`.
+- Comparing `indexOptXml` vs `indexWebTemplate` on `KDS_Vitalstatus` (still present in `v0.23`) shows that `buildWebTemplate` and `webTemplateToOpt` do not carry structural `ITEM_TREE` node names in the WebTemplate tree (`optIdx.name` gives `"Item tree"` for `/content[openEHR-EHR-EVALUATION.vital_status.v1]/data[at0001]` and `/protocol[at0002]`, and `"Tree"` for `/context/other_context[at0001]`, whereas those structural node names are `undefined` in the WebTemplate index). When generating canonical compositions without an `.opt` file, callers fall back to node-id labels such as `"at0001"`.
 
 ---
 
