@@ -619,6 +619,12 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
     values: ["omit", "openfhir"],
     rationale: "Placeholder defaults on unmapped INSTRUCTION narrative/timing/action_archetype_id",
   },
+  {
+    id: "D150",
+    option: "quantityPrecision",
+    values: ["omit", "lexical"],
+    rationale: "Derive DV_QUANTITY.precision from lexical FHIR Quantity decimal digits",
+  },
 ] as const;
 
 /** Live catalogue: registry rows filled with current profile defaults. */

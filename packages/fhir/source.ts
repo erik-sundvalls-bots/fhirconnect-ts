@@ -1,6 +1,7 @@
 /** FhirSource over fhirpath.js (read-only). */
 import fhirpath from "fhirpath";
 import r4 from "fhirpath/fhir-context/r4";
+import r5 from "fhirpath/fhir-context/r5";
 import type { FhirSource, FhirVersion } from "./types.ts";
 import { FhirError } from "./errors.ts";
 import { normalizeFhirpathExpr } from "./path.ts";
@@ -37,12 +38,13 @@ export function fhirpathTypeBase(base: string): string {
   return cleaned;
 }
 
-function compiled(expr: string, base: string | undefined): Compiled {
-  const key = `${base ?? ""}\u0000${expr}`;
+function compiled(expr: string, base: string | undefined, version: FhirVersion): Compiled {
+  const key = `${version}\u0000${base ?? ""}\u0000${expr}`;
   let c = cache.get(key);
   if (!c) {
+    const model = version === "R5" ? r5 : r4;
     try {
-      c = fhirpath.compile(base ? { base, expression: expr } : expr, r4) as Compiled;
+      c = fhirpath.compile(base ? { base, expression: expr } : expr, model) as Compiled;
     } catch (e) {
       throw new FhirError("fc-fhir-path", `cannot compile '${expr}': ${(e as Error).message}`);
     }
@@ -52,8 +54,8 @@ function compiled(expr: string, base: string | undefined): Compiled {
 }
 
 export function createSource(version: FhirVersion = "R4"): FhirSourceEx {
-  if (version !== "R4") {
-    throw new FhirError("fc-fhir-version", `only R4 is supported yet, got ${version}`);
+  if (version !== "R4" && version !== "R4B" && version !== "R5") {
+    throw new FhirError("fc-fhir-version", `unsupported FHIR version ${String(version)}`);
   }
   const run = (root: unknown, expr0: string, base?: string): unknown[] => {
     // Spec/openFHIR write `as(DateTime)`; fhirpath.js wants `as(dateTime)`
@@ -67,7 +69,7 @@ export function createSource(version: FhirVersion = "R4"): FhirSourceEx {
       );
     }
     const typed = base === undefined ? undefined : fhirpathTypeBase(base);
-    const out = compiled(expr, isResource ? undefined : typed)(root, {});
+    const out = compiled(expr, isResource ? undefined : typed, version)(root, {});
     if (out instanceof Promise) {
       throw new FhirError(
         "fc-fhir-async",

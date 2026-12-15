@@ -1,7 +1,9 @@
 // deno-lint-ignore-file no-explicit-any -- test assertions navigate untyped JSON
 import { assert, assertEquals } from "@std/assert";
 import {
+  decimalPrecision,
   defaultRegistry as reg,
+  extractLexicalDecimals,
   PROPORTION_KIND_EXTENSION,
   TERM_MAPPING_MATCH_EXTENSION,
 } from "./mod.ts";
@@ -1169,4 +1171,142 @@ Deno.test("D146 / D147 / D148: openfhir assigner format, omit units_display_name
   const specParty = good(refc.toFhir(party, ctx()));
   assertEquals(specParty.value, { display: "name0" });
   assert(!specParty.codes.includes("fc-datatype-error"));
+});
+
+Deno.test("#69: PARTICIPATION coded function/mode, time <-> period, actor/individual, and PARTY_RELATED", () => {
+  const c = codec("PARTICIPATION", "BackboneElement");
+  const part = {
+    _type: "PARTICIPATION",
+    function: {
+      _type: "DV_CODED_TEXT",
+      value: "performer",
+      defining_code: {
+        _type: "CODE_PHRASE",
+        terminology_id: {
+          _type: "TERMINOLOGY_ID",
+          value: "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+        },
+        code_string: "PRF",
+      },
+    },
+    mode: { _type: "DV_TEXT", value: "in person" },
+    performer: { _type: "PARTY_RELATED", name: "Next of Kin" },
+    time: {
+      _type: "DV_INTERVAL",
+      lower: { _type: "DV_DATE_TIME", value: "2024-03-01T10:00:00Z" },
+      upper: { _type: "DV_DATE_TIME", value: "2024-03-01T11:00:00Z" },
+      lower_unbounded: false,
+      upper_unbounded: false,
+      lower_included: true,
+      upper_included: true,
+    },
+  };
+  const f = good(c.toFhir(part, ctx()));
+  assertEquals(f.value.function, {
+    coding: [{
+      system: "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+      code: "PRF",
+    }],
+    text: "performer",
+  });
+  assertEquals(f.value.mode, { text: "in person" });
+  assertEquals(f.value.performer, { display: "Next of Kin" });
+  assertEquals(f.value.period, {
+    start: "2024-03-01T10:00:00Z",
+    end: "2024-03-01T11:00:00Z",
+  });
+
+  const back = good(
+    c.toOpenEhr(
+      {
+        function: f.value.function,
+        mode: { text: "in person" },
+        actor: { display: "Dr. Actor" },
+        period: { start: "2024-03-01T10:00:00Z", end: "2024-03-01T11:00:00Z" },
+      },
+      ctx({ hints: { partyType: "PARTY_RELATED" } }),
+    ),
+  );
+  assertEquals(back.value.function._type, "DV_CODED_TEXT");
+  assertEquals(back.value.mode, { _type: "DV_TEXT", value: "in person" });
+  assertEquals(back.value.performer, { _type: "PARTY_RELATED", name: "Dr. Actor" });
+  assertEquals(back.value.time._type, "DV_INTERVAL");
+  assertEquals(back.value.time.lower.value, "2024-03-01T10:00:00Z");
+
+  // Also accepts `individual` alias (R4 CareTeam / Procedure performer variants)
+  const ind = good(c.toOpenEhr({ individual: { display: "Nurse Lee" } }, ctx()));
+  assertEquals(ind.value.performer, { _type: "PARTY_IDENTIFIED", name: "Nurse Lee" });
+});
+
+Deno.test("#69 / D150: decimalPrecision, extractLexicalDecimals, and quantityPrecision", () => {
+  assertEquals(decimalPrecision(12.3), 1);
+  assertEquals(decimalPrecision("12.30"), 2);
+  assertEquals(decimalPrecision("100"), 0);
+  assertEquals(decimalPrecision("1.5e-2"), 3);
+
+  const raw =
+    '{"resourceType":"Observation","valueQuantity":{"value":12.30,"unit":"mg"},"component":[{"valueQuantity":{"value":80.0}}]}';
+  const lex = extractLexicalDecimals(raw);
+  assertEquals(lex.get("/valueQuantity/value"), "12.30");
+  assertEquals(lex.get("/component/0/valueQuantity/value"), "80.0");
+
+  const q = codec("DV_QUANTITY", "Quantity");
+  // Default spec/omit: no `precision` key invented
+  assertEquals(
+    good(q.toOpenEhr({ value: 12.3, unit: "mg" }, ctx())).value.precision,
+    undefined,
+  );
+  // D150 lexical mode with raw lexeme preserving trailing zero
+  assertEquals(
+    good(
+      q.toOpenEhr(
+        { value: 12.3, unit: "mg" },
+        ctx({ quantityPrecision: "lexical", lexicalValue: "12.30" }),
+      ),
+    ).value.precision,
+    2,
+  );
+
+  // Primitive decimal -> DV_QUANTITY respects D150 too
+  const d = codec("DV_QUANTITY", "decimal");
+  assertEquals(good(d.toOpenEhr(5.25, ctx())).value.precision, undefined);
+  assertEquals(
+    good(
+      d.toOpenEhr(5.2, ctx({ quantityPrecision: "lexical", lexicalValue: "5.20" })),
+    ).value.precision,
+    2,
+  );
+});
+
+Deno.test("#69: DV_INTERVAL <-> Range handles DV_COUNT bounds and referenceRange R05 diagnostics", () => {
+  const c = codec("DV_INTERVAL", "Range");
+  const cntIv = {
+    _type: "DV_INTERVAL",
+    lower: { _type: "DV_COUNT", magnitude: 1 },
+    upper: { _type: "DV_COUNT", magnitude: 5 },
+    lower_unbounded: false,
+    upper_unbounded: false,
+    lower_included: true,
+    upper_included: true,
+  };
+  const fhirRange = good(c.toFhir(cntIv, ctx()));
+  assertEquals(fhirRange.value, { low: { value: 1 }, high: { value: 5 } });
+
+  const backCnt = good(
+    c.toOpenEhr(
+      {
+        low: { value: 1 },
+        high: { value: 5 },
+        text: "1 to 5",
+        type: { coding: [{ code: "normal" }] },
+      },
+      ctx({ hints: { intervalOf: "DV_COUNT" } }),
+    ),
+  );
+  assertEquals(backCnt.value.lower, { _type: "DV_COUNT", magnitude: 1 });
+  assertEquals(backCnt.value.upper, { _type: "DV_COUNT", magnitude: 5 });
+  assertEquals(
+    backCnt.codes.filter((k) => k === "fc-datatype-lossy").length,
+    2,
+  );
 });

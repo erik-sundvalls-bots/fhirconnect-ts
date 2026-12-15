@@ -13,7 +13,7 @@ One `Codec` per (openEHR RM type, FHIR R4 type) pair, both directions, looked up
 | `CODE_PHRASE` | `Coding`, `string` (`system::code`) | |
 | `TERM_MAPPING` | `Coding` | `match` is `=` |
 | `STRING` | `Coding` | `system::code` |
-| `DV_QUANTITY` | `Quantity`, `integer`, `decimal` | primitives: units `"1"`; comparator <-> `magnitude_status` |
+| `DV_QUANTITY` | `Quantity`, `integer`, `decimal` | primitives: units `"1"`; comparator <-> `magnitude_status`; optional lexical precision (D150) |
 | `DV_COUNT` | `integer`, `Quantity`, `Count` | |
 | `DV_BOOLEAN` | `boolean` | |
 | `DV_PROPORTION` | `Ratio` | percent only by default (D09); other kinds need `proportionExtensions`; FHIR -> openEHR needs `proportionType` |
@@ -24,12 +24,12 @@ One `Codec` per (openEHR RM type, FHIR R4 type) pair, both directions, looked up
 | `PARTY_IDENTIFIED` | `Reference` | `name` <-> `display`, first identifier <-> `identifier`; demographics resolution is the engine's |
 | `PARTY_SELF` | `Reference` | empty Reference (no RM fields); extra Reference fields are R11 lossy |
 | `PARTY_RELATED` | `Reference` | as `PARTY_IDENTIFIED`; `relationship` is R11 lossy (no Reference counterpart) |
-| `PARTICIPATION` | `BackboneElement` | `function`/`mode` text, `performer` via party codecs; attribute-level mapping is usual |
+| `PARTICIPATION` | `BackboneElement` | `function`/`mode` coded or text, `time` <-> `period`, `performer`/`actor`/`individual` via party codecs |
 | `POINT_EVENT` | `dateTime`, `instant`, `date`, `time` | whole-object: `time` ↔ temporal; optional `math_function=actual` (D76) |
 | `INTERVAL_EVENT` | `Period` | `time` → `start`, `width` → `end` (D72 event pairing / EVENT.adoc) |
 | `EVENT` | same as POINT / Period | FHIR type chooses POINT vs INTERVAL (EVENT.adoc) |
 | `HISTORY` | `Timing` | WIP: default `Timing.event[]` ↔ POINT_EVENTs (D80); D81 can map period/duration/boundsPeriod; frequency/when stay on `timingToDaily` mappingCodes (**D87 freeze** — do not move onto this codec) |
-| `DV_INTERVAL` | `Range` (quantity), `Period` | `Period` refused unless `intervalOf` names `DV_DATE_TIME`/`DV_DATE` (D28) |
+| `DV_INTERVAL` | `Range` (quantity/count), `Period` | `Observation.referenceRange` metadata (`type`/`appliesTo`/`age`/`text`) reported as R05; `Period` refused unless `intervalOf` names `DV_DATE_TIME`/`DV_DATE` (D28) |
 | `DV_ORDINAL`, `DV_SCALE` | `CodeableConcept`, `Quantity` (D72) | `value` is not in FHIR CodeableConcept: `ordinalValue` restores it (R04); Quantity carries only the numeric score |
 | `DV_MULTIMEDIA`, `DV_PARSABLE` | `Attachment` | `hash` only for SHA-1; `DV_PARSABLE` needs a media type formalism or `contentType` |
 | `NULL_FLAVOUR` (`{null_flavour, null_reason}`) | `code` (data-absent-reason) | spec table; matching `null_reason` wins |
@@ -61,8 +61,7 @@ default), live on `SPEC_DEFAULTS` / `OPENFHIR_COMPAT` in `@fhirconnect/engine`.
 
 ## Not done yet
 
-FHIR `Range` <-> `normal_range` placement, `DV_QUANTITY` precision from lexical decimals, `R08`
-(needs the template), `instant` <-> `DV_DATE_TIME` in `normalised` mode for partials. HISTORY ↔
+`R08` (needs the template), `instant` <-> `DV_DATE_TIME` in `normalised` mode for partials. HISTORY ↔
 Timing beyond `event[]` is gated by D81 (`period-duration`); corpus Timing.repeat frequency still
 goes through programmed mappingCodes, not the HISTORY codec. **D87** freezes that split: the
 FHIRconnect v1.0.0 `HISTORY.adoc` is WIP with no field table, openEHR HISTORY has no frequency

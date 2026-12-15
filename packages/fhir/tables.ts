@@ -1,22 +1,28 @@
-/** Lazy loading + lookup of the generated R4 element tables. */
+/** Lazy loading + lookup of the generated R4 element tables (plus R4B/R5 overlays, D19). */
 import { FhirError } from "./errors.ts";
 import { parsePath, type Seg } from "./path.ts";
 import { LOADERS, PRIMITIVE_TYPES, RESOURCE_TYPES } from "./r4/index.ts";
 import type { ElementRow, ElementTable } from "./r4/schema.ts";
+import type { FhirVersion } from "./types.ts";
+import { R4B_RESOURCE_TYPES, VERSION_PRIMITIVES, versionTableOverlay } from "./version_deltas.ts";
 
 export { PRIMITIVE_TYPES, RESOURCE_TYPES };
 const PRIM = new Set(PRIMITIVE_TYPES);
+const PRIM_R5 = new Set([...PRIMITIVE_TYPES, ...VERSION_PRIMITIVES.R5]);
 const RES = new Set(RESOURCE_TYPES);
-export const isResourceType = (t: string): boolean => RES.has(t);
+const RES_V2 = new Set([...RESOURCE_TYPES, ...R4B_RESOURCE_TYPES]);
+export const isResourceType = (t: string, version: FhirVersion = "R4"): boolean =>
+  version === "R4" ? RES.has(t) : RES_V2.has(t);
 const STRUCTURAL = new Set(["BackboneElement", "Element", "Resource", "DomainResource"]);
-export const isPrimitive = (t: string): boolean => PRIM.has(t);
+export const isPrimitive = (t: string, version: FhirVersion = "R4"): boolean =>
+  version === "R5" ? PRIM_R5.has(t) : PRIM.has(t);
 
 export interface Resolved {
   /** JSON key (`valueQuantity` for `value[x]` + `Quantity`). */
   key: string;
   type: string;
   repeating: boolean;
-  /** True when the FHIR R4 StructureDefinition has `min >= 1`. */
+  /** True when the FHIR StructureDefinition has `min >= 1`. */
   required: boolean;
   /** Table path of the element (for backbone descent) as written in the table. */
   relPath: string;
@@ -26,15 +32,25 @@ export interface Resolved {
 export class Tables {
   private cache = new Map<string, ElementTable>();
 
+  constructor(readonly version: FhirVersion = "R4") {}
+
   /** Load the tables of `types` plus every complex type they (transitively) reference. */
   async load(types: readonly string[]): Promise<void> {
     const todo = types.length ? [...types, "Extension"] : [];
     while (todo.length) {
       const t = todo.pop()!;
-      if (this.cache.has(t) || PRIM.has(t) || STRUCTURAL.has(t)) continue;
+      if (this.cache.has(t) || isPrimitive(t, this.version) || STRUCTURAL.has(t)) continue;
       const loader = LOADERS[t];
-      if (!loader) throw new FhirError("fc-fhir-unknown-type", `no R4 element table for '${t}'`);
-      const table = (await loader()).default;
+      const delta = versionTableOverlay(this.version, t);
+      if (!loader && !delta.standalone) {
+        throw new FhirError("fc-fhir-unknown-type", `no ${this.version} element table for '${t}'`);
+      }
+      const base: ElementTable = loader ? (await loader()).default : {};
+      const table: ElementTable = delta.standalone
+        ? { ...base, ...delta.standalone, ...(delta.table ?? {}) }
+        : delta.table
+        ? { ...base, ...delta.table }
+        : base;
       this.cache.set(t, table);
       for (const row of Object.values(table)) for (const x of row[0]) todo.push(x);
     }
@@ -49,7 +65,7 @@ export class Tables {
     if (!t) {
       throw new FhirError(
         "fc-fhir-table-not-loaded",
-        `R4 element table for '${type}' is not loaded; call loadFhirModel({ resourceTypes: [...] }) first`,
+        `${this.version} element table for '${type}' is not loaded; call loadFhirModel({ resourceTypes: [...] }) first`,
       );
     }
     return t;
@@ -133,7 +149,7 @@ export class Tables {
       }
       return undefined;
     }
-    const asResource = want && row[0].includes("Resource") && RES.has(want);
+    const asResource = want && row[0].includes("Resource") && isResourceType(want, this.version);
     // FHIR `markdown` is a string primitive for JSON; codecs register `string`, so ofType(string)
     // on Annotation.text / similar must be accepted.
     const stringy = (a: string, b: string) =>
@@ -183,8 +199,10 @@ export class Tables {
         else break;
         i++;
       }
-      if (!this.cache.has(type) && type !== "Element" && !PRIM.has(type)) return false;
-      if (PRIM.has(type)) return false;
+      if (!this.cache.has(type) && type !== "Element" && !isPrimitive(type, this.version)) {
+        return false;
+      }
+      if (isPrimitive(type, this.version)) return false;
       let r: Resolved | undefined;
       try {
         r = this.resolve(type, prefix, name.startsWith("_") ? name.slice(1) : name, want);
@@ -193,7 +211,7 @@ export class Tables {
       }
       if (!r || !r.required) return false;
       stepped = true;
-      if (isPrimitive(r.type)) {
+      if (isPrimitive(r.type, this.version)) {
         const nextSeg = segs[i + 1];
         if (
           nextSeg && (nextSeg.k === "ext" || (nextSeg.k === "name" && nextSeg.name === "extension"))

@@ -36,6 +36,110 @@ function droppedQuantityAttrs(o: Rec, ctx: CodecCtx) {
   );
 }
 
+/** Count decimal places in a numeric value or raw JSON decimal lexeme (e.g. `"12.30"` -> 2, `"1.5e-2"` -> 3). */
+export function decimalPrecision(value: number | string): number {
+  const raw = typeof value === "number" ? String(value) : value.trim();
+  const m = /^[+-]?(?:\d+(?:\.(\d*))?|\.(\d+))(?:[eE]([+-]?\d+))?$/.exec(raw);
+  if (!m) return 0;
+  const frac = m[1] ?? m[2] ?? "";
+  const exp = m[3] ? Number(m[3]) : 0;
+  return Math.max(0, frac.length - exp);
+}
+
+/**
+ * Scan raw JSON text and map RFC 6901 JSON pointers (e.g. `/valueQuantity/value`) to raw
+ * JSON numeric lexemes so trailing zeros (`12.30`) survive `JSON.parse`.
+ */
+export function extractLexicalDecimals(jsonText: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const esc = (s: string) => s.replace(/~/g, "~0").replace(/\//g, "~1");
+  const len = jsonText.length;
+  let i = 0;
+  const skipWs = () => {
+    while (i < len && /\s/.test(jsonText[i])) i++;
+  };
+  const readStr = (): string => {
+    i++; // opening quote
+    let raw = "";
+    while (i < len) {
+      const ch = jsonText[i++];
+      if (ch === '"') return JSON.parse(`"${raw}"`);
+      if (ch === "\\") {
+        raw += ch + (jsonText[i++] ?? "");
+      } else {
+        raw += ch;
+      }
+    }
+    return raw;
+  };
+  const readVal = (ptr: string): void => {
+    skipWs();
+    if (i >= len) return;
+    const ch = jsonText[i];
+    if (ch === "{") {
+      i++;
+      skipWs();
+      if (jsonText[i] === "}") {
+        i++;
+        return;
+      }
+      while (i < len) {
+        skipWs();
+        if (jsonText[i] !== '"') break;
+        const key = readStr();
+        skipWs();
+        if (jsonText[i] === ":") i++;
+        readVal(`${ptr}/${esc(key)}`);
+        skipWs();
+        if (jsonText[i] === ",") {
+          i++;
+          continue;
+        }
+        if (jsonText[i] === "}") {
+          i++;
+          break;
+        }
+        break;
+      }
+    } else if (ch === "[") {
+      i++;
+      skipWs();
+      if (jsonText[i] === "]") {
+        i++;
+        return;
+      }
+      let idx = 0;
+      while (i < len) {
+        readVal(`${ptr}/${idx++}`);
+        skipWs();
+        if (jsonText[i] === ",") {
+          i++;
+          continue;
+        }
+        if (jsonText[i] === "]") {
+          i++;
+          break;
+        }
+        break;
+      }
+    } else if (ch === '"') {
+      readStr();
+    } else if (ch === "t") {
+      i += 4;
+    } else if (ch === "f") {
+      i += 5;
+    } else if (ch === "n") {
+      i += 4;
+    } else {
+      const start = i;
+      while (i < len && /[-+0-9.eE]/.test(jsonText[i])) i++;
+      if (i > start) out.set(ptr || "/", jsonText.slice(start, i));
+    }
+  };
+  readVal("");
+  return out;
+}
+
 export const quantityQuantity: Codec<Rec, Rec> = {
   openehrType: "DV_QUANTITY",
   fhirType: "Quantity",
@@ -83,6 +187,9 @@ export const quantityQuantity: Codec<Rec, Rec> = {
       );
     }
     const out: Rec = { _type: "DV_QUANTITY", magnitude: value, units };
+    if (ctx.quantityPrecision === "lexical" || ctx.lexicalValue !== undefined) {
+      out.precision = decimalPrecision(ctx.lexicalValue ?? value);
+    }
     if (str(f.system)) {
       if (ctx.omitQuantityUnitsSystem) {
         diags.push(
@@ -129,7 +236,11 @@ function primitiveQuantity(fhirType: "integer" | "decimal"): Codec<Rec, number> 
       if (num(f) === undefined || (fhirType === "integer" && !Number.isInteger(f))) {
         return failWith("fc-datatype-invalid", `expected a FHIR ${fhirType}`, ctx);
       }
-      return ok({ _type: "DV_QUANTITY", magnitude: f as number, units: "1" });
+      const out: Rec = { _type: "DV_QUANTITY", magnitude: f as number, units: "1" };
+      if (ctx.quantityPrecision === "lexical" || ctx.lexicalValue !== undefined) {
+        out.precision = decimalPrecision(ctx.lexicalValue ?? (f as number));
+      }
+      return ok(out);
     },
   };
 }

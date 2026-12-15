@@ -107,3 +107,4 @@ engines commonly differ. The **spec** column is the library default; **compat** 
 | D147 | `quantityUnitsDisplayName` | `copy`, `omit` | `copy` | `omit` | Quantity.unit -> DV_QUANTITY.units_display_name |
 | D148 | `partyIdentifiedExternalRef` | `spec`, `fallback` | `spec` | `fallback` | PARTY_IDENTIFIED.external_ref.id fallback when identifiers[0].id is absent |
 | D149 | `instructionDefaults` | `omit`, `openfhir` | `omit` | `openfhir` | Placeholder defaults on unmapped INSTRUCTION narrative/timing/action_archetype_id |
+| D150 | `quantityPrecision` | `omit`, `lexical` | `omit` | `omit` | Derive DV_QUANTITY.precision from lexical FHIR Quantity decimal digits |

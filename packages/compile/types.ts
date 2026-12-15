@@ -127,6 +127,8 @@ export interface CompiledSplit {
   readonly openehrCreatePath?: string;
   /** FHIR→openEHR: relative FHIR paths under `fhirWith` that decide the event group. */
   readonly openehrUnique?: readonly string[];
+  /** Optional slot rule id when a nested split is attached to a direct `slotArchetype` rule. */
+  readonly slotRuleId?: string;
   readonly supported: boolean;
   readonly reason?: string;
 }

@@ -122,6 +122,10 @@ export interface CodecCtx {
   terminology?: string;
   /** Mapping `with.type`/`value` and any other rule-level leftovers. Escape hatch only. */
   hints?: Record<string, string>;
+  /** D150 (toOpenEhr): derive DV_QUANTITY.precision from lexical decimals (`"12.30"` -> 2). Off (spec): omit. */
+  quantityPrecision?: "omit" | "lexical";
+  /** Optional raw JSON decimal lexeme for D150 `quantityPrecision: "lexical"` (e.g. `"12.30"`). */
+  lexicalValue?: string;
   /** Path used in diagnostics. */
   dataPath?: string;
 }
