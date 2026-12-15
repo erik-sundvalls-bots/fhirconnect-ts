@@ -12,3 +12,11 @@ export {
   splitParentSteps,
 } from "./path.ts";
 export { RESOURCE_TYPES } from "./tables.ts";
+export type {
+  FhirProfileBinding,
+  FhirProfileDiscriminator,
+  FhirProfileIndex,
+  FhirProfileNode,
+  FhirProfileType,
+  IndexStructureDefinitionOptions,
+} from "./profile_index.ts";

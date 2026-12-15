@@ -2,5 +2,8 @@
   "name": "@fhirconnect/fhir",
   "version": "0.0.0",
   "license": "Apache-2.0",
-  "exports": "./mod.ts"
+  "exports": {
+    ".": "./mod.ts",
+    "./profile": "./profile.ts"
+  }
 }
