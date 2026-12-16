@@ -11,7 +11,7 @@ import {
   type OpenEhrTemplateIndex,
 } from "@fhirconnect/openehr";
 import type { IgnoreProfile } from "./semdiff.ts";
-import { loadGoldenJobs } from "./corpus.ts";
+import { loadExperimentalJobs, loadGoldenJobs } from "./corpus.ts";
 import { aggregate, scoreCase } from "./aggregate.ts";
 import type { AdapterResult, BenchJob, CaseScore, EngineAdapter, MatrixReport } from "./types.ts";
 
@@ -32,8 +32,16 @@ export async function runRoundTrip(
   root: string,
   adapter: EngineAdapter,
   profile: IgnoreProfile = "roundtrip",
+  corpus: "golden" | "experimental" | "all" = "golden",
 ): Promise<MatrixReport> {
-  const { jobs, problems } = await loadGoldenJobs(root, { withExpected: true });
+  const loadedGolden = corpus === "experimental"
+    ? { jobs: [], problems: [] }
+    : await loadGoldenJobs(root, { withExpected: true });
+  const loadedExp = corpus === "golden"
+    ? { jobs: [], problems: [] }
+    : await loadExperimentalJobs(root, { withExpected: true });
+  const problems = [...loadedGolden.problems, ...loadedExp.problems];
+  const jobs = [...loadedGolden.jobs, ...loadedExp.jobs];
   if (problems.length) {
     throw new Error(
       `golden corpus problems (${problems.length}): ${problems.slice(0, 5).join("; ")}`,

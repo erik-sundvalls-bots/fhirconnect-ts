@@ -16,6 +16,12 @@ This product includes or is derived from the following third-party work:
   differential testing. Parts of openFHIR may be ported later; any such file
   will carry an attribution header.
 
+* SE Cancer Genomics EHR Slice (`openehr-genomik-templates`),
+  https://github.com/erik-sundvalls-bots/openehr-genomik-templates (commit f70900f8)
+  Experimental openEHR templates, FHIRconnect mappings (including Apache-2.0
+  openehr-lib models), FHIR StructureDefinitions, and example test data stored
+  under fixtures/experimental/se-genomics and demo/examples/se-genomics-*.
+
 * ehrtslib (Apache-2.0), https://github.com/ErikSundvall/ehrtslib and
   fhirpath.js (MIT), https://github.com/HL7/fhirpath.js are runtime dependencies,
   not bundled in this repository.

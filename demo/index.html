@@ -17,8 +17,9 @@
         <p class="product">fhirconnect-ts</p>
         <h1>Browser mapping demo</h1>
         <p class="lede">
-          Run public FHIRconnect examples in either direction. Spec and openFHIR-compat profiles.
-          No data leaves this page.
+          Run public FHIRconnect examples and experimental SE cancer genomics mappings in either
+          direction. Inspect rule traces, bidirectional coverage, round-trip diffs, FHIR profiles,
+          and comment-preserving YAML edits. No data leaves this page.
         </p>
         <nav class="top-links" aria-label="Documentation links">
           <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts#readme">README</a>
@@ -70,15 +71,24 @@
             <option value="archetype-root">Archetype ID root</option>
           </select>
         </div>
-        <div class="field field-hook">
+        <div class="field-toggles">
           <label class="check-field" for="term-hook">
             <input type="checkbox" id="term-hook" />
             <span>Async terminology hook</span>
           </label>
+          <label class="check-field" for="trace-opt">
+            <input type="checkbox" id="trace-opt" checked />
+            <span>Rule trace (#74)</span>
+          </label>
+          <label class="check-field" for="lexical-precision">
+            <input type="checkbox" id="lexical-precision" />
+            <span>Lexical precision (D150)</span>
+          </label>
         </div>
         <div class="actions">
           <button type="button" id="run" class="run-btn">Run</button>
-          <button type="button" id="view-mapping" class="secondary-btn">View mapping</button>
+          <button type="button" id="run-roundtrip" class="secondary-btn">Round-trip</button>
+          <button type="button" id="view-mapping" class="secondary-btn">View / edit mapping</button>
         </div>
         <p id="status" class="status" data-kind="ok" role="status" aria-live="polite">Starting…</p>
       </section>
@@ -107,22 +117,215 @@
         </article>
       </section>
 
-      <section class="below">
-        <article>
-          <h2>Diagnostics</h2>
-          <div id="diagnostics" class="panel">—</div>
-        </article>
-        <article>
-          <h2>FHIR narrative <code>text.div</code></h2>
-          <div id="narratives" class="panel">—</div>
-        </article>
+      <section class="inspector" aria-label="Inspection panels">
+        <div class="tabs-bar" role="tablist" focusgroup="tablist nomemory"
+          aria-label="Inspection panels">
+          <button
+            type="button"
+            role="tab"
+            id="tab-diagnostics"
+            aria-selected="true"
+            tabindex="0"
+            focusgroupstart>
+            Diagnostics <span class="tab-badge" id="badge-diagnostics">0</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-trace"
+            aria-selected="false"
+            tabindex="-1">
+            Trace &amp; Provenance <span class="tab-badge" id="badge-trace">0</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-coverage"
+            aria-selected="false"
+            tabindex="-1">
+            Coverage &amp; Labels <span class="tab-badge" id="badge-coverage"></span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-roundtrip"
+            aria-selected="false"
+            tabindex="-1">
+            Round-Trip Diff <span class="tab-badge" id="badge-roundtrip"></span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-profile"
+            aria-selected="false"
+            tabindex="-1">
+            FHIR Profile <span class="tab-badge" id="badge-profile"></span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-narratives"
+            aria-selected="false"
+            tabindex="-1">
+            Narratives <span class="tab-badge" id="badge-narratives">0</span>
+          </button>
+        </div>
+
+        <div class="panels-stack">
+          <div id="panel-diagnostics" role="tabpanel" aria-labelledby="tab-diagnostics">
+            <div class="panel-inner">
+              <div id="compile-diagnostics" class="subpanel" hidden></div>
+              <div id="diagnostics" class="panel">—</div>
+            </div>
+          </div>
+
+          <div
+            id="panel-trace"
+            role="tabpanel"
+            aria-labelledby="tab-trace"
+            hidden="until-found">
+            <div class="panel-inner">
+              <div class="panel-toolbar">
+                <div class="toolbar-field toolbar-grow">
+                  <label for="trace-pointer">Output JSON pointer / FLAT key</label>
+                  <div class="inline-input">
+                    <input
+                      id="trace-pointer"
+                      type="text"
+                      placeholder="/entry/0/resource/status or FLAT key"
+                      spellcheck="false" />
+                    <button type="button" id="trace-lookup-btn"
+                      class="secondary-btn">Lookup</button>
+                  </div>
+                </div>
+                <div class="toolbar-field">
+                  <label for="trace-filter">Outcome</label>
+                  <select id="trace-filter">
+                    <option value="all">All rules</option>
+                    <option value="applied">applied</option>
+                    <option value="skipped-condition">skipped-condition</option>
+                    <option value="skipped-empty">skipped-empty</option>
+                    <option value="skipped-direction">skipped-direction</option>
+                    <option value="error">error</option>
+                  </select>
+                </div>
+              </div>
+              <div id="trace-lookup-result" class="callout" hidden></div>
+              <div id="trace-table-wrap" class="panel">—</div>
+            </div>
+          </div>
+
+          <div
+            id="panel-coverage"
+            role="tabpanel"
+            aria-labelledby="tab-coverage"
+            hidden="until-found">
+            <div class="panel-inner">
+              <div class="panel-toolbar">
+                <div class="toolbar-field">
+                  <label for="coverage-lang">Template language</label>
+                  <select id="coverage-lang"></select>
+                </div>
+                <p id="coverage-profile-note" class="hint"></p>
+              </div>
+              <div id="coverage-kpis" class="kpi-grid"></div>
+              <details id="cov-openehr-details" class="inspector-details" open>
+                <summary>openEHR template nodes &amp; localized labels</summary>
+                <div id="coverage-openehr" class="details-body"></div>
+              </details>
+              <details id="cov-fhir-details" class="inspector-details">
+                <summary>FHIR StructureDefinition coverage</summary>
+                <div id="coverage-fhir" class="details-body"></div>
+              </details>
+              <details id="cov-rules-details" class="inspector-details">
+                <summary>Compiled rules (<code>ruleKind</code> &amp; <code>extensionChain</code>)</summary>
+                <div id="coverage-rules" class="details-body"></div>
+              </details>
+              <details id="cov-codecs-details" class="inspector-details">
+                <summary>Datatype codec compatibility (<code>CodecRegistry</code>)</summary>
+                <div class="details-body">
+                  <div class="codec-tester">
+                    <div class="field">
+                      <label for="codec-openehr">openEHR RM type</label>
+                      <select id="codec-openehr"></select>
+                    </div>
+                    <div class="field">
+                      <label for="codec-fhir">FHIR type</label>
+                      <select id="codec-fhir"></select>
+                    </div>
+                  </div>
+                  <div id="codec-result" class="callout"></div>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <div
+            id="panel-roundtrip"
+            role="tabpanel"
+            aria-labelledby="tab-roundtrip"
+            hidden="until-found">
+            <div class="panel-inner">
+              <div class="panel-toolbar">
+                <button type="button" id="rt-run-btn"
+                  class="secondary-btn">Run round-trip now</button>
+                <p id="rt-meta" class="hint">
+                  Click Round-trip to run forward + reverse semantic comparison.
+                </p>
+              </div>
+              <div id="rt-summary"></div>
+              <div id="rt-deltas" class="panel"></div>
+            </div>
+          </div>
+
+          <div
+            id="panel-profile"
+            role="tabpanel"
+            aria-labelledby="tab-profile"
+            hidden="until-found">
+            <div class="panel-inner">
+              <div class="panel-toolbar">
+                <div class="toolbar-field toolbar-grow">
+                  <label for="fhir-profile-select">StructureDefinition</label>
+                  <div class="inline-input">
+                    <select id="fhir-profile-select"></select>
+                    <button type="button" id="profile-validate-btn" class="secondary-btn">
+                      Validate
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div id="custom-sd-wrap" class="custom-sd-wrap" hidden>
+                <label for="custom-sd-json">Custom StructureDefinition JSON</label>
+                <textarea
+                  id="custom-sd-json"
+                  class="code code-edit code-sd"
+                  spellcheck="false"
+                  aria-label="Custom StructureDefinition JSON"></textarea>
+              </div>
+              <div id="profile-summary"></div>
+              <div id="profile-results" class="panel"></div>
+            </div>
+          </div>
+
+          <div
+            id="panel-narratives"
+            role="tabpanel"
+            aria-labelledby="tab-narratives"
+            hidden="until-found">
+            <div class="panel-inner">
+              <div id="narratives" class="panel">—</div>
+            </div>
+          </div>
+        </div>
       </section>
     </main>
 
     <footer>
       <p>
-        Public Apache-2.0 fixtures only. Library code is separate from this demo folder.
-        Source and <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts#readme">README</a>:
+        Public Apache-2.0 fixtures and experimental SE cancer genomics mappings
+        (openehr-genomik-templates). Library code is separate from this demo folder. Source and
+        <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts#readme">README</a>:
         <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts">fhirconnect-ts</a>.
         Docs: <a href="./profiles.html">profiles</a> ·
         <a href="./divergences.html">divergence table</a>.
@@ -146,6 +349,34 @@
               aria-label="Close mapping viewer">Close</button>
           </div>
         </header>
+        <div id="mapping-edit-bar" class="dialog-edit-bar">
+          <div class="edit-controls">
+            <div class="toolbar-field toolbar-grow">
+              <label for="edit-rule-select">Rule</label>
+              <select id="edit-rule-select" aria-label="Rule to edit"></select>
+            </div>
+            <div class="toolbar-field">
+              <label for="edit-rule-direction">Direction</label>
+              <select id="edit-rule-direction" aria-label="Rule direction">
+                <option value="both">both</option>
+                <option value="openehr->fhir">openehr->fhir</option>
+                <option value="fhir->openehr">fhir->openehr</option>
+              </select>
+            </div>
+            <div class="edit-btns">
+              <button type="button" id="apply-rule-direction" class="secondary-btn">
+                Apply direction
+              </button>
+              <button type="button" id="scaffold-mapping-btn" class="secondary-btn">
+                Preview v1.0.0 scaffold
+              </button>
+              <button type="button" id="reset-mapping-edits" class="secondary-btn" hidden>
+                Reset edits
+              </button>
+            </div>
+          </div>
+          <p id="edit-status" class="hint" role="status" aria-live="polite"></p>
+        </div>
         <pre id="mapping-content" class="code dialog-code"></pre>
       </div>
     </dialog>

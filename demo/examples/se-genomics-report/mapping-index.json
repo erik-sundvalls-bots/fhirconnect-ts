@@ -1,0 +1,18 @@
+{
+  "files": [
+    "genomic_variant_result-cancer.v1.yml",
+    "laboratory_test_result.v1.yml",
+    "organisation.v1.yml",
+    "report_result.v1.DiagnosticReport.yml",
+    "se_genomic_report.yml",
+    "se_genomics_report.context.yaml",
+    "se_genomics_specimen.yml",
+    "specimen.v1.yml"
+  ],
+  "profiles": [
+    "StructureDefinition-se-genomic-report.json",
+    "StructureDefinition-se-genomics-laboratory.json",
+    "StructureDefinition-se-genomics-specimen.json",
+    "StructureDefinition-se-variant.json"
+  ]
+}

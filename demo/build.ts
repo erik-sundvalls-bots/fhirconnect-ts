@@ -20,6 +20,21 @@ const examples = join(demo, "examples");
 async function writeMappingIndexes() {
   for await (const entry of Deno.readDir(examples)) {
     if (!entry.isDirectory) continue;
+    const profDir = join(examples, entry.name, "profiles");
+    const profileFiles: string[] = [];
+    try {
+      for await (const f of Deno.readDir(profDir)) {
+        if (f.isFile && /\.json$/i.test(f.name)) profileFiles.push(f.name);
+      }
+      profileFiles.sort();
+      await Deno.writeTextFile(
+        join(examples, entry.name, "profile-index.json"),
+        JSON.stringify({ files: profileFiles }, null, 2) + "\n",
+      );
+    } catch (e) {
+      if (!(e instanceof Deno.errors.NotFound)) throw e;
+    }
+
     const mapDir = join(examples, entry.name, "mappings");
     try {
       const files: string[] = [];
@@ -27,13 +42,13 @@ async function writeMappingIndexes() {
         if (f.isFile && /\.ya?ml$/i.test(f.name)) files.push(f.name);
       }
       files.sort();
+      const idxPayload = profileFiles.length ? { files, profiles: profileFiles } : { files };
       await Deno.writeTextFile(
         join(examples, entry.name, "mapping-index.json"),
-        JSON.stringify({ files }, null, 2) + "\n",
+        JSON.stringify(idxPayload, null, 2) + "\n",
       );
     } catch (e) {
-      if (e instanceof Deno.errors.NotFound) continue;
-      throw e;
+      if (!(e instanceof Deno.errors.NotFound)) throw e;
     }
   }
 }

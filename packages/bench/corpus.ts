@@ -84,6 +84,83 @@ export async function loadGoldenJobs(
   return { jobs, problems };
 }
 
+export interface ExperimentalManifestEntry {
+  id: string;
+  corpus?: string;
+  direction: Direction;
+  context: string;
+  modelsDir?: string;
+  opt?: string;
+  input: string;
+  expected?: string;
+  profiles?: string[];
+}
+
+export async function loadExperimentalJobs(
+  root: string,
+  options: { withExpected?: boolean } = {},
+): Promise<LoadedCorpus> {
+  const expRoot = join(root, "fixtures/experimental");
+  const jobs: BenchJob[] = [];
+  const problems: string[] = [];
+  let dirs: string[];
+  try {
+    dirs = [];
+    for await (const e of Deno.readDir(expRoot)) {
+      if (e.isDirectory) dirs.push(e.name);
+    }
+    dirs.sort();
+  } catch (err) {
+    if (err instanceof Deno.errors.NotFound) return { jobs, problems };
+    throw err;
+  }
+
+  for (const dir of dirs) {
+    const manifestPath = join(expRoot, dir, "manifest.json");
+    let entries: ExperimentalManifestEntry[];
+    try {
+      entries = JSON.parse(await Deno.readTextFile(manifestPath)) as ExperimentalManifestEntry[];
+    } catch (err) {
+      problems.push(`fixtures/experimental/${dir}/manifest.json: ${(err as Error).message}`);
+      continue;
+    }
+    for (const e of entries) {
+      const inputPath = join(root, e.input);
+      let input: unknown;
+      try {
+        input = await readJsonFile(inputPath);
+      } catch (err) {
+        problems.push(`${e.input}: ${(err as Error).message}`);
+        continue;
+      }
+      let expected: unknown | undefined;
+      if (options.withExpected !== false && e.expected) {
+        try {
+          expected = await readJsonFile(join(root, e.expected));
+        } catch (err) {
+          problems.push(`${e.expected}: ${(err as Error).message}`);
+          continue;
+        }
+      }
+      const corpus = e.corpus ?? "experimental";
+      jobs.push({
+        id: e.id,
+        direction: e.direction,
+        context: e.context,
+        contextLabel: contextLabel(e.context, corpus),
+        corpus,
+        modelsDir: e.modelsDir,
+        opt: e.opt,
+        inputPath,
+        input,
+        fixtureDir: dirname(inputPath),
+        expected,
+      });
+    }
+  }
+  return { jobs, problems };
+}
+
 export function repoRel(root: string, absOrRel: string): string {
   if (absOrRel.startsWith(root)) {
     return absOrRel.slice(root.length).replace(/^\//, "");

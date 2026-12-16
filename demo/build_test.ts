@@ -55,4 +55,29 @@ Deno.test("demo build emits profiles and divergences pages linked from the demo"
   assert(await exists(wtPath), "demo/dist/examples/kds-vitalstatus/web-template.json missing");
   const wt = JSON.parse(await Deno.readTextFile(wtPath)) as { templateId?: string };
   assertEquals(wt.templateId, "KDS_Vitalstatus");
+
+  for (
+    const [id, expectedTpl, expectedProf] of [
+      [
+        "se-genomics-report",
+        "Genomics cancer report",
+        "StructureDefinition-se-genomic-report.json",
+      ],
+      [
+        "se-genomics-request",
+        "Genomics request",
+        "StructureDefinition-se-genomics-servicerequest.json",
+      ],
+    ] as const
+  ) {
+    const genWtPath = join(dist, "examples", id, "web-template.json");
+    assert(await exists(genWtPath), `${genWtPath} missing`);
+    const genWt = JSON.parse(await Deno.readTextFile(genWtPath)) as { templateId?: string };
+    assertEquals(genWt.templateId, expectedTpl);
+
+    const profIdxPath = join(dist, "examples", id, "profile-index.json");
+    assert(await exists(profIdxPath), `${profIdxPath} missing`);
+    const profIdx = JSON.parse(await Deno.readTextFile(profIdxPath)) as { files: string[] };
+    assert(profIdx.files.includes(expectedProf), `${id} profile-index missing ${expectedProf}`);
+  }
 });

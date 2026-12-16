@@ -67,7 +67,41 @@
         "toopenehr": "fhir"
       },
       "flatDialect": "ehrbase"
+    },
+    {
+      "id": "se-genomics-report",
+      "title": "SE Cancer Genomics Report (T1)",
+      "description": "Experimental Swedish cancer genomics report (DiagnosticReport, variant Observations, Specimen, Organization) with bilingual OPT labels and FHIR StructureDefinitions.",
+      "contextName": "SE_genomics_report.context",
+      "contextFile": "mappings/se_genomics_report.context.yaml",
+      "templateId": "Genomics cancer report",
+      "directions": [
+        "tofhir",
+        "toopenehr"
+      ],
+      "defaultDirection": "tofhir",
+      "inputKind": {
+        "tofhir": "canonical",
+        "toopenehr": "fhir"
+      }
+    },
+    {
+      "id": "se-genomics-request",
+      "title": "SE Cancer Genomics Request (T2)",
+      "description": "Experimental Swedish cancer genomics request (ServiceRequest, referring diagnosis Condition, laboratory Organization) with bilingual OPT labels and FHIR StructureDefinitions.",
+      "contextName": "SE_genomics_request.context",
+      "contextFile": "mappings/se_genomics_request.context.yaml",
+      "templateId": "Genomics request",
+      "directions": [
+        "tofhir",
+        "toopenehr"
+      ],
+      "defaultDirection": "toopenehr",
+      "inputKind": {
+        "tofhir": "canonical",
+        "toopenehr": "fhir"
+      }
     }
   ],
-  "note": "Public Apache-2.0 test data only. See fixtures/README.md and NOTICE."
+  "note": "Public Apache-2.0 fixtures and experimental SE cancer genomics mappings (openehr-genomik-templates). See fixtures/README.md and NOTICE."
 }

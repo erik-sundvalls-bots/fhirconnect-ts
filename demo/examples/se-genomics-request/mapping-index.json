@@ -1,0 +1,15 @@
+{
+  "files": [
+    "organisation.v1.yml",
+    "problem_diagnosis.v1.yml",
+    "request.v1.ServiceRequest.yml",
+    "se_genomics_referring_diagnosis.yml",
+    "se_genomics_request.context.yaml",
+    "se_genomics_service_request.yml",
+    "service_request.v1.yml"
+  ],
+  "profiles": [
+    "StructureDefinition-se-genomics-referring-diagnosis.json",
+    "StructureDefinition-se-genomics-servicerequest.json"
+  ]
+}
