@@ -125,24 +125,38 @@ Deno.test("demo e2e: autorun, edit+run, #68 controls, mapping viewer modal, doc 
       );
     };
 
-    // 1. Initial load: autorun populates non-empty output automatically
+    // 1. Initial load: kds-vitalstatus autoruns first (spec flags D39); verify blood-pressure is last and marked unidirectional
     await page.goto(`${baseUrl}/`, { waitUntil: "domcontentloaded" });
     await waitNextRun(0);
+    assertEquals(await page.locator("#example").inputValue(), "kds-vitalstatus");
     const st0 = (await page.locator("#status").textContent()) ?? "";
     assert(st0.startsWith("Done in ") && st0.includes("profile spec"), st0);
-    const initialOut = JSON.parse((await page.locator("#output-json").textContent()) ?? "{}");
-    assertEquals(initialOut.resourceType, "Bundle");
-    assert((initialOut.entry ?? []).length > 0, "autorun produced empty Bundle");
-
-    // 2. Switch example (kds-vitalstatus defaults to toopenehr): spec flags D39, openfhir-compat succeeds with FLAT
-    let seq = await currentSeq();
-    await page.selectOption("#example", "kds-vitalstatus");
-    await waitNextRun(seq);
     const specDiag = (await page.locator("#diagnostics").textContent()) ?? "";
     assert(
       specDiag.includes("fc-datatype-missing-hint"),
       `expected spec D39 error on kds-vitalstatus, got: ${specDiag}`,
     );
+
+    const lastOpt = page.locator("#example option").last();
+    assertEquals(await lastOpt.getAttribute("value"), "blood-pressure");
+    const lastOptLabel = (await lastOpt.textContent()) ?? "";
+    assert(
+      lastOptLabel.includes("unidirectional") && lastOptLabel.includes("openEHR → FHIR"),
+      `expected unidirectional label on blood-pressure option, got: ${lastOptLabel}`,
+    );
+
+    // 2. Run blood-pressure (unidirectional tofhir Bundle), then switch back to kds-vitalstatus openfhir-compat
+    let seq = await currentSeq();
+    await page.selectOption("#example", "blood-pressure");
+    await waitNextRun(seq);
+    assertEquals(await page.locator("#direction option").count(), 1);
+    const bpOut = JSON.parse((await page.locator("#output-json").textContent()) ?? "{}");
+    assertEquals(bpOut.resourceType, "Bundle");
+    assert((bpOut.entry ?? []).length > 0, "blood-pressure produced empty Bundle");
+
+    seq = await currentSeq();
+    await page.selectOption("#example", "kds-vitalstatus");
+    await waitNextRun(seq);
 
     seq = await currentSeq();
     await page.selectOption("#profile", "openfhir-compat");
