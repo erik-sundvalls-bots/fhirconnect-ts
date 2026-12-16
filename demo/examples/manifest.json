@@ -1,22 +1,6 @@
 {
   "examples": [
     {
-      "id": "blood-pressure",
-      "title": "Blood pressure",
-      "description": "Simple blood-pressure composition (FLAT input \u2192 FHIR Bundle). Public core fixtures.",
-      "contextName": "Blood Pressure",
-      "contextFile": "mappings/simple-blood-pressure.context.yml",
-      "templateId": "Blood Pressure",
-      "directions": [
-        "tofhir"
-      ],
-      "defaultDirection": "tofhir",
-      "inputKind": {
-        "tofhir": "flat"
-      },
-      "flatDialect": "ehrbase"
-    },
-    {
       "id": "kds-vitalstatus",
       "title": "KDS Vitalstatus",
       "description": "Vital-status Observation / Composition. Public mapping-library fixtures.",
@@ -101,6 +85,22 @@
         "tofhir": "canonical",
         "toopenehr": "fhir"
       }
+    },
+    {
+      "id": "blood-pressure",
+      "title": "Blood pressure (unidirectional openEHR \u2192 FHIR)",
+      "description": "Simple blood-pressure composition (unidirectional openEHR FLAT \u2192 FHIR Bundle). Public core fixtures.",
+      "contextName": "Blood Pressure",
+      "contextFile": "mappings/simple-blood-pressure.context.yml",
+      "templateId": "Blood Pressure",
+      "directions": [
+        "tofhir"
+      ],
+      "defaultDirection": "tofhir",
+      "inputKind": {
+        "tofhir": "flat"
+      },
+      "flatDialect": "ehrbase"
     }
   ],
   "note": "Public Apache-2.0 fixtures and experimental SE cancer genomics mappings (openehr-genomik-templates). See fixtures/README.md and NOTICE."
