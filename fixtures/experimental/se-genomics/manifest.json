@@ -1,0 +1,62 @@
+[
+  {
+    "id": "experimental/se-genomics/T1-report/tofhir",
+    "corpus": "experimental",
+    "direction": "tofhir",
+    "context": "fixtures/experimental/se-genomics/fhirconnect/projects/se-genomics/report/se_genomics_report.context.yaml",
+    "modelsDir": "fixtures/experimental/se-genomics/fhirconnect",
+    "opt": "fixtures/experimental/se-genomics/templates/opt14/openEHR-EHR-COMPOSITION.t_genomics_cancer_report.opt",
+    "input": "fixtures/experimental/se-genomics/examples/openehr/T1-report.canonical.json",
+    "expected": "fixtures/experimental/se-genomics/oracle/T1-report.tofhir.bundle.json",
+    "profiles": [
+      "fixtures/experimental/se-genomics/profiles/StructureDefinition-se-genomic-report.json",
+      "fixtures/experimental/se-genomics/profiles/StructureDefinition-se-variant.json",
+      "fixtures/experimental/se-genomics/profiles/StructureDefinition-se-genomics-specimen.json",
+      "fixtures/experimental/se-genomics/profiles/StructureDefinition-se-genomics-laboratory.json"
+    ]
+  },
+  {
+    "id": "experimental/se-genomics/T1-report/toopenehr",
+    "corpus": "experimental",
+    "direction": "toopenehr",
+    "context": "fixtures/experimental/se-genomics/fhirconnect/projects/se-genomics/report/se_genomics_report.context.yaml",
+    "modelsDir": "fixtures/experimental/se-genomics/fhirconnect",
+    "opt": "fixtures/experimental/se-genomics/templates/opt14/openEHR-EHR-COMPOSITION.t_genomics_cancer_report.opt",
+    "input": "fixtures/experimental/se-genomics/examples/fhir/T1-report-bundle.json",
+    "expected": "fixtures/experimental/se-genomics/examples/openehr/T1-report.canonical.json",
+    "profiles": [
+      "fixtures/experimental/se-genomics/profiles/StructureDefinition-se-genomic-report.json",
+      "fixtures/experimental/se-genomics/profiles/StructureDefinition-se-variant.json",
+      "fixtures/experimental/se-genomics/profiles/StructureDefinition-se-genomics-specimen.json",
+      "fixtures/experimental/se-genomics/profiles/StructureDefinition-se-genomics-laboratory.json"
+    ]
+  },
+  {
+    "id": "experimental/se-genomics/T2-request/tofhir",
+    "corpus": "experimental",
+    "direction": "tofhir",
+    "context": "fixtures/experimental/se-genomics/fhirconnect/projects/se-genomics/request/se_genomics_request.context.yaml",
+    "modelsDir": "fixtures/experimental/se-genomics/fhirconnect",
+    "opt": "fixtures/experimental/se-genomics/templates/opt14/openEHR-EHR-COMPOSITION.t_genomics_request.opt",
+    "input": "fixtures/experimental/se-genomics/examples/openehr/T2-request.canonical.json",
+    "expected": "fixtures/experimental/se-genomics/oracle/T2-request.tofhir.bundle.json",
+    "profiles": [
+      "fixtures/experimental/se-genomics/profiles/StructureDefinition-se-genomics-servicerequest.json",
+      "fixtures/experimental/se-genomics/profiles/StructureDefinition-se-genomics-referring-diagnosis.json"
+    ]
+  },
+  {
+    "id": "experimental/se-genomics/T2-request/toopenehr",
+    "corpus": "experimental",
+    "direction": "toopenehr",
+    "context": "fixtures/experimental/se-genomics/fhirconnect/projects/se-genomics/request/se_genomics_request.context.yaml",
+    "modelsDir": "fixtures/experimental/se-genomics/fhirconnect",
+    "opt": "fixtures/experimental/se-genomics/templates/opt14/openEHR-EHR-COMPOSITION.t_genomics_request.opt",
+    "input": "fixtures/experimental/se-genomics/examples/fhir/T2-request-bundle.json",
+    "expected": "fixtures/experimental/se-genomics/examples/openehr/T2-request.canonical.json",
+    "profiles": [
+      "fixtures/experimental/se-genomics/profiles/StructureDefinition-se-genomics-servicerequest.json",
+      "fixtures/experimental/se-genomics/profiles/StructureDefinition-se-genomics-referring-diagnosis.json"
+    ]
+  }
+]

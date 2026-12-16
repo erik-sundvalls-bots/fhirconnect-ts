@@ -265,6 +265,136 @@ Deno.test("demo e2e: autorun, edit+run, #68 controls, mapping viewer modal, doc 
       !document.getElementById("mapping-dialog")?.hasAttribute("open")
     );
 
+    // 5b. Genomics example & new feature tabs (#72, #73, #74, #75, #76)
+    seq = await currentSeq();
+    await page.selectOption("#example", "se-genomics-report");
+    await waitNextRun(seq);
+    seq = await currentSeq();
+    await page.selectOption("#profile", "openfhir-compat");
+    await waitNextRun(seq);
+    const genOut = JSON.parse((await page.locator("#output-json").textContent()) ?? "{}");
+    assertEquals(genOut.resourceType, "Bundle");
+    const genTypes = (genOut.entry ?? []).map((e: { resource?: { resourceType?: string } }) =>
+      e.resource?.resourceType
+    );
+    assert(genTypes.includes("DiagnosticReport") && genTypes.includes("Observation"));
+
+    // #74 Trace & Provenance + keyboard navigation
+    await page.click("#tab-trace");
+    await page.waitForSelector('#tab-trace[aria-selected="true"]');
+    assertEquals(
+      await page.locator("#panel-trace").evaluate((el) => el.hasAttribute("hidden")),
+      false,
+    );
+    const traceRows = await page.locator("#trace-table-wrap tbody tr").count();
+    assert(traceRows > 10, `expected trace rows > 10, got ${traceRows}`);
+    await page.locator("#trace-table-wrap [data-trace-ptr]").first().click();
+    const lookupText = (await page.locator("#trace-lookup-result").textContent()) ?? "";
+    assert(
+      lookupText.includes("rule(s) matched"),
+      `expected provenance lookup hit, got: ${lookupText}`,
+    );
+
+    await page.locator("#tab-trace").focus();
+    await page.keyboard.press("ArrowRight");
+    await page.waitForSelector('#tab-coverage[aria-selected="true"]');
+
+    // #75 Coverage, localized ontology labels, CodecRegistry
+    const covKpis = (await page.locator("#coverage-kpis").textContent()) ?? "";
+    assert(covKpis.includes("openEHR mapped") && covKpis.includes("FHIR mapped"), covKpis);
+    await page.selectOption("#coverage-lang", "sv");
+    const svText = (await page.locator("#coverage-openehr").textContent()) ?? "";
+    assert(svText.includes("language: sv"), `expected Swedish language readout: ${svText}`);
+    await page.click("#cov-codecs-details summary");
+    const codecText = (await page.locator("#codec-result").textContent()) ?? "";
+    assert(codecText.includes("Compatible pair"), `expected Compatible pair: ${codecText}`);
+    await page.selectOption("#codec-fhir", "Identifier");
+    assert(((await page.locator("#codec-result").textContent()) ?? "").includes("No direct codec"));
+
+    // #73 FHIR Profile index & validation
+    await page.click("#tab-profile");
+    await page.waitForSelector('#tab-profile[aria-selected="true"]');
+    const profSum = (await page.locator("#profile-summary").textContent()) ?? "";
+    assert(profSum.includes("DiagnosticReport"), profSum);
+    const profRes = (await page.locator("#profile-results").textContent()) ?? "";
+    assert(profRes.includes("fc-profile-missing-required"), profRes);
+
+    // #76 Round-trip diff
+    await page.click("#run-roundtrip");
+    await page.waitForFunction(
+      () =>
+        document.getElementById("tab-roundtrip")?.getAttribute("aria-selected") === "true" &&
+        document.querySelectorAll("#rt-summary .kpi-card").length >= 4,
+      undefined,
+      { timeout: 25_000 },
+    );
+    const rtSum = (await page.locator("#rt-summary").textContent()) ?? "";
+    assert(rtSum.includes("F1"), rtSum);
+    const rtDeltas = (await page.locator("#rt-deltas").textContent()) ?? "";
+    assert(
+      rtDeltas.includes("expected-unidirectional") || rtDeltas.includes("unexpected-loss"),
+      rtDeltas,
+    );
+
+    // #72 Comment-preserving CST edit + scaffold preview + live recompile & reset
+    await page.click("#view-mapping");
+    await page.waitForSelector("#mapping-dialog[open]");
+    await page.selectOption("#mapping-file", "se_genomic_report.yml");
+    const origGenYaml = (await page.locator("#mapping-content").textContent()) ?? "";
+    const firstComment = origGenYaml.split("\n").find((l) => l.trimStart().startsWith("#")) ?? "";
+    assert(firstComment.length > 1, "expected YAML comments in se_genomic_report.yml");
+
+    seq = await currentSeq();
+    await page.selectOption("#edit-rule-direction", "openehr->fhir");
+    await page.click("#apply-rule-direction");
+    await page.waitForFunction(
+      () =>
+        (document.getElementById("edit-status")?.textContent ?? "").includes("comments preserved"),
+      undefined,
+      { timeout: 15_000 },
+    );
+    await waitNextRun(seq);
+    const editedGenYaml = (await page.locator("#mapping-content").textContent()) ?? "";
+    assert(editedGenYaml.includes("unidirectional: openehr->fhir"), editedGenYaml);
+    assert(editedGenYaml.includes(firstComment), `lost comment line: ${firstComment}`);
+
+    await page.click("#scaffold-mapping-btn");
+    assert(
+      ((await page.locator("#mapping-content").textContent()) ?? "").includes(
+        "grammar: FHIRConnect/v1.0.0",
+      ),
+    );
+
+    seq = await currentSeq();
+    await page.click("#reset-mapping-edits");
+    await waitNextRun(seq);
+    await page.waitForFunction(() =>
+      document.getElementById("reset-mapping-edits")?.hasAttribute("hidden")
+    );
+    await page.click("#close-mapping");
+    await page.waitForFunction(() =>
+      !document.getElementById("mapping-dialog")?.hasAttribute("open")
+    );
+
+    // 5c. Switch to se-genomics-request (T2, defaults to toopenehr) and toggle #lexical-precision (D150)
+    seq = await currentSeq();
+    await page.selectOption("#example", "se-genomics-request");
+    await waitNextRun(seq);
+    const t2Out = JSON.parse((await page.locator("#output-json").textContent()) ?? "{}");
+    assertEquals(t2Out._type, "COMPOSITION");
+    seq = await currentSeq();
+    await page.check("#lexical-precision");
+    await waitNextRun(seq);
+    seq = await currentSeq();
+    await page.uncheck("#lexical-precision");
+    await waitNextRun(seq);
+
+    // Switch back to se-genomics-report & open Trace tab for responsive width verification
+    seq = await currentSeq();
+    await page.selectOption("#example", "se-genomics-report");
+    await waitNextRun(seq);
+    await page.click("#tab-trace");
+
     // 6. Responsive layout checks at 320x700 and 1280x800 (no overlap or horizontal overflow)
     for (const vp of [{ width: 320, height: 700 }, { width: 1280, height: 800 }]) {
       await page.setViewportSize(vp);

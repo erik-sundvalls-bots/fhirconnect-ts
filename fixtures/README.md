@@ -31,6 +31,17 @@ Some inputs are JSON with whole-line `//` comments (as in upstream); strip them 
 the staged tree with `deno task bench:stage` (see [docs/BENCH.md](../docs/BENCH.md)
 and [stage/SOURCES.md](stage/SOURCES.md)).
 
+## `experimental/`
+
+Experimental external mapping corpora stored outside the pinned 561-entry `golden/` baseline:
+
+- [`experimental/se-genomics/`](experimental/se-genomics/README.md) — Swedish cancer genomics
+  EHR Slice (`T1` Genomics cancer report and `T2` Genomics request) from
+  <https://github.com/erik-sundvalls-bots/openehr-genomik-templates>
+  (commit `f70900f8cfcc565a63be6b1285d78dac8fe5d7a8`), including `FHIRConnect/v1.0.0` mappings,
+  OPT 1.4 templates, FHIR `StructureDefinition` profiles, example payloads, and openFHIR 3.0.2
+  reference outputs.
+
 ## Not included
 
 Anything produced by or copied from BUSL-licensed tools (FerroBRIDGE) is excluded on purpose.

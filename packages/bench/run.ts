@@ -6,6 +6,7 @@
  *     [--adapter fhirconnect-ts|slice|openfhir|dotnet]
  *     [--direction tofhir|toopenehr] [--context SUBSTRING]  (golden replay filter)
  *     [--profile spec|openfhir-compat|roundtrip]
+ *     [--corpus golden|experimental|all] [--experimental]
  *     [--golden-only] [--roundtrip-only]
  */
 import { fromFileUrl, join, resolve } from "@std/path";
@@ -63,6 +64,11 @@ export async function main(args = Deno.args): Promise<number> {
   const root = resolve(arg(args, "--root", defaultRoot())!);
   const outDir = resolve(arg(args, "--out", join(root, "bench-out"))!);
   const adapterName = arg(args, "--adapter", "fhirconnect-ts")!;
+  const corpus =
+    (has(args, "--experimental") ? "experimental" : arg(args, "--corpus", "golden")!) as
+      | "golden"
+      | "experimental"
+      | "all";
   const profile = (arg(args, "--profile") ??
     (has(args, "--roundtrip-only") ? "roundtrip" : "openfhir-compat")) as IgnoreProfile;
   const adapter = makeAdapter(adapterName, root, args);
@@ -81,10 +87,11 @@ export async function main(args = Deno.args): Promise<number> {
       dir || only
         ? (j) => (!dir || j.direction === dir) && (!only || j.context.includes(only))
         : undefined,
+      corpus,
     );
   }
   if (!has(args, "--golden-only")) {
-    report.roundtrip = await runRoundTrip(root, adapter, "roundtrip");
+    report.roundtrip = await runRoundTrip(root, adapter, "roundtrip", corpus);
   }
   const paths = await writeReports(outDir, report);
   const g = report.golden;

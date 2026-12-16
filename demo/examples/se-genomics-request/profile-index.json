@@ -1,0 +1,6 @@
+{
+  "files": [
+    "StructureDefinition-se-genomics-referring-diagnosis.json",
+    "StructureDefinition-se-genomics-servicerequest.json"
+  ]
+}

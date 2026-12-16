@@ -1,0 +1,8 @@
+{
+  "files": [
+    "StructureDefinition-se-genomic-report.json",
+    "StructureDefinition-se-genomics-laboratory.json",
+    "StructureDefinition-se-genomics-specimen.json",
+    "StructureDefinition-se-variant.json"
+  ]
+}

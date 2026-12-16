@@ -3,6 +3,11 @@
  */
 import { compile, type CompiledProgram, type CompileResult } from "@fhirconnect/compile";
 import {
+  type BidirectionalCoverageReport,
+  computeBidirectionalCoverage,
+} from "@fhirconnect/compile/coverage";
+import { defaultRegistry } from "@fhirconnect/datatypes";
+import {
   defaultsFor,
   type EngineOptions,
   initEngine,
@@ -13,13 +18,46 @@ import {
   toOpenEhr,
   toOpenEhrAsync,
 } from "@fhirconnect/engine";
-import { type MappingFile, parseMappingFile } from "@fhirconnect/model";
+import {
+  type RoundTripReport,
+  semanticDiff,
+  validateRoundTrip,
+} from "@fhirconnect/engine/roundtrip";
+import { rulesForOutputPointer, type RuleTraceEntry } from "@fhirconnect/engine/trace";
+import {
+  type FhirProfileIndex,
+  indexStructureDefinition,
+  validateAgainstProfile,
+} from "@fhirconnect/fhir/profile";
+import {
+  type Diagnostic,
+  type DirectionFilter,
+  type MappingFile,
+  parseMappingFile,
+} from "@fhirconnect/model";
+import {
+  parseEditableMappingFile,
+  scaffoldMappingFile,
+  setRuleDirection,
+} from "@fhirconnect/model/edit";
 import {
   type FlatOptions,
   indexOptXml,
   indexWebTemplate,
   type OpenEhrTemplateIndex,
 } from "@fhirconnect/openehr";
+
+export {
+  type BidirectionalCoverageReport,
+  defaultRegistry,
+  type DirectionFilter,
+  type FhirProfileIndex,
+  indexStructureDefinition,
+  type RoundTripReport,
+  rulesForOutputPointer,
+  type RuleTraceEntry,
+  semanticDiff,
+};
 
 export type DemoDirection = "tofhir" | "toopenehr";
 export type DemoProfile = Profile;
@@ -34,6 +72,21 @@ export type DemoFlatOption =
 export interface DemoMappingFile {
   name: string;
   content: string;
+}
+
+export interface DemoProfileFile {
+  name: string;
+  title: string;
+  url: string;
+  resourceType: string;
+  raw: unknown;
+  index: FhirProfileIndex;
+}
+
+export interface EditableRuleSummary {
+  yamlPath: string;
+  name: string;
+  direction: DirectionFilter;
 }
 
 export interface DemoExampleMeta {
@@ -57,18 +110,15 @@ export interface DemoManifest {
 export interface DemoRunOptions {
   flatMode?: DemoFlatOption;
   useTerminologyHook?: boolean;
+  trace?: boolean;
+  lexicalPrecision?: boolean;
 }
 
 export interface DemoRunResult {
   output: unknown;
   flat?: Record<string, unknown>;
-  diagnostics: Array<{
-    severity: string;
-    code: string;
-    message: string;
-    mapping?: string;
-    dataPath?: string;
-  }>;
+  diagnostics: Diagnostic[];
+  trace?: ReadonlyArray<RuleTraceEntry>;
   ms: number;
   compileDiagnostics: CompileResult["diagnostics"];
 }
@@ -79,6 +129,7 @@ export interface PreparedDemoExample {
   compileDiagnostics: CompileResult["diagnostics"];
   files: MappingFile[];
   mappingFiles: DemoMappingFile[];
+  profiles: DemoProfileFile[];
 }
 
 const DEMO_CODE_TABLE: Record<string, { system: string; display: string }> = {
@@ -159,6 +210,12 @@ export function ensureEngine(): Promise<void> {
       "Procedure",
       "AllergyIntolerance",
       "List",
+      "DiagnosticReport",
+      "ServiceRequest",
+      "Specimen",
+      "Organization",
+      "Practitioner",
+      "CarePlan",
     ],
   });
   return engineReady;
@@ -178,11 +235,14 @@ export async function loadManifest(base = "examples"): Promise<DemoManifest> {
   return await fetchJson(`${base}/manifest.json`) as DemoManifest;
 }
 
-async function loadMappings(
+async function loadMappingsAndProfiles(
   exampleBase: string,
   contextFile?: string,
-): Promise<{ files: MappingFile[]; rawFiles: DemoMappingFile[] }> {
-  const index = await fetchJson(`${exampleBase}/mapping-index.json`) as { files: string[] };
+): Promise<{ files: MappingFile[]; rawFiles: DemoMappingFile[]; profiles: DemoProfileFile[] }> {
+  const index = await fetchJson(`${exampleBase}/mapping-index.json`) as {
+    files: string[];
+    profiles?: string[];
+  };
   const files: MappingFile[] = [];
   const rawFiles: DemoMappingFile[] = [];
   for (const name of index.files) {
@@ -204,27 +264,37 @@ async function loadMappings(
     const bCtx = b.name === ctxBase ? 0 : 1;
     return aCtx !== bCtx ? aCtx - bCtx : a.name.localeCompare(b.name);
   });
-  return { files, rawFiles };
+
+  const profiles: DemoProfileFile[] = [];
+  for (const name of index.profiles ?? []) {
+    const raw = await fetchJson(`${exampleBase}/profiles/${name}`) as {
+      title?: unknown;
+      name?: unknown;
+    };
+    const indexed = indexStructureDefinition(raw);
+    const title = typeof raw.title === "string" && raw.title
+      ? raw.title
+      : typeof raw.name === "string" && raw.name
+      ? raw.name
+      : name;
+    profiles.push({
+      name,
+      title,
+      url: indexed.url,
+      resourceType: indexed.resourceType,
+      raw,
+      index: indexed,
+    });
+  }
+  return { files, rawFiles, profiles };
 }
 
-export async function prepareExample(
+function compileExampleFiles(
   example: DemoExampleMeta,
-  baseOrOpts: string | { base?: string; templateMode?: DemoTemplateMode } = "examples",
-): Promise<PreparedDemoExample> {
-  const base = typeof baseOrOpts === "string" ? baseOrOpts : (baseOrOpts.base ?? "examples");
-  const templateMode = typeof baseOrOpts === "string" ? "opt" : (baseOrOpts.templateMode ?? "opt");
-  const exampleBase = `${base}/${example.id}`;
-  const [{ files, rawFiles }, templateText] = await Promise.all([
-    loadMappings(exampleBase, example.contextFile),
-    fetchText(
-      templateMode === "webTemplate"
-        ? `${exampleBase}/web-template.json`
-        : `${exampleBase}/template.opt`,
-    ),
-  ]);
-  const template = templateMode === "webTemplate"
-    ? indexWebTemplate(templateText)
-    : indexOptXml(templateText);
+  exampleBase: string,
+  files: MappingFile[],
+  template: OpenEhrTemplateIndex,
+): { program: CompiledProgram; diagnostics: CompileResult["diagnostics"] } {
   const contextPath = `${exampleBase}/${example.contextFile}`;
   let ctx = files.find((f) =>
     f.source.path === contextPath || f.source.path.endsWith(example.contextFile)
@@ -248,13 +318,120 @@ export async function prepareExample(
     const e = result.diagnostics.find((x) => x.severity === "error");
     throw new Error(e ? `${e.code}: ${e.message}` : "compile failed");
   }
+  return { program: result.program, diagnostics: result.diagnostics };
+}
+
+export async function prepareExample(
+  example: DemoExampleMeta,
+  baseOrOpts: string | { base?: string; templateMode?: DemoTemplateMode } = "examples",
+): Promise<PreparedDemoExample> {
+  const base = typeof baseOrOpts === "string" ? baseOrOpts : (baseOrOpts.base ?? "examples");
+  const templateMode = typeof baseOrOpts === "string" ? "opt" : (baseOrOpts.templateMode ?? "opt");
+  const exampleBase = `${base}/${example.id}`;
+  const [{ files, rawFiles, profiles }, templateText] = await Promise.all([
+    loadMappingsAndProfiles(exampleBase, example.contextFile),
+    fetchText(
+      templateMode === "webTemplate"
+        ? `${exampleBase}/web-template.json`
+        : `${exampleBase}/template.opt`,
+    ),
+  ]);
+  const template = templateMode === "webTemplate"
+    ? indexWebTemplate(templateText)
+    : indexOptXml(templateText);
+  const { program, diagnostics } = compileExampleFiles(example, exampleBase, files, template);
   return {
-    program: result.program,
+    program,
     template,
-    compileDiagnostics: result.diagnostics,
+    compileDiagnostics: diagnostics,
     files,
     mappingFiles: rawFiles,
+    profiles,
   };
+}
+
+export function recompileExample(
+  example: DemoExampleMeta,
+  basePrepared: PreparedDemoExample,
+  overrides: ReadonlyMap<string, string>,
+  base = "examples",
+): PreparedDemoExample {
+  const exampleBase = `${base}/${example.id}`;
+  const mappingFiles: DemoMappingFile[] = [];
+  const files: MappingFile[] = [];
+  for (const raw of basePrepared.mappingFiles) {
+    const content = overrides.get(raw.name) ?? raw.content;
+    mappingFiles.push({ name: raw.name, content });
+    const path = `${exampleBase}/mappings/${raw.name}`;
+    const r = parseMappingFile(path, content, { schema: "source-patched" });
+    if (r.file) files.push(r.file);
+    else {
+      const err = r.diagnostics.find((d) => d.severity === "error");
+      if (err && err.code !== "fc-model-empty-document") {
+        throw new Error(`${err.code}: ${err.message} (${raw.name})`);
+      }
+    }
+  }
+  const { program, diagnostics } = compileExampleFiles(
+    example,
+    exampleBase,
+    files,
+    basePrepared.template,
+  );
+  return {
+    program,
+    template: basePrepared.template,
+    compileDiagnostics: diagnostics,
+    files,
+    mappingFiles,
+    profiles: basePrepared.profiles,
+  };
+}
+
+export function listEditableRules(file: DemoMappingFile): EditableRuleSummary[] {
+  try {
+    const editable = parseEditableMappingFile(file.content, file.name, {
+      schema: "source-patched",
+    });
+    if (editable.ast.kind === "context") return [];
+    const rules = editable.ast.spec.mappings ?? [];
+    return rules.map((rule, idx) => ({
+      yamlPath: `/mappings/${idx}`,
+      name: rule.name || `Rule #${idx + 1}`,
+      direction: rule.unidirectional === "openehr->fhir" || rule.unidirectional === "fhir->openehr"
+        ? rule.unidirectional
+        : "both",
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export function applyRuleDirectionEdit(
+  file: DemoMappingFile,
+  ruleYamlPath: string,
+  direction: DirectionFilter,
+): { text: string; changed: boolean; diagnostics: CompileResult["diagnostics"] } {
+  const editable = parseEditableMappingFile(file.content, file.name, { schema: "source-patched" });
+  const res = setRuleDirection(editable, ruleYamlPath, direction);
+  return { text: res.text, changed: res.changed, diagnostics: res.diagnostics };
+}
+
+export function previewScaffoldYaml(example: DemoExampleMeta): string {
+  return scaffoldMappingFile("model", {
+    name: `${example.id}_custom`,
+    archetype: "openEHR-EHR-OBSERVATION.example.v1",
+    structureDefinition: "http://hl7.org/fhir/StructureDefinition/Observation",
+    mappings: [
+      {
+        name: "value",
+        with: {
+          fhir: "$resource.valueQuantity",
+          openehr: "$archetype/data[at0001]/events[at0002]/data[at0003]/items[at0004]",
+        },
+      },
+    ],
+  });
 }
 
 export async function loadInput(
@@ -318,6 +495,8 @@ export async function runExample(
     emitFlat: direction === "toopenehr",
     flatDialect,
     ...(flatOptions ? { flatOptions } : {}),
+    ...(runOpts.trace ? { trace: true } : {}),
+    ...(runOpts.lexicalPrecision ? { quantityPrecision: "lexical" } : {}),
     ...(runOpts.useTerminologyHook ? { hooks: { terminology: sampleTerminologyHook } } : {}),
     // Stable ids for demos; avoid random churn in the JSON pane.
     idStrategy: "none",
@@ -329,6 +508,7 @@ export async function runExample(
     return {
       output: r.bundle,
       diagnostics: r.diagnostics,
+      ...(r.trace ? { trace: r.trace } : {}),
       ms: performance.now() - t0,
       compileDiagnostics: [],
     };
@@ -340,7 +520,45 @@ export async function runExample(
     output: r.canonicalJson,
     flat: r.flat,
     diagnostics: r.diagnostics,
+    ...(r.trace ? { trace: r.trace } : {}),
     ms: performance.now() - t0,
     compileDiagnostics: [],
   };
+}
+
+export async function runDemoRoundTrip(
+  example: DemoExampleMeta,
+  direction: DemoDirection,
+  profile: DemoProfile,
+  prepared: Pick<PreparedDemoExample, "program" | "template">,
+  input: unknown,
+  runOpts: DemoRunOptions = {},
+): Promise<RoundTripReport> {
+  await ensureEngine();
+  const flatMode = runOpts.flatMode ?? "default";
+  const { flatDialect, flatOptions } = flatSettingsFor(example, direction, profile, flatMode);
+  const options: EngineOptions = {
+    profile,
+    template: prepared.template,
+    flatDialect,
+    ...(flatOptions ? { flatOptions } : {}),
+    ...(runOpts.lexicalPrecision ? { quantityPrecision: "lexical" } : {}),
+    idStrategy: "none",
+  };
+  const rtDir = direction === "tofhir" ? "from-openehr" : "from-fhir";
+  return validateRoundTrip(input, rtDir, prepared.program, prepared.template, options);
+}
+
+export function computeDemoCoverage(
+  prepared: Pick<PreparedDemoExample, "program" | "template">,
+  fhirProfile?: FhirProfileIndex,
+): BidirectionalCoverageReport {
+  return computeBidirectionalCoverage(prepared.program, prepared.template, fhirProfile);
+}
+
+export function validateDemoProfile(
+  resourceOrBundle: unknown,
+  profileIndex: FhirProfileIndex,
+): Diagnostic[] {
+  return validateAgainstProfile(resourceOrBundle, profileIndex);
 }

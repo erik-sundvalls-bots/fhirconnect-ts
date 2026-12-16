@@ -7,7 +7,7 @@ import type { OpenEhrTemplateIndex } from "@fhirconnect/openehr";
 const root = new URL("../../fixtures/", import.meta.url);
 
 export interface Combo {
-  corpus: "lib" | "core";
+  corpus: "lib" | "core" | "experimental";
   contextPath: string;
   optPath: string;
   modelsDir: string;
@@ -36,6 +36,52 @@ export async function combos(): Promise<Combo[]> {
     }
   };
   await walk(new URL("golden/", root));
+  return [...out.values()].sort((a, b) =>
+    (a.corpus + a.contextPath).localeCompare(b.corpus + b.contextPath)
+  );
+}
+
+/** Load combinations declared under `fixtures/experimental/<name>/manifest.json`. */
+export async function experimentalCombos(): Promise<Combo[]> {
+  const out = new Map<string, Combo>();
+  const expDir = new URL("experimental/", root);
+  try {
+    const dirs: string[] = [];
+    for await (const e of Deno.readDir(expDir)) {
+      if (e.isDirectory) dirs.push(e.name);
+    }
+    dirs.sort();
+    for (const dir of dirs) {
+      let entries: Array<{
+        corpus?: string;
+        context: string;
+        opt: string;
+        modelsDir: string;
+      }>;
+      try {
+        entries = JSON.parse(
+          await Deno.readTextFile(new URL(`${dir}/manifest.json`, expDir)),
+        );
+      } catch {
+        continue;
+      }
+      for (const m of entries) {
+        const corpus = (m.corpus as Combo["corpus"] | undefined) ?? "experimental";
+        const key = `${corpus}|${m.context}|${m.opt}`;
+        const c = out.get(key) ?? {
+          corpus,
+          contextPath: m.context,
+          optPath: m.opt,
+          modelsDir: m.modelsDir,
+          jobs: 0,
+        };
+        c.jobs++;
+        out.set(key, c);
+      }
+    }
+  } catch (err) {
+    if (!(err instanceof Deno.errors.NotFound)) throw err;
+  }
   return [...out.values()].sort((a, b) =>
     (a.corpus + a.contextPath).localeCompare(b.corpus + b.contextPath)
   );
