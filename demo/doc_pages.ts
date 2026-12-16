@@ -181,6 +181,13 @@ const DOC_LINKS: { title: string; href: string; text: string }[] = [
     text:
       "Comment-preserving YAML edits, StructureDefinition profile validation, execution trace, coverage, and round-trip diff.",
   },
+  {
+    title: "Companion webapp design plan",
+    href:
+      "https://erik-sundvalls-bots.github.io/intehrgrator/docs/design/fhirconnect-webapp-plan.html",
+    text:
+      "Interactive UX design plan and playable D3.js prototype for the intEHRgrator bidirectional FHIRconnect workbench.",
+  },
 ];
 
 export function renderDocsIndexPage(): string {
