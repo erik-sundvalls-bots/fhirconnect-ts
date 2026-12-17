@@ -77,3 +77,15 @@ const report = validateRoundTrip(composition, "from-openehr", program, opt, {
 // LossClassification: "exact" | "expected-unidirectional" | "unmapped-input"
 //                   | "known-divergence" | "unexpected-loss"
 ```
+
+## 6. Planned Z3 formal verification (`@fhirconnect/verify`)
+
+To prove condition/slice satisfiability, target OPT/profile postconditions,
+codec round-trip preservation, and `spec` vs `openfhir-compat` equivalence across
+all modeled inputs (beyond individual test cases), an additive subpath
+`@fhirconnect/verify` is planned outside the core bundle budget
+([`size-budget.json`](../size-budget.json)) using
+[`ehrtslib/verification-smt`](https://github.com/ErikSundvall/ehrtslib/blob/main/docs/maintainers/formal-verification-z3.md)
+and [`regionstockholm/z3-wasm-singlethread`](https://github.com/regionstockholm/z3-wasm-singlethread).
+
+See [FORMAL_VERIFICATION.md](FORMAL_VERIFICATION.md) for the full design.
