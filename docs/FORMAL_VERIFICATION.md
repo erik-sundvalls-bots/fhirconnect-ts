@@ -4,7 +4,7 @@
 > [`ErikSundvall/ehrtslib` (`ehrtslib/verification-smt`)](https://github.com/ErikSundvall/ehrtslib/blob/main/docs/maintainers/formal-verification-z3.md),
 > [`regionstockholm/intehrgrator#41`](https://github.com/regionstockholm/intehrgrator/issues/41),
 > [`regionstockholm/z3-wasm-singlethread`](https://github.com/regionstockholm/z3-wasm-singlethread),
-> and the planned [`web/fhirconnect.html` companion workbench](https://github.com/erik-sundvalls-bots/intehrgrator/blob/main/docs/design/fhirconnect-webapp-plan.html).
+> and the planned [`web/fhirconnect.html` companion workbench](https://github.com/regionstockholm/intehrgrator/blob/main/docs/design/fhirconnect-webapp-plan.html) ([regionstockholm/intehrgrator#413](https://github.com/regionstockholm/intehrgrator/issues/413), [#414](https://github.com/regionstockholm/intehrgrator/issues/414)).
 
 ## 1. Goals & Bundle Budget Packaging
 
