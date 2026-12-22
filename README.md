@@ -4,10 +4,13 @@ TypeScript engine for bidirectional openEHR ↔ FHIR (R4, R4B, R5) conversion dr
 [FHIRconnect](https://github.com/SevKohler/FHIRconnect-spec) v1.0.0 YAML mappings. Runs under Deno
 2.x and in the browser. Apache-2.0.
 
-**Status:** Library, CLI, browser demo, and editor/validator hooks are on `main`. Against 561 public
-golden pairs, the `spec` profile scores mean F1 **0.822** (recall 0.834, precision 0.838);
-`openfhir-compat` scores **0.951** (recall 0.979, precision 0.934). Remaining gaps are documented
-divergences, not silent skips. Live demo:
+**Status:** Library, CLI, browser demo, and editor/validator hooks are on `main`. Against live
+`openFHIR/openfhir` `develop@30e9efe` (555/555 OK jobs; 6 `EEHRxF_lab_bundle` jobs error in openFHIR
+on `context/start_time/null_flavour`), `spec` scores mean F1 **0.825** (semdiff `spec`, up from
+0.812 on `554a83b`) and `openfhir-compat` (now targeting `develop@30e9efe`) scores **0.952** (recall
+0.979, precision 0.937). Against the 561 committed `554a83b` goldens, `spec` scores **0.822**
+(semdiff `openfhir-compat`) and `openfhir-compat` scores **0.936** (**0.951** with `<= 3.0.x`
+overrides). Remaining gaps are documented divergences, not silent skips. Live demo:
 [erik-sundvalls-bots.github.io/fhirconnect-ts](https://erik-sundvalls-bots.github.io/fhirconnect-ts/).
 
 Highlights:

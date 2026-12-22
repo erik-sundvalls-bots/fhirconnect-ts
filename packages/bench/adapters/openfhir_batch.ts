@@ -16,9 +16,9 @@ function sanitize(id: string): string {
   return id.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 180);
 }
 
-function payloadOf(root: string, job: BenchJob, outDir: string) {
+function payloadOf(root: string, job: BenchJob, outDir: string, index: number) {
   return {
-    id: sanitize(job.id),
+    id: `${String(index).padStart(4, "0")}_${sanitize(job.id).slice(0, 170)}`,
     direction: job.direction,
     context: job.context ? abs(root, job.context) : "",
     modelsDir: job.modelsDir ? abs(root, job.modelsDir) : "",
@@ -71,7 +71,7 @@ export async function runOpenfhirBatch(
   const runSlice = async (slice: BenchJob[]): Promise<number> => {
     const outDir = await Deno.makeTempDir({ prefix: "openfhir-matrix-" });
     const jobsPath = join(outDir, "jobs.json");
-    const payload = slice.map((j) => payloadOf(options.root, j, outDir));
+    const payload = slice.map((j, idx) => payloadOf(options.root, j, outDir, idx));
     await Deno.writeTextFile(jobsPath, JSON.stringify(payload));
     const measured = await runChildMeasured(script, [jobsPath], {
       cwd: options.root,

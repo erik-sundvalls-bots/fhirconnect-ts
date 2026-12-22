@@ -308,24 +308,40 @@ Deno.test("contained Specimen (#id) fills CLUSTER.specimen items[at0015] (Laborb
   );
 });
 
-Deno.test("D71: SNOMED Coding.version URI becomes the date in openfhir-compat", async () => {
+Deno.test("D71: SNOMED Coding.version URI is kept in openfhir-compat (develop@30e9efe); date override still works for <= 3.0.x", async () => {
   const j = job("KDS_laborbericht");
   const compat = await createFhirconnectAdapter({ profile: "openfhir-compat", root }).run(j);
   assert(compat.output, compat.error);
-  const tids = at(
+  const keptTids = at(
     compat.output,
     "content/data/events/data/items/items/value/defining_code/terminology_id/value",
   )
     .map(String)
     .filter((v) => v.includes("snomed"));
-  assert(tids.length > 0, "expected SNOMED terminology ids");
+  assert(keptTids.length > 0, "expected SNOMED terminology ids");
   assert(
-    tids.every((v) => !v.includes("/version/")),
-    JSON.stringify(tids),
+    keptTids.some((v) => v.includes("/version/")),
+    JSON.stringify(keptTids),
+  );
+  const legacy = await createFhirconnectAdapter({
+    profile: "openfhir-compat",
+    root,
+    overrides: { snomedVersionUri: "date", terminologyIdFormat: "spaced" },
+  }).run(j);
+  assert(legacy.output, legacy.error);
+  const legacyTids = at(
+    legacy.output,
+    "content/data/events/data/items/items/value/defining_code/terminology_id/value",
+  )
+    .map(String)
+    .filter((v) => v.includes("snomed"));
+  assert(
+    legacyTids.every((v) => !v.includes("/version/")),
+    JSON.stringify(legacyTids),
   );
   assert(
-    tids.some((v) => /\(20\d{6}\)$/.test(v) || v === "http://snomed.info/sct"),
-    JSON.stringify(tids),
+    legacyTids.some((v) => /\(20\d{6}\)$/.test(v) || v === "http://snomed.info/sct"),
+    JSON.stringify(legacyTids),
   );
 });
 

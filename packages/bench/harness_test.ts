@@ -66,7 +66,10 @@ Deno.test("golden replay of fhirconnect-ts pins current engine coverage (openfhi
   // D97–D99 + slot-root / clamp / math_function fixes (lab, Medikationseintrag, interoplab);
   // D34 / D140–D149 + directional propagation / HumanName / per-handle manualCount align leaves with the oracle.
   // #65: .resolve(), data-absent-reason <-> null_flavour, HISTORY.origin default.
-  assertEquals(mean(report.cases.map((c) => c.f1)), 0.951);
+  // openfhir-compat now targets openFHIR develop@30e9efe (D13/D34/D66/D70/D71/D74 updated),
+  // while committed fixtures/golden remain pinned at develop@554a83b (6 EEHRxF_lab_bundle jobs
+  // fail UnmarshalException on 30e9efe). Against live 30e9efe (555/555 OK), compat scores 0.952.
+  assertEquals(mean(report.cases.map((c) => c.f1)), 0.936);
   assertEquals(report.failed, 0);
   assertEquals(
     mean(report.cases.filter((c) => c.direction === "tofhir").map((c) => c.f1)),
@@ -74,6 +77,26 @@ Deno.test("golden replay of fhirconnect-ts pins current engine coverage (openfhi
   );
   assertEquals(
     mean(report.cases.filter((c) => c.direction === "toopenehr").map((c) => c.f1)),
+    0.948,
+  );
+  // With the released <= 3.0.x overrides, openfhir-compat still matches the 554a83b pin (0.951).
+  const legacyAdapter = createFhirconnectAdapter({
+    profile: "openfhir-compat",
+    root,
+    overrides: {
+      idStrategy: "uuid",
+      terminologyIdFormat: "spaced",
+      snomedVersionUri: "date",
+      definingCodePreferredTerm: "omit",
+      quantityUnitsSystem: "omit",
+      dosageRateUnits: "kds",
+    },
+  });
+  const legacyReport = await runGoldenReplay(root, legacyAdapter, "openfhir-compat");
+  assertEquals(mean(legacyReport.cases.map((c) => c.f1)), 0.951);
+  assertEquals(legacyReport.failed, 0);
+  assertEquals(
+    mean(legacyReport.cases.filter((c) => c.direction === "toopenehr").map((c) => c.f1)),
     0.971,
   );
 });
