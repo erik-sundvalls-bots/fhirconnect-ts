@@ -907,7 +907,8 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   legacyDefaults: "openfhir",
   strictness: "warn",
   emitProvenance: true,
-  idStrategy: "uuid",
+  // D13: openFHIR develop@30e9efe (#180, #177) uses deterministic UUIDs; pass `uuid` for released <= 3.0.x
+  idStrategy: "deterministic",
   occurrences: "each",
   inferImpliedType: true,
   flatDialect: "ehrbase",
@@ -954,8 +955,8 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   linkRules: "ignore",
   // D63: openFHIR never reads SplitModel.unique (observed: openfhir@554a83b)
   uniqueSplit: "ignore",
-  // D70: observed in every oracle TERMINOLOGY_ID that carries a version (`http://snomed.info/sct (20230131)`)
-  terminologyIdFormat: "spaced",
+  // D70: openFHIR develop@30e9efe (#176) writes compact `name(version)`; pass `spaced` for released <= 3.0.x
+  terminologyIdFormat: "compact",
   // D64: openFHIR uses HAPI CustomThymeleafNarrativeGenerator + IPS section tables
   narrativeStyle: "hapi-table",
   // D65: GenerateNarrativeCustomMapping catches and continues
@@ -966,10 +967,10 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   narrativeDeviceColumn: "reference",
   emptyNarrative: "omit",
   narrativeXml: "strip",
-  // D66: DosageCustomMappings.ALLOWED_RATE_UNITS
-  dosageRateUnits: "kds",
-  // D71: observed — FHIR Coding.version URI becomes the date only in TERMINOLOGY_ID
-  snomedVersionUri: "date",
+  // D66: openFHIR develop@30e9efe (#182, #192) reads rate units from template constraint + UCUM; pass `kds` for released <= 3.0.x
+  dosageRateUnits: "any",
+  // D71: openFHIR develop@30e9efe (#175, #176) keeps full Coding.version URI; pass `date` for released <= 3.0.x
+  snomedVersionUri: "keep",
   // D32: openFHIR sets Coding.display = DV_CODED_TEXT.value when preferred_term is absent
   inventCodingDisplay: "value",
   // D67: DosageCustomMappings.toFhirTiming also copies ereignis into Timing.repeat.when
@@ -982,8 +983,8 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   ordinalQuantity: "pair",
   // D73: observed — Identifier.system ↔ DV_IDENTIFIER.issuer
   identifierIssuer: "as-system",
-  // D74: observed — oracle omits units_system on DV_QUANTITY
-  quantityUnitsSystem: "omit",
+  // D74: openFHIR develop@30e9efe (#179) copies Quantity.system <-> units_system; pass `omit` for released <= 3.0.x
+  quantityUnitsSystem: "copy",
   // D75: observed — every oracle toopenehr composition has setting 238 / other care
   legacySetting: "other-care",
   // D76: observed — POINT/INTERVAL_EVENT.math_function = actual
@@ -1030,8 +1031,8 @@ export const OPENFHIR_COMPAT: EngineProfileDefaults = {
   textNodeCoding: "coded",
   // D99: `as(T)` on Timing.repeat.when filters per item (KDS dosage events)
   asOnCollection: "filter",
-  // D34: observed — no oracle defining_code carries preferred_term (only TERM_MAPPING targets)
-  definingCodePreferredTerm: "omit",
+  // D34: openFHIR develop@30e9efe (#185) writes defining_code.preferred_term in canonical output; pass `omit` for released <= 3.0.x
+  definingCodePreferredTerm: "display",
   // D140: observed — oracle writes FHIR dates into DV_DATE_TIME as `YYYY-MM-DDT00:00:00`
   dateOnlyDateTime: "midnight",
   // D141: same as spec — Fall-ID, Laborauftrag/Medikationsverabreichung identifiers

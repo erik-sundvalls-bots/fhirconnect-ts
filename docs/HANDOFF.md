@@ -419,3 +419,12 @@ deno task bench       # in-process fhirconnect-ts engine, no JVM
 ```
 
 Mappings and OPTs used by the harness live in `fixtures/stage/` (rewritten from the Apache-2.0 pins in NOTICE). Regenerating them or the oracle needs `$FC_WORK` and the Java stack, which is box work, not Antigravity work.
+
+### Re-bench against openFHIR `develop@30e9efe` (2026-12-22, issue #88)
+
+- Built `openFHIR/openfhir` `develop@30e9efe7c3ef51447ff788d913e2c6db2553fd8e` (3.1.0-SNAPSHOT, JDK 17) and ran all 561 golden jobs: **555 OK, 6 error** (all 6 `EEHRxF_lab_bundle` `toopenehr` jobs throw `UnmarshalException` on `generic_laboratory_report/context/start_time/null_flavour`, triggered by openFHIR#183's bare-RM `null_flavour` fallback).
+- Verified fixed on `develop@30e9efe` and updated `openfhir-compat` defaults (keeping previous values as explicit options for released openFHIR `<= 3.0.x`): **D13** (`idStrategy: "deterministic"`), **D34** (`definingCodePreferredTerm: "display"`), **D66** (`dosageRateUnits: "any"`), **D70** (`terminologyIdFormat: "compact"`), **D71** (`snomedVersionUri: "keep"`), **D74** (`quantityUnitsSystem: "copy"`). `spec` profile unchanged.
+- Before → after on the 555 OK jobs (semdiff `spec` / `openfhir-compat`):
+  - `spec` (semdiff `spec`): `0.812` (`554a83b`) → **`0.825`** (`30e9efe`; `toopenehr` `0.811 → 0.857`).
+  - `openfhir-compat` (semdiff `openfhir-compat`): `0.948` (`554a83b`) → `0.938` (old compat vs `30e9efe`) → **`0.952`** (updated compat vs `30e9efe`; `toopenehr` **`0.985`**).
+- Committed `fixtures/golden/` remain pinned at `554a83b` (561/561) until the 6 `EEHRxF_lab_bundle` crashes and staged `KDS_medikationseintrag.yml` path (`openFHIR#183`) are resolved; `harness_test.ts` pins both updated `openfhir-compat` (`0.936`) and the `<= 3.0.x` overrides (`0.951`).

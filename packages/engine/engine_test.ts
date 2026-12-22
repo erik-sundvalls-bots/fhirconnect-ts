@@ -29,7 +29,7 @@ const D_OPTIONS: {
   { id: "D10", key: "legacyDefaults", spec: "none", compat: "openfhir" },
   { id: "D11", key: "strictness", spec: "fail", compat: "warn" },
   { id: "D12", key: "emitProvenance", spec: false, compat: true },
-  { id: "D13", key: "idStrategy", spec: "deterministic", compat: "uuid" },
+  { id: "D13", key: "idStrategy", spec: "deterministic", compat: "deterministic" },
   { id: "D14", key: "occurrences", spec: "each", compat: "each" },
   { id: "D15", key: "inferImpliedType", spec: true, compat: true },
   { id: "D16", key: "flatDialect", spec: "ehrtslib", compat: "ehrbase" },
@@ -93,7 +93,7 @@ Deno.test("every D01–D30 option exists on SPEC_DEFAULTS with its spec default"
   assertEquals(SPEC_DEFAULTS.inventCodingDisplay, "omit");
   assertEquals(OPENFHIR_COMPAT.inventCodingDisplay, "value");
   assertEquals(SPEC_DEFAULTS.snomedVersionUri, "keep");
-  assertEquals(OPENFHIR_COMPAT.snomedVersionUri, "date");
+  assertEquals(OPENFHIR_COMPAT.snomedVersionUri, "keep");
 });
 
 Deno.test("toFhir / toOpenEhr fail loudly without a compiled program", () => {
@@ -125,7 +125,7 @@ Deno.test("D72–D79 profile defaults", () => {
   assertEquals(SPEC_DEFAULTS.ingredientReferenceDepth, "full");
   assertEquals(OPENFHIR_COMPAT.ordinalQuantity, "pair");
   assertEquals(OPENFHIR_COMPAT.identifierIssuer, "as-system");
-  assertEquals(OPENFHIR_COMPAT.quantityUnitsSystem, "omit");
+  assertEquals(OPENFHIR_COMPAT.quantityUnitsSystem, "copy");
   assertEquals(OPENFHIR_COMPAT.legacySetting, "other-care");
   assertEquals(OPENFHIR_COMPAT.eventDefaults, "actual");
   assertEquals(OPENFHIR_COMPAT.emptyReferencedResource, "prune");

@@ -53,7 +53,8 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
     id: "D03",
     option: "resolution",
     values: ["strict", "first-wins"],
-    rationale: "Duplicate metadata.name resolution",
+    rationale:
+      "Duplicate metadata.name resolution (openFHIR#181 rejects duplicate context upload; spec: FHIRconnect-spec#107)",
   },
   {
     id: "D04",
@@ -95,7 +96,7 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
     id: "D10",
     option: "legacyDefaults",
     values: ["none", "openfhir"],
-    rationale: "Invented composition defaults (territory, …)",
+    rationale: "Invented composition defaults (territory, …); kept intentionally by openFHIR",
   },
   {
     id: "D11",
@@ -113,7 +114,8 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
     id: "D13",
     option: "idStrategy",
     values: ["deterministic", "uuid", "none"],
-    rationale: "How FHIR resource ids are minted",
+    rationale:
+      "How FHIR resource ids are minted (openFHIR develop@30e9efe: deterministic; spec: FHIRconnect-spec#94)",
   },
   {
     id: "D14",
@@ -209,7 +211,7 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
     id: "D30",
     option: "unknownContextParams",
     values: ["reject", "ignore"],
-    rationale: "Unknown REST context parameters",
+    rationale: "Unknown REST context parameters (kept intentionally by openFHIR)",
   },
   {
     id: "D31",
@@ -221,19 +223,21 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
     id: "D37",
     option: "unresolvedName",
     values: ["error", "skip"],
-    rationale: "Context lists a mapping name that is not in the set",
+    rationale:
+      "Context lists a mapping name not in the set (openFHIR#178 still skips with warning; spec: FHIRconnect-spec#108)",
   },
   {
     id: "D35",
     option: "missingTemplateNode",
     values: ["keep", "skip"],
-    rationale: "Rules whose openEHR path is not in the OPT",
+    rationale: "Rules whose openEHR path is not in the OPT (openFHIR#183 still skips with warning)",
   },
   {
     id: "D41",
     option: "contextResolution",
     values: ["name", "templateId"],
-    rationale: "Which context wins when names collide",
+    rationale:
+      "Which context wins when names collide (openFHIR still selects by templateId; spec: FHIRconnect-spec#107)",
   },
   {
     id: "D38",
@@ -335,7 +339,8 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
     id: "D70",
     option: "terminologyIdFormat",
     values: ["compact", "spaced"],
-    rationale: "Coding.version joined into TERMINOLOGY_ID",
+    rationale:
+      "Coding.version joined into TERMINOLOGY_ID (openFHIR develop@30e9efe: compact; pass spaced for <= 3.0.x)",
   },
   {
     id: "D64",
@@ -383,19 +388,22 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
     id: "D66",
     option: "dosageRateUnits",
     values: ["any", "kds"],
-    rationale: "Allowed rate units for ratio_to_dosage",
+    rationale:
+      "Allowed rate units for ratio_to_dosage (openFHIR develop@30e9efe: template-driven + UCUM; pass kds for <= 3.0.x)",
   },
   {
     id: "D71",
     option: "snomedVersionUri",
     values: ["keep", "date"],
-    rationale: "SNOMED edition URI → TERMINOLOGY_ID date",
+    rationale:
+      "SNOMED edition URI → TERMINOLOGY_ID (openFHIR develop@30e9efe: keep; pass date for <= 3.0.x)",
   },
   {
     id: "D32",
     option: "inventCodingDisplay",
     values: ["omit", "value"],
-    rationale: "Invent Coding.display from DV_CODED_TEXT.value",
+    rationale:
+      "Invent Coding.display from DV_CODED_TEXT.value (kept intentionally by openFHIR; spec: FHIRconnect-spec#69)",
   },
   {
     id: "D67",
@@ -425,25 +433,26 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
     id: "D73",
     option: "identifierIssuer",
     values: ["lossy", "as-system"],
-    rationale: "DV_IDENTIFIER.issuer ↔ Identifier.system",
+    rationale: "DV_IDENTIFIER.issuer ↔ Identifier.system (kept intentionally by openFHIR)",
   },
   {
     id: "D74",
     option: "quantityUnitsSystem",
     values: ["copy", "omit"],
-    rationale: "Quantity.system → DV_QUANTITY.units_system",
+    rationale:
+      "Quantity.system → DV_QUANTITY.units_system (openFHIR develop@30e9efe: copy; pass omit for <= 3.0.x; spec: FHIRconnect-spec#72)",
   },
   {
     id: "D75",
     option: "legacySetting",
     values: ["none", "other-care"],
-    rationale: "Invent composition context.setting",
+    rationale: "Invent composition context.setting (kept intentionally by openFHIR)",
   },
   {
     id: "D76",
     option: "eventDefaults",
     values: ["none", "actual"],
-    rationale: "Invent EVENT.math_function = actual",
+    rationale: "Invent EVENT.math_function = actual (kept intentionally by openFHIR)",
   },
   {
     id: "D77",
@@ -563,7 +572,8 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
     id: "D34",
     option: "definingCodePreferredTerm",
     values: ["display", "omit"],
-    rationale: "defining_code.preferred_term from Coding.display",
+    rationale:
+      "defining_code.preferred_term from Coding.display (openFHIR develop@30e9efe: display; pass omit for <= 3.0.x)",
   },
   {
     id: "D140",
@@ -587,7 +597,8 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
     id: "D144",
     option: "defaultStartTime",
     values: ["omit", "now"],
-    rationale: "EVENT_CONTEXT.start_time when no mapping writes it",
+    rationale:
+      "EVENT_CONTEXT.start_time when no mapping writes it (kept intentionally by openFHIR)",
   },
   {
     id: "D145",
@@ -605,7 +616,8 @@ export const DIVERGENCE_REGISTRY: readonly DivergenceMeta[] = [
     id: "D147",
     option: "quantityUnitsDisplayName",
     values: ["copy", "omit"],
-    rationale: "Quantity.unit -> DV_QUANTITY.units_display_name",
+    rationale:
+      "Quantity.unit -> DV_QUANTITY.units_display_name (kept intentionally by openFHIR; spec: FHIRconnect-spec#72)",
   },
   {
     id: "D148",
@@ -647,7 +659,11 @@ export function renderDivergencesMarkdown(rows: DivergenceRow[] = divergenceCata
     "",
     "Each row is a named place where the published mapping grammar is silent, ambiguous, or where",
     "engines commonly differ. The **spec** column is the library default; **compat** is the",
-    "`openfhir-compat` profile. Pass any option explicitly to override the profile.",
+    "`openfhir-compat` profile targeting `openFHIR/openfhir` `develop@30e9efe` (3.1.0-SNAPSHOT).",
+    "Released openFHIR (<= 3.0.x) still behaves the old way on D13/D34/D66/D70/D71/D74 — pass the",
+    "previous option values explicitly (`idStrategy: 'uuid'`, `definingCodePreferredTerm: 'omit'`,",
+    "`dosageRateUnits: 'kds'`, `terminologyIdFormat: 'spaced'`, `snomedVersionUri: 'date'`,",
+    "`quantityUnitsSystem: 'omit'`) to target released openFHIR.",
     "",
     "| Id | Option | Values | Spec default | Compat | Rationale |",
     "| --- | --- | --- | --- | --- | --- |",
